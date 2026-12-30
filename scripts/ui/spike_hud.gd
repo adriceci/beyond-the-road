@@ -58,6 +58,11 @@ func show_message(text: String) -> void:
 	_message_left = MESSAGE_SECONDS if not text.is_empty() else 0.0
 
 
+## El último aviso, aunque ya no se vea.
+func get_message() -> String:
+	return _message.text
+
+
 func _create_rows() -> void:
 	var palette: MaterialPalette = session.terrain.palette
 	_rows = [LoadRow.new("Mochila", session.pack, palette), LoadRow.new("Pala", session.shovel, palette),
@@ -95,24 +100,40 @@ func _update_contract(playing: bool) -> void:
 		return
 	var body: Node3D = session.player if session.is_on_foot() else session.vehicle
 	var target: Vector3 = place.zone.global_position
-	var active: ContractDefinition = session.contracts.active
-	_contract_title.text = active.title if active != null else "Encargos"
-	if active != null and active.required_kg > 0.0:
-		# Se cuenta lo que ya va en el vehículo: es lo que hace falta saber antes de subir.
-		var missing: float = session.contracts.get_missing() - session.get_deliverable()
-		if missing >= 0.5:
-			_contract_title.text += " · Faltan %.0f kg" % missing
-	if active == null:
+	var here: Array[ContractDefinition] = session.get_active_for(place)
+	_contract_title.text = "Encargos" if here.is_empty() else _get_contract_lines()
+	var parked: bool = place.is_in_zone(session.vehicle.global_position)
+	if here.is_empty() or (parked and _can_hand_over(here)):
 		target = place.board.global_position
 		_objective.text = "Mira el tablón %s" % place.get_name_with_of()
-	elif not place.is_in_zone(body.global_position) and not place.is_in_zone(session.vehicle.global_position):
-		_objective.text = "%s · %s" % [active.objective, _format_distance(body.global_position, target)]
-	elif not place.is_in_zone(session.vehicle.global_position):
+	elif parked:
+		# Ya se está donde hay que entregar, pero sin nada que entregar.
+		_mark.visible = false
+		_objective.text = "Consigue lo que falta para entregarlo aquí"
+		return
+	elif place.is_in_zone(body.global_position):
 		_objective.text = "Trae el vehículo a la zona marcada"
 	else:
-		target = place.board.global_position
-		_objective.text = "Mira el tablón %s" % place.get_name_with_of()
+		var text: String = here[0].objective if session.contracts.active.size() == 1 \
+				else "Ve hasta %s" % place.display_name
+		_objective.text = "%s · %s" % [text, _format_distance(body.global_position, target)]
 	_mark.point_to(target, get_viewport().get_camera_3d())
+
+
+## Un encargo por línea, con lo que falta contando lo que ya va en el vehículo.
+func _get_contract_lines() -> String:
+	var lines := PackedStringArray()
+	for contract: ContractDefinition in session.contracts.active:
+		var missing: float = session.contracts.get_missing(contract) - session.get_deliverable(contract)
+		lines.append(contract.title if missing < 0.5 else "%s · Faltan %.0f kg" % [contract.title, missing])
+	return "\n".join(lines)
+
+
+func _can_hand_over(list: Array[ContractDefinition]) -> bool:
+	for contract: ContractDefinition in list:
+		if contract.required_kg <= 0.0 or session.get_deliverable(contract) > 0.0:
+			return true
+	return false
 
 
 ## De lejos se redondea: el número no tiene que bailar.

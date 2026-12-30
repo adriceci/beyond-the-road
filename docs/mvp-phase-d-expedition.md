@@ -57,7 +57,7 @@ Dos construcciones sencillas, solo por fuera. Cada una tiene un tablón de encar
 
 ### 3.3 Los encargos
 
-Se aceptan a pie, en el tablón de la cabaña, de uno en uno y en este orden:
+Se aceptan a pie, en el tablón de la cabaña:
 
 | Encargo | Objetivo | Lo interesante |
 |---|---|---|
@@ -68,7 +68,8 @@ Se aceptan a pie, en el tablón de la cabaña, de uno en uno y en este orden:
 - **Entrega parcial.** Se cobra lo que llegue, en proporción. Al entregar menos, la pantalla dice cuánto falta y deja elegir entre cobrar ya o volver a por más.
 - **Las cajas son carga normal:** pesan, ocupan sitio y se ven en el vehículo. No se pueden echar al suelo ni gastar, así que no se pierden.
 - **La grava puede salir de cualquier sitio:** del derrumbe o de una roca rota. El juego mira lo que se entrega, no de dónde viene.
-- Al terminar los tres, el de grava se puede repetir.
+- **Se pueden llevar varios a la vez**, en cualquier orden, y completarlos juntos. Lo pidió el usuario al probar D5; antes iban de uno en uno. Por eso el orden de la tabla es solo una sugerencia.
+- El de grava se puede repetir después de cobrarlo.
 - Un encargo se puede abandonar en la cabaña. No tiene penalización ni límite de tiempo. Las cajas se devuelven, y si ya se había entregado algo, se cobra esa parte.
 - Las cajas se cargan al aceptar: el vehículo tiene que estar en la zona y con 300 kg libres.
 - Solo cuenta lo que lleva el vehículo, no la mochila.
@@ -77,7 +78,7 @@ Se aceptan a pie, en el tablón de la cabaña, de uno en uno y en este orden:
 
 Sigue la regla del [HUD](hud.md): solo lo que sirve para decidir.
 
-- **Una línea con el encargo:** qué hay que hacer y a qué distancia está el destino.
+- **Los encargos en curso, uno por línea, y lo siguiente:** qué hay que hacer y a qué distancia está el destino.
 - **Una marca en el borde de la pantalla** hacia el destino, que desaparece al mirarlo de cerca.
 - El dinero disponible se ve en todo momento, arriba a la derecha. Lo pidió el usuario al probar D5.
 - Sin minimapa: el camino tiene que leerse en el propio terreno.
@@ -177,7 +178,7 @@ Un commit por etapa, con todas las pruebas en verde.
 | D-03 | Ningún punto del camino ni de los desvíos queda tapado por un árbol o una roca, salvo las piedras puestas a mano |
 | D-04 | No se puede salir de la región ni caer por el borde |
 | D-05 | Los trozos de terreno vecinos encajan sin escalones, también en las curvas |
-| D-06 | Cada encargo se acepta, se cumple y se cobra una sola vez |
+| D-06 | Cada encargo se acepta, se cumple y se cobra una sola vez, también con varios en curso |
 | D-07 | Una entrega parcial cobra exactamente su parte, y la masa total se conserva |
 | D-08 | Las cajas no se pueden depositar, volcar ni perder |
 | D-09 | Guardar y cargar en un proceso nuevo conserva encargo, dinero, carga y terreno |

@@ -102,6 +102,7 @@ func _ready() -> void:
 	board.abandon_requested.connect(abandon_contract)
 	board.deliver_requested.connect(deliver)
 	board.collect_requested.connect(collect_payment)
+	board.complete_all_requested.connect(complete_all)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 
@@ -284,16 +285,27 @@ func get_near_board() -> Place:
 	return null
 
 
-## Adónde hay que ir ahora: a terminar el encargo en curso o a aceptar uno nuevo. Null si
-## no queda nada que hacer. Los que se repiten no se recuerdan.
+## Adónde hay que ir ahora: al destino más cercano de los encargos en curso o, si no hay
+## ninguno, a aceptar uno nuevo. Null si no queda nada que hacer. Los que se repiten no se
+## recuerdan.
 func get_destination() -> Place:
+	var best: Place = null
 	for place: Place in places:
-		if contracts.active != null and place.place_id == contracts.active.destination:
-			return place
-		if contracts.active == null and place.gives_contracts and contracts.get_open() != null \
-				and not contracts.is_done(contracts.get_open()):
-			return place
-	return null
+		var wanted: bool = not get_active_for(place).is_empty() if not contracts.active.is_empty() \
+				else place.gives_contracts and contracts.has_new()
+		if wanted and (best == null or _get_zone_distance(place) < _get_zone_distance(best)):
+			best = place
+	return best
+
+
+## Encargos en curso que se entregan en ese sitio.
+func get_active_for(place: Place) -> Array[ContractDefinition]:
+	return contracts.active.filter(func(contract: ContractDefinition) -> bool:
+		return contract.destination == place.place_id)
+
+
+func _get_zone_distance(place: Place) -> float:
+	return place.zone.global_position.distance_to(vehicle.global_position)
 
 
 func accept_contract(contract: ContractDefinition) -> bool:
@@ -320,55 +332,79 @@ func get_accept_problem(contract: ContractDefinition) -> String:
 
 
 ## Lo que se recibió al aceptar se devuelve.
-func abandon_contract() -> bool:
+func abandon_contract(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	var contract: ContractDefinition = contracts.active
-	if place == null or not place.gives_contracts or not contracts.abandon():
+	if place == null or not place.gives_contracts or not contracts.abandon(contract):
 		return false
 	if contract.provided:
-		cargo.remove(contract.material_id, cargo.get_mass(contract.material_id))
-	hud.show_message("Encargo abandonado")
+		cargo.remove(contract.material_id, minf(contract.required_kg, cargo.get_mass(contract.material_id)))
+	hud.show_message("Encargo abandonado: %s" % contract.title)
 	return true
 
 
 ## Se entrega en el tablón del destino y con el vehículo en la zona.
-func can_deliver() -> bool:
+func can_deliver(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	return place != null and contracts.active != null and place == get_destination() \
+	return place != null and contracts.active.has(contract) and place.place_id == contract.destination \
 			and place.is_in_zone(vehicle.global_position)
 
 
-## Lo que el vehículo puede entregar ahora: como mucho, lo que falta.
-func get_deliverable() -> float:
-	if contracts.active == null:
-		return 0.0
-	return minf(cargo.get_mass(contracts.active.material_id), contracts.get_missing())
+## Lo que el vehículo lleva para ese encargo: como mucho, lo que falta.
+func get_deliverable(contract: ContractDefinition) -> float:
+	return minf(cargo.get_mass(contract.material_id), contracts.get_missing(contract))
+
+
+## Encargos que se pueden cumplir enteros ahora mismo, todos con lo que lleva el vehículo.
+func get_completable() -> Array[ContractDefinition]:
+	var result: Array[ContractDefinition] = []
+	var used: Dictionary[int, float] = {}
+	for contract: ContractDefinition in contracts.active:
+		var missing: float = contracts.get_missing(contract)
+		var spent: float = used.get(contract.material_id, 0.0)
+		if can_deliver(contract) and cargo.get_mass(contract.material_id) - spent \
+				>= missing - ContractBook.MIN_MISSING_KG:
+			used[contract.material_id] = spent + missing
+			result.append(contract)
+	return result
 
 
 ## Entrega lo que lleve el vehículo y deja el encargo en curso.
-func deliver() -> bool:
-	var mass: float = get_deliverable()
-	if not can_deliver() or mass <= 0.0 \
-			or not terrain.materials.transfer(cargo, delivered, contracts.active.material_id, mass):
+func deliver(contract: ContractDefinition) -> bool:
+	var mass: float = get_deliverable(contract)
+	if not can_deliver(contract) or mass <= 0.0 \
+			or not terrain.materials.transfer(cargo, delivered, contract.material_id, mass):
 		return false
-	contracts.deliver(mass)
-	hud.show_message("Entregados %.0f kg. Faltan %.0f kg" % [mass, contracts.get_missing()])
+	contracts.deliver(contract, mass)
+	hud.show_message("%s: entregados %.0f kg, faltan %.0f kg" % [
+		contract.title, mass, contracts.get_missing(contract)])
 	return true
 
 
 ## Entrega lo que se lleve, cobra la parte que corresponda y termina el encargo. En la
 ## cabaña solo se cobra lo que ya se había entregado.
-func collect_payment() -> bool:
+func collect_payment(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	if place == null or not (can_deliver() or (place.gives_contracts and contracts.delivered_kg > 0.0)):
+	if place == null or not (can_deliver(contract)
+			or (place.gives_contracts and contracts.get_delivered(contract) > 0.0)):
 		return false
-	if can_deliver():
-		deliver()
-	var title: String = contracts.active.title if contracts.active != null else ""
-	var payment: int = contracts.collect()
+	if can_deliver(contract):
+		deliver(contract)
+	var payment: int = contracts.collect(contract)
 	if payment < 0:
 		return false
-	hud.show_message("%s: cobras %d €" % [title, payment])
+	hud.show_message("%s: cobras %d €" % [contract.title, payment])
+	return true
+
+
+## Entrega y cobra de una vez todos los que se pueden cumplir enteros.
+func complete_all() -> bool:
+	var before: int = contracts.money
+	var ready_now: Array[ContractDefinition] = get_completable()
+	for contract: ContractDefinition in ready_now:
+		collect_payment(contract)
+	if ready_now.is_empty():
+		return false
+	hud.show_message("%d encargos terminados: cobras %d €" % [ready_now.size(), contracts.money - before])
 	return true
 
 

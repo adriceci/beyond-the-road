@@ -26,7 +26,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
-Los encargos se aceptan a pie, en el tablón de la cabaña. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
+Los encargos se aceptan a pie, en el tablón de la cabaña, y se pueden llevar varios a la vez. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
 
 La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 

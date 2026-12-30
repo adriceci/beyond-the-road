@@ -3,7 +3,7 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-const CURRENT: int = 9
+const CURRENT: int = 10
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
 
@@ -33,7 +33,23 @@ static func migrate(state: Dictionary, version: int) -> String:
 		state["contracts"] = {"active": "", "done": PackedStringArray()}
 	if version < 9 and not _add_payments(state):
 		return "Los encargos guardados no son válidos"
+	if version < 10 and not _allow_several_contracts(state):
+		return "Los encargos guardados no son válidos"
 	return ""
+
+
+## Versión 10: varios encargos a la vez, cada uno con su entrega.
+static func _allow_several_contracts(state: Dictionary) -> bool:
+	var contracts: Variant = state.get("contracts")
+	if not (contracts is Dictionary and contracts.get("active") is String
+			and contracts.get("delivered_kg") is float):
+		return false
+	var id: String = contracts["active"]
+	var mass: float = contracts["delivered_kg"]
+	contracts["active"] = PackedStringArray() if id.is_empty() else PackedStringArray([id])
+	contracts["delivered"] = {id: mass} if mass > 0.0 else {}
+	contracts.erase("delivered_kg")
+	return true
 
 
 ## Versión 9: el dinero, lo entregado y el almacén del refugio.

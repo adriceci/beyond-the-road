@@ -11,7 +11,7 @@ extends Resource
 @export var destination: String = ""
 ## Lo que se cobra al cumplirlo entero.
 @export_range(0, 10000, 10, "suffix:€") var reward: int = 0
-## Se puede volver a aceptar cuando ya se han hecho todos.
+## Se puede volver a aceptar después de cobrarlo.
 @export var repeatable: bool = false
 
 @export_group("Carga")

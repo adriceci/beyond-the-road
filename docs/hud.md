@@ -26,9 +26,9 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 
 ## Encargos
 
-- **Arriba a la izquierda**, el encargo y lo siguiente que hay que hacer: ir al destino, con su distancia, dejar el vehículo en la zona o mirar el tablón. En los de carga dice cuánto falta, contando lo que ya va en el vehículo. Si no queda nada pendiente, no se ve.
+- **Arriba a la izquierda**, los encargos en curso y lo siguiente que hay que hacer: ir al destino, con su distancia, dejar el vehículo en la zona o mirar el tablón. En los de carga dice cuánto falta, contando lo que ya va en el vehículo. Si no queda nada pendiente, no se ve.
 - **Marca en el borde** hacia el destino: arriba si está delante, a los lados si está a los lados y abajo si está detrás. Desaparece a menos de 40 m si se tiene a la vista.
-- **Tablón:** se abre a pie con la tecla de interactuar y detiene el juego. Si el vehículo está más cerca que el tablón, la tecla sirve para subir.
+- **Tablón:** sigue abierto después de cada elección, para aceptar o entregar varios seguidos. Se abre a pie con la tecla de interactuar y detiene el juego. Si el vehículo está más cerca que el tablón, la tecla sirve para subir.
 - **El dinero** se ve siempre, arriba a la derecha: conduciendo, a pie, en el tablón y en el menú de pausa.
 
 ## Menú de pausa

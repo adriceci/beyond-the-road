@@ -1,30 +1,28 @@
 class_name ContractBook
 extends RefCounted
-## Lleva la cuenta de los encargos: cuál está en curso, cuánto se ha entregado, cuáles se
-## han hecho y el dinero ganado. Van en orden y de uno en uno.
+## Lleva la cuenta de los encargos: cuáles están en curso, cuánto se ha entregado de cada
+## uno, cuáles se han hecho y el dinero ganado. Se pueden llevar varios a la vez, en
+## cualquier orden, pero no el mismo dos veces.
 
-enum State { LOCKED, OPEN, ACTIVE, DONE }
+enum State { OPEN, ACTIVE, DONE }
 
 ## Menos que esto no cuenta como que falte algo: son restos de redondeo.
 const MIN_MISSING_KG: float = 0.01
 
 var contracts: Array[ContractDefinition] = []
-## El que está en curso, o null.
-var active: ContractDefinition
-## Lo entregado ya del encargo en curso, en kg.
-var delivered_kg: float = 0.0
+## Los que están en curso, en el orden en que se aceptaron.
+var active: Array[ContractDefinition] = []
 var money: int = 0
 
+## Lo entregado ya de cada encargo en curso, en kg.
+var _delivered: Dictionary[String, float] = {}
 var _done: Dictionary[String, bool] = {}
 
 
 func get_state(contract: ContractDefinition) -> State:
-	if contract == active:
+	if active.has(contract):
 		return State.ACTIVE
-	var next: ContractDefinition = _get_next()
-	if active == null and (contract == next or (next == null and contract.repeatable)):
-		return State.OPEN
-	return State.DONE if is_done(contract) else State.LOCKED
+	return State.DONE if is_done(contract) and not contract.repeatable else State.OPEN
 
 
 ## Indica si se ha cobrado alguna vez.
@@ -32,104 +30,111 @@ func is_done(contract: ContractDefinition) -> bool:
 	return _done.has(contract.contract_id)
 
 
-## El que se puede aceptar ahora, o null.
-func get_open() -> ContractDefinition:
+## Queda alguno que se puede aceptar y no se ha hecho nunca.
+func has_new() -> bool:
 	for contract: ContractDefinition in contracts:
-		if get_state(contract) == State.OPEN:
-			return contract
-	return null
+		if get_state(contract) == State.OPEN and not is_done(contract):
+			return true
+	return false
 
 
-## Devuelve false si no es su turno o ya hay otro en curso.
+## Devuelve false si ya está en curso o hecho.
 func accept(contract: ContractDefinition) -> bool:
-	if contract == null or get_state(contract) != State.OPEN:
+	if get_state(contract) != State.OPEN:
 		return false
-	active = contract
-	delivered_kg = 0.0
+	active.append(contract)
 	return true
 
 
 ## Si ya se ha entregado algo no se abandona: se cobra.
-func abandon() -> bool:
-	if active == null or delivered_kg > 0.0:
+func abandon(contract: ContractDefinition) -> bool:
+	if not active.has(contract) or get_delivered(contract) > 0.0:
 		return false
-	active = null
+	active.erase(contract)
 	return true
 
 
+func get_delivered(contract: ContractDefinition) -> float:
+	return _delivered.get(contract.contract_id, 0.0)
+
+
 ## Lo que falta por entregar, en kg.
-func get_missing() -> float:
-	if active == null:
-		return 0.0
-	var missing: float = active.required_kg - delivered_kg
+func get_missing(contract: ContractDefinition) -> float:
+	var missing: float = contract.required_kg - get_delivered(contract)
 	return missing if missing > MIN_MISSING_KG else 0.0
 
 
 ## Lo que se cobraría si se hubieran entregado extra_kg más: la parte que corresponda.
-func get_payment(extra_kg: float = 0.0) -> int:
-	if active == null:
-		return 0
-	if extra_kg >= get_missing():
-		return active.reward
-	return roundi(active.reward * (delivered_kg + extra_kg) / active.required_kg)
+func get_payment(contract: ContractDefinition, extra_kg: float = 0.0) -> int:
+	if get_missing(contract) - extra_kg <= MIN_MISSING_KG:
+		return contract.reward
+	return roundi(contract.reward * (get_delivered(contract) + extra_kg) / contract.required_kg)
 
 
 ## Apunta una entrega. Devuelve false si es más de lo que falta.
-func deliver(mass: float) -> bool:
-	if active == null or mass <= 0.0 or mass > get_missing():
+func deliver(contract: ContractDefinition, mass: float) -> bool:
+	if not active.has(contract) or mass <= 0.0 or mass > get_missing(contract):
 		return false
-	delivered_kg += mass
+	_delivered[contract.contract_id] = get_delivered(contract) + mass
 	return true
 
 
 ## Cobra lo entregado y da el encargo por hecho. Devuelve lo cobrado, o -1 si no hay nada
 ## que cobrar.
-func collect() -> int:
-	if active == null or (delivered_kg <= 0.0 and get_missing() > 0.0):
+func collect(contract: ContractDefinition) -> int:
+	if not active.has(contract) or (get_delivered(contract) <= 0.0 and get_missing(contract) > 0.0):
 		return -1
-	var payment: int = get_payment()
+	var payment: int = get_payment(contract)
 	money += payment
-	_done[active.contract_id] = true
-	active = null
-	delivered_kg = 0.0
+	_done[contract.contract_id] = true
+	_delivered.erase(contract.contract_id)
+	active.erase(contract)
 	return payment
 
 
 func to_dictionary() -> Dictionary:
+	var ids := PackedStringArray()
+	for contract: ContractDefinition in active:
+		ids.append(contract.contract_id)
 	return {
-		"active": active.contract_id if active != null else "",
+		"active": ids,
 		"done": PackedStringArray(_done.keys()),
-		"delivered_kg": delivered_kg,
+		"delivered": _delivered.duplicate(),
 		"money": money,
 	}
 
 
 ## state tiene que haber pasado por is_valid.
 func restore(state: Dictionary) -> void:
-	active = _find(state["active"])
-	delivered_kg = state["delivered_kg"]
-	money = state["money"]
+	active.clear()
+	for id: String in state["active"]:
+		active.append(_find(id))
+	_delivered.clear()
+	for id: String in state["delivered"]:
+		_delivered[id] = state["delivered"][id]
 	_done.clear()
 	for id: String in state["done"]:
 		_done[id] = true
+	money = state["money"]
 
 
-## Comprueba también que no haya un encargo en curso que ya no exista.
+## Comprueba también que los encargos en curso existan y no se repitan, y que solo haya
+## entregas de ellos.
 func is_valid(state: Variant) -> bool:
-	if not (state is Dictionary and state.get("active") is String and state.get("done") is PackedStringArray
-			and state.get("delivered_kg") is float and state.get("money") is int):
+	if not (state is Dictionary and state.get("active") is PackedStringArray
+			and state.get("done") is PackedStringArray and state.get("delivered") is Dictionary
+			and state.get("money") is int and state["money"] >= 0):
 		return false
-	var contract: ContractDefinition = _find(state["active"])
-	var limit: float = contract.required_kg if contract != null else 0.0
-	return (contract != null or state["active"] == "") and state["money"] >= 0 \
-			and state["delivered_kg"] >= 0.0 and state["delivered_kg"] <= limit
-
-
-func _get_next() -> ContractDefinition:
-	for contract: ContractDefinition in contracts:
-		if not _done.has(contract.contract_id):
-			return contract
-	return null
+	var ids: PackedStringArray = state["active"]
+	for id: String in ids:
+		if _find(id) == null or ids.count(id) > 1:
+			return false
+	for id: Variant in state["delivered"]:
+		var mass: Variant = state["delivered"][id]
+		if not (id is String and ids.has(id) and mass is float) \
+				or not (mass >= 0.0 and mass <= _find(id).required_kg):
+			return false
+	return true
 
 
 func _find(id: String) -> ContractDefinition:
