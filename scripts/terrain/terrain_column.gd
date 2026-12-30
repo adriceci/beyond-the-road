@@ -14,6 +14,12 @@ const MAX_LAYERS: int = 4
 const MOISTURE_LAYER_M: float = 0.15
 ## Lado de la huella de un neumático, en metros. Fija cómo se reparte la carga.
 const LOAD_SIDE_M: float = 0.25
+## Grosor suelto que oculta por completo la firmeza de lo que hay debajo.
+const LOOSE_SUPPORT_M: float = 0.1
+## Compactación con la que resiste el material suelto.
+const LOOSE_SUPPORT_COMPACTION: float = 0.05
+## Presión que aguanta la roca, en kPa.
+const ROCK_STRENGTH_KPA: float = 1000.0
 ## Una capa suelta más fina que esto se une entera a la firme al compactar.
 const MIN_LOOSE_M: float = 0.0001
 
@@ -42,7 +48,7 @@ func get_total_mass() -> float:
 func get_height() -> float:
 	var height: float = bedrock
 	for layer: TerrainLayer in layers:
-		height += layer.mass / (area * layer.material.get_density(layer.compaction))
+		height += layer.get_volume() / area
 	return height
 
 
@@ -72,6 +78,9 @@ func get_surface_depth() -> float:
 func get_load_ratios() -> PackedFloat64Array:
 	var ratios := PackedFloat64Array()
 	ratios.resize(layers.size())
+	if get_surface_start() <= 0:
+		ratios.fill(1.0)
+		return ratios
 	var spread: float = 0.0
 	var pending: float = 0.0
 	for i: int in range(layers.size() - 1, -1, -1):
@@ -80,9 +89,26 @@ func get_load_ratios() -> PackedFloat64Array:
 		if i < layers.size() - 1 and layers[i + 1].material != layer.material:
 			spread += pending
 			pending = 0.0
-		ratios[i] = pow(LOAD_SIDE_M / (LOAD_SIDE_M + spread), 2.0)
+		var ratio: float = LOAD_SIDE_M / (LOAD_SIDE_M + spread)
+		ratios[i] = ratio * ratio
 		pending += get_depth(layer) * (0.5 + 0.5 * layer.compaction)
 	return ratios
+
+
+## Presión en la superficie que soporta el conjunto sin ceder, en kPa. Manda la capa
+## que peor aguanta la parte que le llega.
+func get_support_kpa() -> float:
+	var support: float = ROCK_STRENGTH_KPA
+	var ratios: PackedFloat64Array = get_load_ratios()
+	for i: int in layers.size():
+		var layer: TerrainLayer = layers[i]
+		var strength: float = layer.material.get_strength_kpa(
+				maxf(layer.compaction, LOOSE_SUPPORT_COMPACTION), layer.moisture) / ratios[i]
+		if layer.is_loose():
+			support = lerpf(support, strength, minf(get_depth(layer) / LOOSE_SUPPORT_M, 1.0))
+		else:
+			support = minf(support, strength)
+	return support
 
 
 ## Masa que se puede sacar sin llegar a otro material, en kg.

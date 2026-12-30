@@ -238,10 +238,10 @@ func _solve_longitudinal(wheel: VehicleWheel, ground_speed: float, gravity_force
 
 
 ## Coeficiente de resistencia a la rodadura, sin unidad. Crece cuando la presión del
-## neumático supera lo que aguanta el suelo.
+## neumático supera lo que aguanta la peor capa del suelo.
 func get_rolling_resistance(wheel: VehicleWheel) -> float:
 	var pressure_kpa: float = get_contact_pressure_kpa(wheel)
-	var overload: float = pressure_kpa / maxf(wheel.surface.get_strength_kpa(), 1.0) - 1.0
+	var overload: float = pressure_kpa / maxf(wheel.surface.support_kpa, 1.0) - 1.0
 	return 0.015 + 0.1 * clampf(overload, 0.0, 2.0)
 
 

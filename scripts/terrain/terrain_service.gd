@@ -136,11 +136,11 @@ func read_columns_in_radius(center: Vector2, radius: float) -> Array[TerrainColu
 	return result
 
 
-## Copias editables de las muestras cargadas dentro de un rectángulo girado. forward
+## Coordenadas de las muestras dentro de un rectángulo girado, cargadas o no. forward
 ## tiene longitud 1; half_size es la mitad del ancho (x) y del largo (y).
-func read_columns_in_box(center: Vector2, forward: Vector2,
-		half_size: Vector2) -> Array[TerrainColumn]:
-	var result: Array[TerrainColumn] = []
+func get_grids_in_box(center: Vector2, forward: Vector2,
+		half_size: Vector2) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
 	var side := Vector2(-forward.y, forward.x)
 	var extent: Vector2 = side.abs() * half_size.x + forward.abs() * half_size.y
 	var first := Vector2i(world_to_grid(center - extent).ceil())
@@ -151,9 +151,7 @@ func read_columns_in_box(center: Vector2, forward: Vector2,
 			var offset: Vector2 = grid_to_world(grid) - center
 			if absf(offset.dot(side)) >= half_size.x or absf(offset.dot(forward)) >= half_size.y:
 				continue
-			var column: TerrainColumn = read_column(grid)
-			if column != null:
-				result.append(column)
+			result.append(grid)
 	return result
 
 
@@ -188,6 +186,7 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 			return MutationResult.failure("La operación no conserva la masa")
 
 	var region := Rect2i(mutation.columns[0].grid, Vector2i.ONE)
+	var last: Vector2i = region.position
 	for column: TerrainColumn in mutation.columns:
 		if _is_on_border(column.grid):
 			for data: TerrainChunkData in _find_holders(column.grid):
@@ -195,7 +194,9 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 		else:
 			var data: TerrainChunkData = _find_owner(column.grid)
 			data.write_column(_get_index(data, column.grid), column)
-		region = region.merge(Rect2i(column.grid, Vector2i.ONE))
+		region.position = region.position.min(column.grid)
+		last = last.max(column.grid)
+	region.end = last + Vector2i.ONE
 	_mark_dirty(region)
 
 	var result := MutationResult.new()

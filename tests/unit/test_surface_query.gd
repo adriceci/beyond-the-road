@@ -23,7 +23,7 @@ func test_surface_properties() -> void:
 	var ground: SurfaceSample = service.get_surface_sample(Vector3(7, 0, 0))
 	check(lane.material.display_name == "Tierra", "material")
 	check(lane.moisture > ground.moisture, "el barro está más húmedo")
-	check(lane.get_strength_kpa() < ground.get_strength_kpa(), "el barro resiste menos")
+	check(lane.support_kpa < ground.support_kpa, "el barro resiste menos")
 	check(lane.get_friction() < ground.get_friction(), "el barro agarra menos")
 	check_near(lane.loose_depth, 0.0, 1e-6, "sin material suelto")
 

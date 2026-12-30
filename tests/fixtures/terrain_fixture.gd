@@ -91,6 +91,23 @@ static func drive_pass(tree: SceneTree, world: TerrainWorld, vehicle: TestVehicl
 	return effort / maxf(ticks, 1)
 
 
+## Cubre un rectángulo del plano XZ con una capa uniforme.
+static func lay(world: TerrainWorld, area: Rect2, material: MaterialDefinition, depth: float,
+		compaction: float) -> MutationResult:
+	var mutation := TerrainMutation.new(TerrainMutation.Operation.DEPOSIT)
+	mutation.material_id = material.material_id
+	var from := Vector2i(world.service.world_to_grid(area.position).ceil())
+	var to := Vector2i(world.service.world_to_grid(area.end).floor())
+	for z: int in range(from.y, to.y + 1):
+		for x: int in range(from.x, to.x + 1):
+			var column: TerrainColumn = world.service.read_column(Vector2i(x, z))
+			var mass: float = depth * column.area * material.get_density(compaction)
+			column.layers.append(TerrainLayer.create(material, mass, compaction, 0.1))
+			mutation.columns.append(column)
+			mutation.mass_delta += mass
+	return world.service.apply_mutation(mutation)
+
+
 static func wait_ticks(tree: SceneTree, count: int) -> void:
 	for i: int in count:
 		await tree.physics_frame

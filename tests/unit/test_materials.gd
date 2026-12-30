@@ -60,7 +60,7 @@ func test_ut007_compaction() -> void:
 	check(after.height < before.height - 0.02, "el volumen baja")
 	check(after.compaction > before.compaction, "la compactación sube")
 	check(after.loose_depth < before.loose_depth * 0.1, "el material suelto se asienta")
-	check(after.get_strength_kpa() > before.get_strength_kpa() * 2.0, "la superficie resiste más")
+	check(after.support_kpa > before.support_kpa * 2.0, "la superficie resiste más")
 
 
 func test_level_reduces_irregularity_and_keeps_slope() -> void:

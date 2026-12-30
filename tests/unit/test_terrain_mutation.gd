@@ -33,7 +33,7 @@ func test_excavate_everything_available() -> void:
 			Vector2.ZERO, 0.6, TerrainFixture.EARTH)).ok, "se saca hasta el último kilo")
 	var surface: SurfaceSample = service.get_surface_sample(Vector3.ZERO)
 	check(surface.material == TerrainFixture.PALETTE.rock, "asoma la roca")
-	check(surface.get_strength_kpa() > 500.0, "la roca no cede")
+	check(surface.support_kpa > 500.0, "la roca no cede")
 	check(deformation.deposit(Vector2.ZERO, 0.6, 20.0, 1, 0.2).ok, "se puede rellenar")
 
 

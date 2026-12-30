@@ -35,6 +35,8 @@ var surface_moisture: PackedFloat32Array
 var surface_compaction: PackedFloat32Array
 ## Grosor suelto de la superficie, en metros.
 var loose_depth: PackedFloat32Array
+## Presión que soporta el conjunto de capas, en kPa.
+var support: PackedFloat32Array
 ## Cuánto oculta la superficie a lo que tiene debajo, de 0 a 1.
 var surface_cover: PackedFloat32Array
 ## Material que hay bajo la superficie, o 0 si es roca, y su humedad.
@@ -61,6 +63,7 @@ func _init(id: Vector2i, samples_per_axis: int, spacing: float) -> void:
 	surface_moisture.resize(count)
 	surface_compaction.resize(count)
 	loose_depth.resize(count)
+	support.resize(count)
 	surface_cover.resize(count)
 	under_material.resize(count)
 	under_moisture.resize(count)
@@ -158,6 +161,7 @@ func rebuild_caches(materials: Dictionary[int, MaterialDefinition]) -> bool:
 
 func _update_caches(index: int, column: TerrainColumn) -> void:
 	heights[index] = column.get_height()
+	support[index] = column.get_support_kpa()
 	var top: TerrainLayer = column.get_top()
 	if top == null:
 		surface_material[index] = 0
@@ -168,14 +172,24 @@ func _update_caches(index: int, column: TerrainColumn) -> void:
 		under_material[index] = 0
 		under_moisture[index] = 0.0
 		return
+	var start: int = column.get_surface_start()
+	var firm: TerrainLayer = top
+	loose_depth[index] = 0.0
+	if top.is_loose():
+		loose_depth[index] = column.get_depth(top)
+		if column.layers.size() - 1 > start:
+			firm = column.layers[-2]
 	surface_material[index] = top.material.material_id
 	surface_moisture[index] = top.moisture
-	loose_depth[index] = column.get_depth(top) if top.is_loose() else 0.0
-	var firm: TerrainLayer = top
-	if top.is_loose() and column.layers.size() > 1 and column.layers[-2].material == top.material:
-		firm = column.layers[-2]
 	surface_compaction[index] = firm.compaction
-	surface_cover[index] = clampf(column.get_surface_depth() / COVER_M, 0.0, 1.0)
-	var start: int = column.get_surface_start()
-	under_material[index] = column.layers[start - 1].material.material_id if start > 0 else 0
-	under_moisture[index] = column.layers[start - 1].moisture if start > 0 else 0.0
+	if start > 0:
+		var under: TerrainLayer = column.layers[start - 1]
+		under_material[index] = under.material.material_id
+		under_moisture[index] = under.moisture
+	else:
+		under_material[index] = 0
+		under_moisture[index] = 0.0
+	# Casi siempre basta con la capa superior para ocultar lo de debajo.
+	var depth: float = column.get_depth(top)
+	surface_cover[index] = 1.0 if depth >= COVER_M \
+			else minf(column.get_surface_depth() / COVER_M, 1.0)

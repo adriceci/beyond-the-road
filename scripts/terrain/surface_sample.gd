@@ -14,18 +14,20 @@ var moisture: float
 var compaction: float
 ## Grosor de la capa suelta, en metros.
 var loose_depth: float
+## Presión que soporta el conjunto de capas sin ceder, en kPa.
+var support_kpa: float
+## Cuánto oculta la superficie a lo que tiene debajo, de 0 a 1.
+var cover: float = 1.0
+var under_material: MaterialDefinition
+var under_moisture: float
 
 
-## Compactación que nota una rueda: 10 cm de material suelto ocultan la capa firme.
-func get_effective_compaction() -> float:
-	return lerpf(compaction, 0.05, clampf(loose_depth / 0.1, 0.0, 1.0))
-
-
-## Presión que soporta la superficie sin ceder, en kPa.
-func get_strength_kpa() -> float:
-	return material.get_strength_kpa(get_effective_compaction(), moisture)
-
-
-## Coeficiente de fricción con el neumático, sin unidad.
+## Coeficiente de fricción con el neumático, sin unidad. Una superficie muy fina deja
+## notar el material de debajo.
 func get_friction() -> float:
-	return material.friction * (1.0 - 0.6 * material.moisture_sensitivity * moisture)
+	var top: float = _get_friction(material, moisture)
+	return top if cover >= 1.0 else lerpf(_get_friction(under_material, under_moisture), top, cover)
+
+
+func _get_friction(definition: MaterialDefinition, wetness: float) -> float:
+	return definition.friction * (1.0 - 0.6 * definition.moisture_sensitivity * wetness)

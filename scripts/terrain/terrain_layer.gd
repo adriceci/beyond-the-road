@@ -27,7 +27,7 @@ func is_loose() -> bool:
 
 
 func get_volume() -> float:
-	return mass / material.get_density(compaction)
+	return mass / lerpf(material.loose_density, material.dense_density, compaction)
 
 
 func is_valid() -> bool:

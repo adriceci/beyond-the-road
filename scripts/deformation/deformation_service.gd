@@ -12,6 +12,8 @@ const WHEEL_MAX_COMPACTION: float = 0.98
 const RIM_WIDTH_M: float = 0.35
 ## Profundidad máxima que desplaza una huella en una operación.
 const MAX_DISPLACED_DEPTH_M: float = 0.02
+## Menos que esto no llega a apartarse.
+const MIN_DISPLACED_DEPTH_M: float = 0.00002
 ## Desnivel entre cordón y surco a partir del cual el material vuelve a caer dentro.
 const MAX_RUT_DEPTH_M: float = 0.45
 
@@ -194,27 +196,31 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 
 	var rut: Array[TerrainColumn] = []
 	var rut_weights := PackedFloat64Array()
-	var rim: Array[TerrainColumn] = []
+	# De los cordones basta la altura mientras no reciban material.
+	var rim: Array[Vector2i] = []
 	var rim_weights := PackedFloat64Array()
 	var rim_total: float = 0.0
 	var rim_height: float = 0.0
-	for column: TerrainColumn in _terrain.read_columns_in_box(contact.center, contact.forward, reach):
-		var offset: Vector2 = _terrain.grid_to_world(column.grid) - contact.center
+	for grid: Vector2i in _terrain.get_grids_in_box(contact.center, contact.forward, reach):
+		var offset: Vector2 = _terrain.grid_to_world(grid) - contact.center
 		var across: float = absf(offset.dot(side))
 		var along: float = _get_coverage(absf(offset.dot(contact.forward)), half_length, spacing)
 		if along <= 0.0:
 			continue
 		var inside: float = _get_coverage(across, half_width, spacing) * along
 		if inside > 0.0:
-			rut.append(column)
-			rut_weights.append(inside)
+			var column: TerrainColumn = _terrain.read_column(grid)
+			if column != null:
+				rut.append(column)
+				rut_weights.append(inside)
 		elif across < reach.x:
 			var weight: float = sin(PI * (across - half_width) / RIM_WIDTH_M) * along
-			if weight > 0.0:
-				rim.append(column)
+			var height: float = _terrain.get_grid_height(grid)
+			if weight > 0.0 and not is_nan(height):
+				rim.append(grid)
 				rim_weights.append(weight)
 				rim_total += weight
-				rim_height += weight * column.get_height()
+				rim_height += weight * height
 
 	# Solo se desplaza un material, el que ocupa más huella.
 	var material: MaterialDefinition = _find_main_material(rut, rut_weights)
@@ -226,37 +232,36 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 		if not _has_surface(column, material) or rim.is_empty() \
 				or rim_height / rim_total - column.get_height() > MAX_RUT_DEPTH_M:
 			continue
-		var depth: float = _get_displaced_depth(column.get_top(), contact) * rut_weights[i]
+		var depth: float = _get_displaced_depth(column, contact) * rut_weights[i]
 		var taken: float = column.get_mass_in_top(depth)
 		moisture_mass += column.remove_mass(taken)
 		moved += taken
 	mutation.columns = rut
 	if moved > 0.0:
 		for i: int in rim.size():
-			rim[i].add_loose(material, moved * rim_weights[i] / rim_total,
+			var column: TerrainColumn = _terrain.read_column(rim[i])
+			column.add_loose(material, moved * rim_weights[i] / rim_total,
 					clampf(moisture_mass / moved, 0.0, 1.0))
-		mutation.columns.append_array(rim)
+			mutation.columns.append(column)
 	return _terrain.apply_mutation(mutation)
 
 
-## Asienta la superficie hacia la compactación que soporta la presión del neumático.
+## Asienta cada capa hacia la compactación que soporta la presión que le llega.
 func _compress(column: TerrainColumn, contact: WheelContact, weight: float) -> void:
-	var passes: float = contact.passes * weight
-	for i: int in _get_surface_indices(column):
+	var ratios: PackedFloat64Array = column.get_load_ratios()
+	for i: int in range(ratios.size() - 1, -1, -1):
+		# Al compactar pueden unirse capas inferiores.
+		if i >= column.layers.size():
+			continue
 		var layer: TerrainLayer = column.layers[i]
+		var passes: float = contact.passes * weight * ratios[i]
 		var full_strength: float = maxf(layer.material.get_strength_kpa(1.0, layer.moisture), 0.001)
-		var balance: float = minf(contact.pressure_kpa / full_strength, WHEEL_MAX_COMPACTION)
+		var balance: float = minf(
+				contact.pressure_kpa * ratios[i] / full_strength, WHEEL_MAX_COMPACTION)
 		var target: float = _get_firm_compaction(column, i)
 		if balance > target:
 			target = lerpf(target, balance, 1.0 - exp(-passes * layer.material.compaction_rate))
 		column.compact_layer(i, 1.0 - exp(-2.0 * passes), target)
-
-
-## Capas de la superficie, de arriba abajo. Recorrerlas en este orden permite
-## compactarlas sin que cambie la posición de las que faltan.
-func _get_surface_indices(column: TerrainColumn) -> Array:
-	return [] if column.layers.is_empty() \
-			else range(column.layers.size() - 1, column.get_surface_start() - 1, -1)
 
 
 ## Compactación de partida de una capa. Lo suelto se asienta sobre la capa firme del
@@ -285,7 +290,18 @@ func _find_main_material(columns: Array[TerrainColumn], weights: PackedFloat64Ar
 	return best
 
 
-func _get_displaced_depth(layer: TerrainLayer, contact: WheelContact) -> float:
+## Grosor que la rueda aparta. Una superficie muy fina se mueve con lo que tiene debajo.
+func _get_displaced_depth(column: TerrainColumn, contact: WheelContact) -> float:
+	var depth: float = _get_layer_flow(column.get_top(), contact)
+	var start: int = column.get_surface_start()
+	if start > 0:
+		var cover: float = column.get_surface_depth() / TerrainChunkData.COVER_M
+		if cover < 1.0:
+			depth = lerpf(_get_layer_flow(column.layers[start - 1], contact), depth, cover)
+	return depth if depth >= MIN_DISPLACED_DEPTH_M else 0.0
+
+
+func _get_layer_flow(layer: TerrainLayer, contact: WheelContact) -> float:
 	var material: MaterialDefinition = layer.material
 	var flow: float = material.plastic_flow * contact.passes * layer.moisture * layer.moisture \
 			* contact.pressure_kpa / 50.0
