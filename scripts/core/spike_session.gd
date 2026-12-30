@@ -20,6 +20,9 @@ const DUMP_DISTANCE_M: float = 2.4
 const FALL_LIMIT_M: float = -10.0
 ## Velocidad máxima para bajar del vehículo.
 const EXIT_SPEED: float = 0.5
+## Junto a la puerta de quien conduce, respecto al vehículo. Por ahí se baja si hay sitio.
+const DOOR_PLACE := Vector3(-1.12, 0.0, 0.5)
+const DOOR_NEAR_M: float = 0.4
 ## Distancia al centro del vehículo para subir o mover carga.
 const VEHICLE_REACH_M: float = 2.8
 ## Terreno, vehículo, obstáculos y madera suelta.
@@ -84,6 +87,10 @@ func _ready() -> void:
 	shovel = terrain.materials.create_inventory("shovel",
 			tools.find_tool(ToolDefinition.Action.EXTRACT).mass_per_use)
 	delivered = terrain.materials.create_inventory("delivered", INF)
+	player.animator.tools = tools
+	player.animator.carrier = carrier
+	player.animator.pusher = $LogPusher
+	vehicle.animator.exited.connect(player.set_model_visible.bind(true))
 	tools.inventory = pack
 	tools.shovel = shovel
 	shovel.changed.connect(_update_shovel)
@@ -94,6 +101,8 @@ func _ready() -> void:
 	for screen: CanvasLayer in [menu, board, portfolio]:
 		screen.visibility_changed.connect(func() -> void:
 			hud.visible = not (menu.visible or board.visible or portfolio.visible))
+	for screen: CanvasLayer in [board, portfolio]:
+		screen.visibility_changed.connect(_update_reading)
 	menu.save_requested.connect(save_in_background.bind(save_slot))
 	menu.load_requested.connect(open_game.bind(save_slot))
 	menu.reset_requested.connect(respawn_vehicle)
@@ -139,10 +148,21 @@ func _physics_process(_delta: float) -> void:
 					"move_left", "move_right", "move_forward", "move_back")
 			player.running = Input.is_action_pressed("run")
 			_update_tool_button()
+			if player.move_input != Vector2.ZERO or player.velocity.y > 0.5 or tools.is_using() or carrier.is_holding():
+				# Quien tiene prisa no espera a cerrar la puerta.
+				vehicle.animator.finish()
 			if player.global_position.y < FALL_LIMIT_M:
 				player.place(_find_exit_point(), vehicle.global_rotation.y)
 	if vehicle.global_position.y < FALL_LIMIT_M:
 		respawn_vehicle()
+
+
+## Quien está a pie abre el portafolios o mira el tablón, que detienen el juego.
+func _update_reading() -> void:
+	var place: Place = get_near_board() if board.visible else null
+	if place != null:
+		player.turn_toward(place.board.global_position)
+	player.animator.read(&"board_read" if board.visible else &"portfolio_read" if portfolio.visible else &"")
 
 
 ## La herramienta trabaja mientras se mantiene su botón. Al soltarlo se para donde esté.
@@ -196,25 +216,26 @@ func _handle_walking_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("jump"):
 		player.jump()
 	elif event.is_action_pressed("load_cargo"):
-		load_vehicle()
+		if load_vehicle():
+			player.animator.gesture(&"cargo_load", vehicle.global_position)
 	elif event.is_action_pressed("unload_cargo"):
-		move_material(cargo, pack)
+		if move_material(cargo, pack):
+			player.animator.gesture(&"cargo_unload", vehicle.global_position)
 	elif event.is_action_pressed("next_material"):
 		select_next_material()
 	elif event.is_action_pressed("dump_cargo"):
-		dump_cargo()
+		if dump_cargo():
+			player.animator.gesture(&"cargo_dump", vehicle.global_position)
+			vehicle.animator.open_tailgate()
 	elif event.is_action_pressed("drag_log") and not tools.is_using() and not tools.hands.is_holding():
 		carrier.toggle()
 	elif event.is_action_pressed("next_tool"):
 		tools.cycle(1)
-		_update_shovel()
 	elif event.is_action_pressed("previous_tool"):
 		tools.cycle(-1)
-		_update_shovel()
 	for i: int in ToolController.SLOT_COUNT:
 		if event.is_action_pressed("tool_%d" % (i + 1)):
 			tools.select(i)
-			_update_shovel()
 
 
 func set_mode(value: Mode) -> void:
@@ -228,6 +249,8 @@ func set_mode(value: Mode) -> void:
 	player.set_active(mode == Mode.WALKING)
 	# Mientras se observa, el personaje sigue en su sitio.
 	player.visible = is_on_foot()
+	player.set_model_visible(true)
+	vehicle.animator.set_occupied(not is_on_foot())
 	tools.set_active(mode == Mode.WALKING)
 	_inspector.set_active(mode == Mode.OBSERVING)
 	# Los datos técnicos solo se ven al observar.
@@ -259,6 +282,10 @@ func exit_vehicle() -> bool:
 		return false
 	set_mode(Mode.WALKING)
 	player.place(point, vehicle.global_rotation.y)
+	if _flatten(point).distance_to(_flatten(vehicle.to_global(DOOR_PLACE))) < DOOR_NEAR_M:
+		player.turn_to(vehicle.global_rotation.y - PI * 0.5)
+		player.set_model_visible(false)
+		vehicle.animator.exit()
 	return true
 
 
@@ -274,6 +301,7 @@ func enter_vehicle() -> bool:
 		return false
 	set_mode(Mode.DRIVING)
 	_follow_camera.snap()
+	vehicle.animator.enter()
 	return true
 
 
@@ -669,15 +697,13 @@ func _update_cargo() -> void:
 	_cargo_view.show_cargo(cargo, terrain.palette)
 
 
-## La pala se ve si es la herramienta elegida o si lleva material.
+## Lo que se ve en la pala.
 func _update_shovel() -> void:
 	var fill: float = shovel.get_total_mass() / shovel.capacity_kg
-	var selected: bool = tools.current.mass_per_use > 0.0
 	var color := Color.WHITE
 	for id: int in shovel.get_material_ids():
 		color = terrain.palette.find(id).get_visible_color(shovel.get_moisture(id))
-	player.show_tool(tools.current.action)
-	player.show_shovel(selected or not shovel.is_empty(), 0.0 if shovel.is_empty() else fill, color)
+	player.animator.show_load(0.0 if shovel.is_empty() else fill, color)
 
 
 ## Una partida anterior puede tener al vehículo o al personaje donde ahora hay un árbol, una
@@ -710,7 +736,7 @@ func _flatten(point: Vector3) -> Vector2:
 func _find_exit_point() -> Vector3:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var frame := Basis(Vector3.UP, vehicle.global_rotation.y)
-	for offset: Vector3 in [Vector3(-1.6, 0, 0), Vector3(1.6, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
+	for offset: Vector3 in [DOOR_PLACE, Vector3(-1.6, 0, 0), Vector3(1.6, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
 		var point: Vector3 = vehicle.global_position + frame * offset
 		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
 		if surface == null:

@@ -240,7 +240,7 @@ func test_stones_follow_the_ground() -> void:
 	await _wait(10)
 	check(_session.tools.aimed_stone == stone, "elegida")
 	Input.action_press("use_tool")
-	await _wait(150)
+	await _wait(260)
 	Input.action_release("use_tool")
 	check(terrain.stones.stones.is_empty(), "se rompe con el pico")
 	await _finish()

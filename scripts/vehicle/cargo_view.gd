@@ -14,6 +14,14 @@ const CRATES_HIGH: int = 2
 ## Ancho (x) y largo (z) útiles de la caja, en metros. El origen es su fondo.
 @export var bed_size: Vector2 = Vector2(1.0, 0.95)
 
+var _crate_material: StandardMaterial3D
+
+
+func _init() -> void:
+	# El color de las cajas va en sus vértices.
+	_crate_material = _create_material(Color.WHITE)
+	_crate_material.vertex_color_use_as_albedo = true
+
 
 func show_cargo(cargo: MaterialInventory, palette: MaterialPalette) -> void:
 	for child: Node in get_children():
@@ -24,7 +32,7 @@ func show_cargo(cargo: MaterialInventory, palette: MaterialPalette) -> void:
 	var start: float = -bed_size.y * 0.5
 	for id: int in cargo.get_material_ids():
 		if palette.is_goods(id):
-			start += _add_crates(ceili(cargo.get_mass(id) / CRATE_KG), palette.find(id).surface_color, start)
+			start += _add_crates(ceili(cargo.get_mass(id) / CRATE_KG), start)
 			continue
 		volumes[id] = cargo.get_mass(id) / palette.find(id).loose_density
 		total += volumes[id]
@@ -41,25 +49,18 @@ func show_cargo(cargo: MaterialInventory, palette: MaterialPalette) -> void:
 
 
 ## Apila las cajas a partir de start. Devuelve el largo que ocupan.
-func _add_crates(count: int, color: Color, start: float) -> float:
-	var body := BoxMesh.new()
-	body.size = CRATE_SPACE - Vector3.ONE * 0.025
-	body.material = _create_material(color)
-	var strap := BoxMesh.new()
-	strap.size = Vector3(0.05, body.size.y + 0.008, body.size.z + 0.008)
-	strap.material = _create_material(color.lightened(0.45))
+func _add_crates(count: int, start: float) -> float:
+	var mesh: Mesh = ForestMeshes.build("supply_crate")
 	var rows: int = ceili(float(count) / (CRATES_PER_ROW * CRATES_HIGH))
 	for i: int in count:
 		# Primero se llena el suelo de la caja y luego se apila.
 		var on_floor: int = i % (CRATES_PER_ROW * rows)
 		var crate := MeshInstance3D.new()
-		crate.mesh = body
+		crate.mesh = mesh
+		crate.material_override = _crate_material
 		crate.position = Vector3((on_floor % CRATES_PER_ROW - 1) * CRATE_SPACE.x,
-				(i / (CRATES_PER_ROW * rows) + 0.5) * CRATE_SPACE.y,
+				i / (CRATES_PER_ROW * rows) * CRATE_SPACE.y,
 				start + (on_floor / CRATES_PER_ROW + 0.5) * CRATE_SPACE.z)
-		var band := MeshInstance3D.new()
-		band.mesh = strap
-		crate.add_child(band)
 		add_child(crate)
 	return rows * CRATE_SPACE.z
 

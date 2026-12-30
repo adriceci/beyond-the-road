@@ -100,7 +100,7 @@ Un paso cada 0,9 m andando, 1,5 m corriendo y 0,75 m arrastrando. El personaje n
 | HER-04 | Rastrillo en tierra y en grava | Cada uso | 3 × 2 | 1 |
 | HER-05 | Motosierra al ralentí | En la mano, sin cortar | 1 bucle | 2 |
 | HER-06 | Motosierra cortando | Mientras corta | 1 bucle | 1 |
-| HER-07 | Pico contra la roca | Cada golpe, uno cada 0,38 s | 5 | 1 |
+| HER-07 | Pico contra la roca | Cada golpe, uno cada segundo | 5 | 1 |
 | HER-08 | La roca se rompe del todo | Último golpe | 2 | 1 |
 | HER-09 | Volcar 100 kg desde el vehículo | Tecla T | 2 × 2 | 2 |
 | HER-10 | Pasar material entre mochila y vehículo | Teclas F y G | 3 | 2 |

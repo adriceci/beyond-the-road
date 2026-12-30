@@ -1,31 +1,59 @@
 class_name ForestMeshes
 extends RefCounted
-## Modelos sencillos de caras planas: dos abetos y una roca. El color va en los vértices.
+## Mallas de los árboles, los troncos, los tocones y las rocas. Las piezas salen de los modelos
+## de resources/models y aquí se juntan y se ajustan de largo. El color va en los vértices.
 
+## Caras del tronco. Las ranuras de los cortes tienen que coincidir con ellas.
 const SIDES: int = 7
-## Hasta dónde llega el tronco de un árbol en pie. Por encima lo tapa la copa.
-const TRUNK_TOP_M: float = 2.3
 const KERF_HEIGHT_M: float = 0.06
 ## Lo que asoma la ranura, respecto al grosor del tronco.
 const KERF_SCALE: float = 1.04
-const BARK := Color(0.33, 0.23, 0.15)
 const CUT_WOOD := Color(0.72, 0.56, 0.36)
-const STONE := Color(0.47, 0.45, 0.41)
-## Copas de cada abeto: altura de la base, radio y alto de cada cono, y color.
-const SLIM: Array = [[1.5, 1.0, 1.7, Color(0.17, 0.28, 0.16)], [2.6, 0.78, 1.6, Color(0.2, 0.32, 0.18)],
-	[3.6, 0.52, 1.5, Color(0.24, 0.37, 0.2)]]
-const WIDE: Array = [[1.4, 1.25, 1.6, Color(0.2, 0.29, 0.15)], [2.4, 0.9, 1.5, Color(0.25, 0.35, 0.18)]]
+const MODEL_PATH: String = "res://resources/models/%s.glb"
+const FIRS: Array[String] = ["fir_slim", "fir_wide"]
+const ROCKS: Array[String] = ["rock_a", "rock_b", "rock_c"]
+const STONES: Array[String] = ["stone_a", "stone_b"]
+## Altura del modelo del tocón, sin estirar.
+const STUMP_MODEL_M: float = 0.3
+## Alturas a las que empieza la copa de cada abeto y a las que acaba.
+const CROWN_FROM_M: Array[float] = [1.5, 1.4]
+const CROWN_TO_M: Array[float] = [5.1, 3.9]
+
+## Piezas ya leídas de cada modelo: nombre y datos de su malla.
+static var _models: Dictionary[String, Dictionary] = {}
+static var _meshes: Dictionary[String, ArrayMesh] = {}
 
 
-static func build(kind: Obstacle.Kind) -> ArrayMesh:
+## Modelo entero en una sola malla, que comparten todas sus copias.
+static func build(model: String) -> ArrayMesh:
+	if not _meshes.has(model):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for part: String in _get_parts(model):
+			_add_part(tool, model, part, _get_parts(model)[part]["offset"])
+		_meshes[model] = tool.commit()
+	return _meshes[model]
+
+
+## La forma de un modelo sin sus colores, para lo que colorea un shader. Hay cientos de miles
+## de copias, así que se queda con los vértices justos.
+static func build_shape(model: String, normals: bool) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if kind == Obstacle.Kind.ROCK:
-		_add_rock(tool)
-	else:
-		_add_trunk(tool, -Forest.BURIED_M, TRUNK_TOP_M)
-		_add_branches(tool, kind, 0.0)
+	for part: Dictionary in _get_parts(model).values():
+		var arrays: Array = part["arrays"]
+		for i: int in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			if normals:
+				tool.set_normal(arrays[Mesh.ARRAY_NORMAL][i])
+			tool.add_vertex(arrays[Mesh.ARRAY_VERTEX][i])
+	tool.index()
 	return tool.commit()
+
+
+## Elige uno de varios modelos. Con el mismo giro, siempre el mismo: así una partida cargada
+## conserva la forma de cada roca.
+static func pick(models: Array[String], yaw: float) -> String:
+	return models[int(absf(yaw) * 1000.0) % models.size()]
 
 
 ## Tronco cortado que empieza en el origen y sube length, en metros de un árbol de tamaño 1.
@@ -34,10 +62,28 @@ static func build_log(kind: Obstacle.Kind, length: float, branches: bool,
 		cut_height: float = 0.0) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_trunk(tool, 0.0, length)
+	_add_part(tool, "log", "Bark", Vector3.UP * length * 0.5, length)
+	_add_part(tool, "log", "EndBase", Vector3.ZERO)
+	_add_part(tool, "log", "EndTop", Vector3.UP * length)
 	if branches:
-		_add_branches(tool, kind, cut_height)
+		_add_part(tool, FIRS[kind], "Crown", Vector3.UP * (CROWN_FROM_M[kind] - cut_height))
 	return tool.commit()
+
+
+## Tocón con sus raíces, cortado a height metros del suelo en un árbol de tamaño 1.
+static func build_stump(height: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_part(tool, "stump", "Roots", Vector3.ZERO)
+	_add_part(tool, "stump", "Bark", Vector3.ZERO, height / STUMP_MODEL_M)
+	_add_part(tool, "stump", "Top", Vector3.UP * height)
+	return tool.commit()
+
+
+## Triángulos de una roca, tres vértices por cara, y el color de cada vértice.
+static func get_rock_faces(model: String) -> Array:
+	var arrays: Array = _get_parts(model)["Rock"]["arrays"]
+	return [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_COLOR]]
 
 
 ## Ranura de un corte a medias, centrada en el origen. depth va de 0 a 1 y angle dice por qué
@@ -72,46 +118,24 @@ static func build_kerf(radius: float, depth: float, angle: float) -> ArrayMesh:
 			var swap: Vector3 = a
 			a = b
 			b = swap
-		_add_face(tool, a + half, a - half, b - half, CUT_WOOD)
-		_add_face(tool, a + half, b - half, b + half, CUT_WOOD)
-		_add_face(tool, center + half, a + half, b + half, CUT_WOOD)
-		_add_face(tool, center - half, b - half, a - half, CUT_WOOD)
+		_add_face(tool, a + half, a - half, b - half)
+		_add_face(tool, a + half, b - half, b + half)
+		_add_face(tool, center + half, a + half, b + half)
+		_add_face(tool, center - half, b - half, a - half)
 	return tool.commit()
 
 
 ## Altura de la punta de la copa.
 static func get_tree_height(kind: Obstacle.Kind) -> float:
-	var top: Array = SLIM[-1] if kind == Obstacle.Kind.SLIM_FIR else WIDE[-1]
-	return top[0] + top[2]
+	return CROWN_TO_M[kind]
 
 
 ## Altura a la que empieza la copa.
 static func get_crown_height(kind: Obstacle.Kind) -> float:
-	return SLIM[0][0] if kind == Obstacle.Kind.SLIM_FIR else WIDE[0][0]
+	return CROWN_FROM_M[kind]
 
 
-static func _add_trunk(tool: SurfaceTool, from: float, to: float) -> void:
-	var radius: float = ForestGenerator.TRUNK_RADIUS_M
-	var bottom := Vector3.UP * from
-	var top := Vector3.UP * to
-	for i: int in SIDES:
-		var a := Vector3(cos(i * TAU / SIDES), 0.0, sin(i * TAU / SIDES)) * radius
-		var b := Vector3(cos((i + 1) * TAU / SIDES), 0.0, sin((i + 1) * TAU / SIDES)) * radius
-		_add_face(tool, a + top, a + bottom, b + bottom, BARK)
-		_add_face(tool, a + top, b + bottom, b + top, BARK)
-		_add_face(tool, top, a + top, b + top, CUT_WOOD)
-		_add_face(tool, bottom, b + bottom, a + bottom, CUT_WOOD)
-
-
-## Copa del árbol, bajada una altura. La de un árbol caído enseña la base, así que se
-## oscurece menos.
-static func _add_branches(tool: SurfaceTool, kind: Obstacle.Kind, lower: float) -> void:
-	var cones: Array = SLIM if kind == Obstacle.Kind.SLIM_FIR else WIDE
-	for i: int in cones.size():
-		_add_cone(tool, cones[i][0] - lower, cones[i][1], cones[i][2], cones[i][3], 0.4 * i,
-				0.45 if lower == 0.0 else 0.15)
-
-
+## Contorno con el que chocan todas las rocas y las piedras. Sus modelos caben dentro.
 static func get_rock_points() -> PackedVector3Array:
 	var points := PackedVector3Array([Vector3(0.08, 0.62, -0.05), Vector3(-0.22, 0.52, 0.16)])
 	var radii: Array[float] = [1.0, 0.86, 1.05, 0.9, 1.08, 0.84, 0.96]
@@ -123,60 +147,38 @@ static func get_rock_points() -> PackedVector3Array:
 	return points
 
 
-## Cono sin base de caras planas.
-static func _add_cone(tool: SurfaceTool, from: float, radius: float, height: float,
-		color: Color, turn: float, shade: float = 0.45) -> void:
-	var top := Vector3(0.0, from + height, 0.0)
-	for i: int in SIDES:
-		var a: float = turn + i * TAU / SIDES
-		var b: float = turn + (i + 1) * TAU / SIDES
-		_add_face(tool, top, Vector3(cos(a) * radius, from, sin(a) * radius),
-				Vector3(cos(b) * radius, from, sin(b) * radius), color)
-		# Cara inferior, más oscura: se ve al mirar desde debajo.
-		if from > 0.0:
-			_add_face(tool, Vector3(0.0, from, 0.0), Vector3(cos(b) * radius, from, sin(b) * radius),
-					Vector3(cos(a) * radius, from, sin(a) * radius), color.darkened(shade))
+## Piezas de un modelo por su nombre, cada una con su sitio y sus vértices sin índices.
+static func _get_parts(model: String) -> Dictionary:
+	if _models.has(model):
+		return _models[model]
+	var parts: Dictionary = {}
+	var scene: Node = (load(MODEL_PATH % model) as PackedScene).instantiate()
+	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D"):
+		var tool := SurfaceTool.new()
+		tool.create_from(node.mesh, 0)
+		tool.deindex()
+		parts[String(node.name)] = {"offset": node.position, "arrays": tool.commit_to_arrays()}
+	scene.free()
+	_models[model] = parts
+	return parts
 
 
-static func _add_rock(tool: SurfaceTool) -> void:
-	var faces: PackedVector3Array = get_rock_faces()
-	for i: int in range(0, faces.size(), 3):
-		_add_face(tool, faces[i], faces[i + 1], faces[i + 2], STONE)
+## Añade una pieza en offset. stretch la alarga hacia arriba desde su origen.
+static func _add_part(tool: SurfaceTool, model: String, part: String, offset: Vector3,
+		stretch: float = 1.0) -> void:
+	var arrays: Array = _get_parts(model)[part]["arrays"]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i: int in vertices.size():
+		tool.set_normal((normals[i] / Vector3(1.0, stretch, 1.0)).normalized())
+		tool.set_color(colors[i])
+		tool.add_vertex(vertices[i] * Vector3(1.0, stretch, 1.0) + offset)
 
 
-## Las caras del casco convexo, las mismas con las que se choca.
-static func get_rock_faces() -> PackedVector3Array:
-	return _get_hull_faces(get_rock_points())
-
-
-## Caras de un casco convexo pequeño, por fuerza bruta.
-static func _get_hull_faces(points: PackedVector3Array) -> PackedVector3Array:
-	var faces := PackedVector3Array()
-	for a: int in points.size():
-		for b: int in range(a + 1, points.size()):
-			for c: int in range(b + 1, points.size()):
-				var plane := Plane(points[a], points[b], points[c])
-				var above: bool = false
-				var below: bool = false
-				for point: Vector3 in points:
-					var distance: float = plane.distance_to(point)
-					above = above or distance > 1e-5
-					below = below or distance < -1e-5
-				if above != below:
-					faces.append_array([points[a], points[b], points[c]])
-	return faces
-
-
-## Añade un triángulo visto desde fuera, sea cual sea el orden de sus vértices.
-static func _add_face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	var normal: Vector3 = (c - a).cross(b - a).normalized()
-	var center := Vector3(0.0, 0.1, 0.0) if color == STONE else Vector3(0.0, a.y, 0.0)
-	if color == STONE and normal.dot((a + b + c) / 3.0 - center) < 0.0:
-		normal = -normal
-		var swap: Vector3 = b
-		b = c
-		c = swap
-	tool.set_normal(normal)
-	tool.set_color(color)
+## Triángulo de madera recién cortada. Los colores de los vértices van sin corregir.
+static func _add_face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	tool.set_normal((c - a).cross(b - a).normalized())
+	tool.set_color(CUT_WOOD.srgb_to_linear())
 	for vertex: Vector3 in [a, b, c]:
 		tool.add_vertex(vertex)

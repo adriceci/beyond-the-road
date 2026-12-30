@@ -24,6 +24,9 @@ const PROFILE_REACH: float = 0.7
 const RAY_HEAD_M: float = 0.4
 ## Capa de física de los troncos caídos, los trozos y los tocones.
 const WOOD_LAYER: int = 16
+## Resistencia a girar en cada eje, en m². Es la que da la forma del chasis: la cabina choca,
+## pero no cambia cómo se conduce.
+const INERTIA_PER_KG := Vector3(0.6107, 0.7264, 0.1456)
 
 @export_group("Masa")
 @export_range(300.0, 5000.0, 10.0, "suffix:kg") var chassis_mass: float = 1100.0
@@ -59,6 +62,8 @@ var wheels: Array[VehicleWheel] = []
 
 var _cargo_mass: float = 0.0
 
+@onready var animator: VehicleAnimator = $Model
+
 
 func _ready() -> void:
 	can_sleep = false
@@ -72,6 +77,7 @@ func _ready() -> void:
 func set_cargo_mass(value: float) -> void:
 	_cargo_mass = value
 	mass = chassis_mass + value
+	inertia = INERTIA_PER_KG * mass
 
 
 func get_forward_speed() -> float:

@@ -61,6 +61,7 @@ func grab() -> bool:
 	held.add_collision_exception_with(player)
 	held.wake()
 	player.speed_factor = WALK_FACTOR
+	player.faces_view = true
 	_pulling = true
 	return true
 
@@ -79,6 +80,7 @@ func release() -> void:
 	# El personaje también va más despacio con una piedra en las manos.
 	if _pulling:
 		player.speed_factor = 1.0
+		player.faces_view = false
 	_pulling = false
 	if is_holding():
 		held.held = false

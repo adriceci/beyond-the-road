@@ -169,6 +169,7 @@ func cancel_use() -> void:
 	progress = 0.0
 	_applied = 0.0
 	player.using_tool = false
+	player.look_point = Vector3.INF
 
 
 ## Deposita material sin cambiar de herramienta, o deja la piedra que se lleva.
@@ -228,10 +229,34 @@ func _start(tool: ToolDefinition) -> void:
 		progress = aimed_obstacle.damage
 	_applied = progress
 	player.using_tool = true
+	player.look_point = _use_target
 
 
 func is_using() -> bool:
 	return _using
+
+
+## La del uso en curso o, si no hay, la elegida.
+func get_tool_in_use() -> ToolDefinition:
+	return _used if _using else current
+
+
+## El uso en curso es sobre un árbol, un tronco, una roca o un tocón.
+func is_working_on_object() -> bool:
+	return _using and _on_object
+
+
+func is_cutting_log() -> bool:
+	return _using and is_instance_valid(_use_log)
+
+
+func get_work_point() -> Vector3:
+	return _use_target
+
+
+## Lo que tarda el uso en curso desde el principio, en segundos.
+func get_use_duration() -> float:
+	return _use_duration
 
 
 func _physics_process(delta: float) -> void:

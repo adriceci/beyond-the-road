@@ -11,8 +11,6 @@ const ABOVE: float = 0.62
 ## A partir de aquí no se dibuja: a esa distancia no se ve.
 const VISIBLE_M: float = 90.0
 
-static var _mesh: ArrayMesh
-
 var size: float
 var yaw: float
 ## Sitio de la roca de la que se ha arrancado, o infinito si es una piedra del camino.
@@ -22,8 +20,6 @@ var model: MeshInstance3D
 
 
 static func create(stone_size: float, stone_yaw: float, from: Vector2, material: Material) -> Stone:
-	if _mesh == null:
-		_mesh = ForestMeshes.build(Obstacle.Kind.ROCK)
 	var result := Stone.new()
 	result.size = stone_size
 	result.yaw = stone_yaw
@@ -41,7 +37,7 @@ static func create(stone_size: float, stone_yaw: float, from: Vector2, material:
 	node.shape = shape
 	result.add_child(node)
 	result.model = MeshInstance3D.new()
-	result.model.mesh = _mesh
+	result.model.mesh = ForestMeshes.build(ForestMeshes.pick(ForestMeshes.STONES, stone_yaw))
 	result.model.scale = Vector3.ONE * stone_size
 	result.model.material_override = material
 	result.model.visibility_range_end = VISIBLE_M

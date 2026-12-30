@@ -1,5 +1,6 @@
 shader_type spatial;
-// Árboles y rocas. El color viene en los vértices, con una variación por ejemplar.
+// Árboles y rocas. El color viene en los vértices, ya lineal, con una
+// variación por ejemplar.
 
 // Distancia de la cámara a lo que se mira: las ramas que quedan en medio se despejan.
 uniform float clear_distance = 0.0;
@@ -14,7 +15,7 @@ void vertex() {
 	if (fixed_shade >= 0.0) {
 		shade = fixed_shade;
 	}
-	tint = COLOR.rgb * COLOR.rgb * mix(0.85, 1.2, shade);
+	tint = COLOR.rgb * mix(0.85, 1.2, shade);
 }
 
 void fragment() {

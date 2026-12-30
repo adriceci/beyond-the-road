@@ -25,6 +25,10 @@ var running: bool = false
 var using_tool: bool = false
 ## Parte de la velocidad normal, menor que 1 al arrastrar algo. Entonces no se corre.
 var speed_factor: float = 1.0
+## Sitio al que mira mientras trabaja o hace un gesto, o infinito.
+var look_point: Vector3 = Vector3.INF
+## Mira siempre hacia donde la cámara, también al andar de lado o hacia atrás.
+var faces_view: bool = false
 var state: State = State.INACTIVE
 var terrain: TerrainService
 
@@ -34,10 +38,7 @@ var _stone: MeshInstance3D
 @onready var _yaw: Node3D = $CameraYaw
 @onready var _pitch: Node3D = $CameraYaw/CameraPitch
 @onready var _model: Node3D = $Model
-@onready var _shovel: Node3D = $Model/Shovel
-@onready var _shovel_load: MeshInstance3D = $Model/Shovel/Load
-@onready var _saw: Node3D = $Model/Saw
-@onready var _pick: Node3D = $Model/Pick
+@onready var animator: PlayerAnimator = $Model/Character
 @onready var _collision: CollisionShape3D = $Collision
 
 
@@ -65,7 +66,29 @@ func place(ground: Vector3, yaw: float) -> void:
 	velocity = Vector3.ZERO
 	_teleport_body()
 	set_view(yaw, -0.45)
+	turn_to(yaw)
+
+
+## Gira el modelo de golpe, sin mover la cámara.
+func turn_to(yaw: float) -> void:
 	_model.rotation.y = yaw
+
+
+func turn_toward(point: Vector3) -> void:
+	turn_to(_get_yaw_toward(point))
+
+
+## Hacia dónde está girado el modelo. Su frente es -Z.
+func get_facing() -> Basis:
+	return _model.global_basis
+
+
+func set_model_visible(value: bool) -> void:
+	_model.visible = value
+
+
+func _get_yaw_toward(point: Vector3) -> float:
+	return atan2(global_position.x - point.x, global_position.z - point.z)
 
 
 ## Devuelve false si no puede: en el aire, trabajando o arrastrando un tronco.
@@ -105,21 +128,6 @@ func get_view_yaw() -> float:
 	return _yaw.rotation.y
 
 
-## Muestra la pala en las manos y el material que lleva, de 0 (vacía) a 1 (llena).
-func show_shovel(held: bool, fill: float, color: Color) -> void:
-	_shovel.visible = held
-	_shovel_load.visible = fill > 0.0
-	var load_material: StandardMaterial3D = _shovel_load.mesh.surface_get_material(0)
-	load_material.albedo_color = color
-	_shovel_load.scale = Vector3.ONE * maxf(pow(fill, 1.0 / 3.0), 0.01)
-
-
-## Muestra en las manos la motosierra o el pico, si action es una de ellas.
-func show_tool(action: ToolDefinition.Action) -> void:
-	_saw.visible = action == ToolDefinition.Action.SAW
-	_pick.visible = action == ToolDefinition.Action.BREAK
-
-
 ## Lleva una piedra delante del pecho, o ninguna si es null.
 func show_stone(stone: Stone) -> void:
 	if is_instance_valid(_stone):
@@ -128,7 +136,10 @@ func show_stone(stone: Stone) -> void:
 	if stone != null:
 		_stone = MeshInstance3D.new()
 		_stone.mesh = stone.model.mesh
-		_stone.material_override = stone.model.material_override
+		# La que se lleva en las manos no se despeja para dejar ver lo de detrás.
+		var material: ShaderMaterial = stone.model.material_override.duplicate()
+		material.set_shader_parameter("clear_distance", 0.0)
+		_stone.material_override = material
 		_stone.scale = stone.model.scale
 		_stone.position = STONE_PLACE
 		_model.add_child(_stone)
@@ -156,8 +167,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_stay_above_terrain()
 	_update_state(input)
-	var facing: float = _yaw.rotation.y if using_tool else atan2(-direction.x, -direction.z)
-	if using_tool or direction.length() > 0.1:
+	var facing: float = atan2(-direction.x, -direction.z)
+	if faces_view:
+		facing = _yaw.rotation.y
+	elif look_point.is_finite():
+		facing = _get_yaw_toward(look_point)
+	if faces_view or look_point.is_finite() or direction.length() > 0.1:
 		_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-TURN_SPEED * delta))
 
 

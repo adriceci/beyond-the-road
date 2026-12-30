@@ -13,19 +13,24 @@ const MIN_RADIUS_M: float = 0.06
 ## Piedra recién rota, más clara.
 const FRESH_STONE := Color(0.62, 0.6, 0.55)
 
-static var _base: PackedVector3Array
+static var _bases: Dictionary[String, Array] = {}
 
 ## Triángulos: tres vértices por cara.
 var faces: PackedVector3Array
+var _colors: PackedColorArray
 var _fresh: PackedByteArray
 
 
-func _init() -> void:
-	if _base.is_empty():
-		_base = ForestMeshes.get_rock_faces()
+func _init(model: String) -> void:
+	if not _bases.has(model):
+		var base: PackedVector3Array = ForestMeshes.get_rock_faces(model)[0]
+		var colors: PackedColorArray = ForestMeshes.get_rock_faces(model)[1]
 		for i: int in DETAIL:
-			_base = _subdivide(_base)
-	faces = _base.duplicate()
+			base = _subdivide(base)
+			colors = _repeat_colors(colors)
+		_bases[model] = [base, colors]
+	faces = (_bases[model][0] as PackedVector3Array).duplicate()
+	_colors = _bases[model][1]
 	_fresh.resize(faces.size())
 
 
@@ -64,7 +69,7 @@ func build_mesh() -> ArrayMesh:
 		var fresh: bool = _fresh[i] + _fresh[i + 1] + _fresh[i + 2] >= 2
 		for k: int in 3:
 			normals[i + k] = normal
-			colors[i + k] = FRESH_STONE if fresh else ForestMeshes.STONE
+			colors[i + k] = FRESH_STONE.srgb_to_linear() if fresh else _colors[i]
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -73,6 +78,15 @@ func build_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+## Cada cara partida en cuatro conserva el color de la entera.
+static func _repeat_colors(source: PackedColorArray) -> PackedColorArray:
+	var result := PackedColorArray()
+	for i: int in range(0, source.size(), 3):
+		for k: int in 12:
+			result.append(source[i])
+	return result
 
 
 static func _subdivide(source: PackedVector3Array) -> PackedVector3Array:

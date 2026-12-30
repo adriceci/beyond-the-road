@@ -71,6 +71,10 @@ func _physics_process(delta: float) -> void:
 		_push(wanted, delta)
 
 
+func is_pushing() -> bool:
+	return is_instance_valid(_pushed)
+
+
 ## Solo se empuja lo que está suelto y tumbado.
 static func can_push(wood: WoodLog) -> bool:
 	return not wood.stuck and absf(wood.global_basis.y.y) <= MAX_TILT

@@ -25,13 +25,14 @@ const LOOSE_LIFT_M: float = 0.08
 var _map: ObstacleMap
 var _body: StaticBody3D
 var _shapes: Array[CollisionShape3D] = []
-var _instances: Array[MultiMeshInstance3D] = []
+var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 var _material: ShaderMaterial
 ## Material de los troncos caídos. Se mueven, así que su tono no depende del sitio.
 var log_material: ShaderMaterial
 var _terrain: TerrainService
 var _soil_depth: float
-## Posición de cada obstáculo dentro de su MultiMesh.
+## Modelo de cada obstáculo y su posición dentro de la MultiMesh de ese modelo.
+var _model_names: Array[String] = []
 var _slots: Array[int] = []
 var _stump_body: StaticBody3D
 var _stumps: Dictionary[Obstacle, Array] = {}
@@ -43,7 +44,8 @@ var _last_hit: Dictionary[Obstacle, Vector4] = {}
 var _cut_models: Dictionary[Obstacle, Array] = {}
 ## Para saber a qué punto de una roca se apunta.
 var _aim_meshes: Dictionary[Obstacle, TriangleMesh] = {}
-var _whole_rock: TriangleMesh
+## Lo mismo para las rocas enteras, por modelo.
+var _whole_rocks: Dictionary[String, TriangleMesh] = {}
 
 
 func setup(map: ObstacleMap) -> void:
@@ -62,24 +64,27 @@ func setup(map: ObstacleMap) -> void:
 	_body.name = "Body"
 	_body.collision_layer = OBSTACLE_LAYER
 	_body.collision_mask = 0
-	var counts: Array[int] = [0, 0, 0]
+	var counts: Dictionary[String, int] = {}
 	for obstacle: Obstacle in map.obstacles:
-		_slots.append(counts[obstacle.kind])
-		counts[obstacle.kind] += 1
+		var model: String = ForestMeshes.FIRS[obstacle.kind] if obstacle.is_tree() \
+				else ForestMeshes.pick(ForestMeshes.ROCKS, obstacle.yaw)
+		_model_names.append(model)
+		_slots.append(counts.get(model, 0))
+		counts[model] = _slots[-1] + 1
 		var node := CollisionShape3D.new()
 		node.shape = _create_shape(obstacle)
 		_body.add_child(node)
 		_shapes.append(node)
-	for kind: int in counts.size():
+	for model: String in counts:
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = ForestMeshes.build(kind)
-		multimesh.instance_count = counts[kind]
+		multimesh.mesh = ForestMeshes.build(model)
+		multimesh.instance_count = counts[model]
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = multimesh
 		instance.material_override = _material
 		add_child(instance)
-		_instances.append(instance)
+		_instances[model] = instance
 
 
 ## Apoya cada obstáculo en el suelo original, que se deduce de la roca del fondo. Así una
@@ -108,7 +113,7 @@ func refresh_obstacle(obstacle: Obstacle) -> void:
 	var shared: bool = intact and obstacle.hits.is_empty()
 	var size: Vector3 = Vector3.ONE * (obstacle.scale if shared else 0.0)
 	_refresh_rock(obstacle, intact and not shared)
-	_instances[obstacle.kind].multimesh.set_instance_transform(_slots[obstacle.index],
+	_instances[_model_names[obstacle.index]].multimesh.set_instance_transform(_slots[obstacle.index],
 			Transform3D(turn.scaled(size), ground))
 	var lift: float = TRUNK_HEIGHT_M * 0.5 - BURIED_M if obstacle.is_tree() else 0.0
 	_shapes[obstacle.index].transform = Transform3D(turn, ground + Vector3.UP * lift)
@@ -148,11 +153,12 @@ func get_rock_transform(rock: Obstacle) -> Transform3D:
 ## Punto de la superficie de una roca que encuentra un rayo, con position y normal en el
 ## mundo. Vacío si no la toca.
 func intersect_rock(rock: Obstacle, from: Vector3, direction: Vector3) -> Dictionary:
-	if _whole_rock == null:
-		_whole_rock = ForestMeshes.build(Obstacle.Kind.ROCK).generate_triangle_mesh()
+	var model: String = _model_names[rock.index]
+	if not _whole_rocks.has(model):
+		_whole_rocks[model] = ForestMeshes.build(model).generate_triangle_mesh()
 	var place: Transform3D = get_rock_transform(rock)
 	var inverse: Transform3D = place.affine_inverse()
-	var found: Dictionary = (_aim_meshes.get(rock, _whole_rock) as TriangleMesh).intersect_ray(
+	var found: Dictionary = (_aim_meshes.get(rock, _whole_rocks[model]) as TriangleMesh).intersect_ray(
 			inverse * from, (inverse.basis * direction).normalized())
 	if found.is_empty():
 		return {}
@@ -171,7 +177,7 @@ func _refresh_rock(rock: Obstacle, damaged: bool) -> void:
 	if not damaged:
 		return
 	if not _models.has(rock):
-		_models[rock] = RockModel.new()
+		_models[rock] = RockModel.new(_model_names[rock.index])
 		var node := MeshInstance3D.new()
 		node.material_override = _material
 		add_child(node)
@@ -202,10 +208,11 @@ func _add_stump(obstacle: Obstacle, ground: Vector3) -> void:
 	node.position = center
 	_stump_body.add_child(node)
 	var model := MeshInstance3D.new()
-	model.mesh = ForestMeshes.build_log(obstacle.kind, height / obstacle.scale, false)
-	model.position = center + Vector3.DOWN * height * 0.5
+	model.mesh = ForestMeshes.build_stump(obstacle.cut_height / obstacle.scale)
+	model.position = ground
 	# Se inclina y sube según se va soltando.
-	model.basis = Basis(Vector3.RIGHT, obstacle.damage * LOOSE_TILT).scaled(Vector3.ONE * obstacle.scale)
+	model.basis = Basis(Vector3.RIGHT, obstacle.damage * LOOSE_TILT) \
+			* Basis(Vector3.UP, obstacle.yaw).scaled(Vector3.ONE * obstacle.scale)
 	model.position.y += obstacle.damage * LOOSE_LIFT_M
 	model.material_override = _material
 	add_child(model)
