@@ -28,6 +28,8 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 
 Esc detiene el juego y lo abre. Cargar y salir piden confirmación. F5 y F9 siguen funcionando sin abrirlo.
 
+Guardar no detiene el juego: el aviso sale al terminar, en menos de medio segundo. Cargar una partida y empezar a jugar enseñan una pantalla con el avance.
+
 ## Pendiente
 
 Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y el jugador elegirá en qué hueco va cada una. Hasta que exista esa progresión, las seis están disponibles desde el principio.

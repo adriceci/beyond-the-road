@@ -114,13 +114,17 @@ func test_menu_saves_and_asks_before_loading() -> void:
 	var menu: PauseMenu = _session.menu
 	await _tap("pause_menu", false)
 	(menu.get_node("%Save") as Button).pressed.emit()
-	check(_session.saves.has_save("quick") and not tree.paused, "guarda y vuelve al juego")
+	check(not tree.paused, "vuelve al juego")
+	check((await _session.background_save_finished as SaveResult).ok and _session.saves.has_save("quick"), "guarda")
 	_session.cargo.add(2, 100.0, 0.1)
 	await _tap("pause_menu", false)
 	(menu.get_node("%Load") as Button).pressed.emit()
 	check(menu.visible and not _session.cargo.is_empty(), "antes de cargar pregunta")
 	(menu.get_node("%Answers").get_child(0) as Button).pressed.emit()
-	check(not menu.visible and not tree.paused and _session.cargo.is_empty(), "al confirmar, carga")
+	check(not menu.visible, "al confirmar se cierra")
+	while _session.is_opening():
+		await tree.process_frame
+	check(not tree.paused and _session.cargo.is_empty(), "y carga")
 	await _tap("pause_menu", false)
 	(menu.get_node("%Quit") as Button).pressed.emit()
 	check(menu.visible and menu.get_node("%Answers").get_child_count() == 3, "salir también pregunta")

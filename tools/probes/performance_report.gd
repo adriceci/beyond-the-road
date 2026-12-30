@@ -37,6 +37,7 @@ func _run() -> void:
 	_print_row("Colisión, por actualización", _collision_ms)
 	await _measure_tool()
 	_measure_saves()
+	await _measure_background_save()
 
 	var terrain: TerrainWorld = _session.terrain
 	var data: TerrainChunkData = terrain.service.get_chunk_data(Vector2i.ZERO)
@@ -150,11 +151,31 @@ func _measure_saves() -> void:
 		_session.load_game(slot)
 		save_ms.append((middle - start) / 1000.0)
 		load_ms.append((Time.get_ticks_usec() - middle) / 1000.0)
-	_print_row("Guardar los %d chunks" % _session.terrain.chunk_ids.size(), save_ms)
-	_print_row("Cargar los %d chunks" % _session.terrain.chunk_ids.size(), load_ms)
+	_print_row("Guardar de una vez los %d chunks" % _session.terrain.chunk_ids.size(), save_ms)
+	_print_row("Cargar de una vez los %d chunks" % _session.terrain.chunk_ids.size(), load_ms)
 	var path: String = _session.saves.get_path(slot)
 	_save_megabytes = FileAccess.get_file_as_bytes(path).size() / 1048576.0
 	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(_session.saves.get_backup_path(slot))
+
+
+## El frame más largo mientras se guarda como en el juego.
+func _measure_background_save() -> void:
+	var slot: String = "benchmark_%d" % OS.get_process_id()
+	var worst: Array[float] = []
+	for i: int in 5:
+		await create_timer(0.3).timeout
+		var last: int = Time.get_ticks_usec()
+		var longest: float = 0.0
+		_session.save_in_background(slot)
+		while _session.is_saving():
+			await process_frame
+			var now: int = Time.get_ticks_usec()
+			longest = maxf(longest, (now - last) / 1000.0)
+			last = now
+		worst.append(longest)
+	_print_row("Peor frame al guardar en segundo plano", worst)
+	DirAccess.remove_absolute(_session.saves.get_path(slot))
 	DirAccess.remove_absolute(_session.saves.get_backup_path(slot))
 
 

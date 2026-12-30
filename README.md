@@ -81,7 +81,7 @@ En modo de observación:
 | Botón central y arrastrar | Desplazar la cámara |
 | Rueda | Acercar o alejar |
 
-En cualquier modo, F5 guarda la partida y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba, árboles y el tronco cruzado.
+En cualquier modo, F5 guarda la partida sin detener el juego y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba, árboles y el tronco cruzado.
 
 La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
 
@@ -101,7 +101,7 @@ No actualices el motor a mitad de una fase: registra el cambio y repite las prue
 
 1. Descarga Godot 4.8 stable del [archivo oficial](https://godotengine.org/download/archive/) y descomprímelo.
 2. Abre Godot, pulsa **Importar** y elige el archivo `project.godot` de esta carpeta.
-3. Pulsa **F5** para ejecutar la escena principal.
+3. Pulsa **F5** para jugar. El valle tarda unos segundos en prepararse. La zona de pruebas anterior es `scenes/spike/terrain_spike.tscn`: ábrela y pulsa **F6**.
 
 ## Pruebas
 

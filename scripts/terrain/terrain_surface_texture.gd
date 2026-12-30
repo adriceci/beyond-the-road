@@ -22,6 +22,8 @@ var _values: PackedFloat32Array
 var _weights: PackedByteArray
 var _channels: Dictionary[int, int] = {}
 var _side: int
+var _image: Image
+var _weights_image: Image
 
 
 func _init(resolution: int, palette: MaterialPalette) -> void:
@@ -34,12 +36,22 @@ func _init(resolution: int, palette: MaterialPalette) -> void:
 	material_texture = ImageTexture.create_from_image(_create_weights_image())
 
 
-## regions contiene Rect2i en muestras globales y puede incluir el margen.
-func update(terrain: TerrainService, data: TerrainChunkData, regions: Array) -> void:
+## Calcula lo que se enviará a la GPU. Puede llamarse desde otro hilo si nadie cambia el
+## terreno mientras tanto. regions contiene Rect2i en muestras globales y puede incluir el
+## margen.
+func prepare(terrain: TerrainService, data: TerrainChunkData, regions: Array) -> void:
 	for region: Rect2i in regions:
 		_write_region(terrain, data, region)
-	texture.update(_create_image())
-	material_texture.update(_create_weights_image())
+	_image = _create_image()
+	_weights_image = _create_weights_image()
+
+
+## Envía a la GPU lo último que se calculó.
+func upload() -> void:
+	texture.update(_image)
+	material_texture.update(_weights_image)
+	_image = null
+	_weights_image = null
 
 
 func _write_region(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> void:

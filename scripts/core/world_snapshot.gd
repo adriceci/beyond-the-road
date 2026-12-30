@@ -35,10 +35,21 @@ static func capture(session: SpikeSession) -> Dictionary:
 ## Devuelve el motivo si no se puede restaurar, o una cadena vacía. En caso de error
 ## la escena no cambia.
 static func restore(session: SpikeSession, state: Dictionary) -> String:
+	var chunks: Array[TerrainChunkData] = []
+	var error: String = check(session, state, chunks)
+	if error.is_empty():
+		place_terrain(session, chunks)
+		session.terrain.refresh()
+		place_rest(session, state)
+	return error
+
+
+## Primer paso de restore: comprueba todo y deja en chunks el terreno ya preparado. No
+## cambia la escena, así que puede hacerse en otro hilo con el juego detenido.
+static func check(session: SpikeSession, state: Dictionary, chunks: Array[TerrainChunkData]) -> String:
 	if state.get("world_id") != session.terrain.world_id:
 		return "La partida es de otro mundo"
 	var terrain: TerrainWorld = session.terrain
-	var chunks: Array[TerrainChunkData] = []
 	var ids: Dictionary[Vector2i, bool] = {}
 	var saved_chunks: Variant = state.get("chunks")
 	if not saved_chunks is Array:
@@ -82,13 +93,24 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	if not ForestSerializer.is_valid(state.get("forest")):
 		return "El bosque guardado no es válido"
 
-	# A partir de aquí nada puede fallar.
+	return ""
+
+
+## Segundo paso: cambia el terreno. Después hay que llamar a refresh o a refresh_gradually.
+static func place_terrain(session: SpikeSession, chunks: Array[TerrainChunkData]) -> void:
 	session.tools.cancel_use()
 	session.wheel_deformation.clear()
 	for data: TerrainChunkData in chunks:
-		terrain.service.add_chunk(data)
+		session.terrain.service.add_chunk(data)
 	session.carrier.release()
-	terrain.refresh()
+
+
+## Último paso: el bosque, lo que se lleva, el vehículo y el personaje.
+static func place_rest(session: SpikeSession, state: Dictionary) -> void:
+	var terrain: TerrainWorld = session.terrain
+	var inventories: Dictionary = state["inventories"]
+	var vehicle: Dictionary = state["vehicle"]
+	var player: Dictionary = state["player"]
 	ForestSerializer.restore(terrain, state["forest"])
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
@@ -99,7 +121,6 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
 	session.player.place(player["position"], player["yaw"])
 	session.leave_obstacles()
-	return ""
 
 
 ## Huella del terreno, los inventarios y el bosque, para comparar dos estados.

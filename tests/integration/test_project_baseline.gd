@@ -16,8 +16,10 @@ func test_physics_backend() -> void:
 
 func test_main_scene() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
-	var session: SpikeSession = (load(path) as PackedScene).instantiate()
-	tree.root.add_child(session)
+	var start: GameStart = (load(path) as PackedScene).instantiate()
+	tree.root.add_child(start)
+	var session: SpikeSession = await start.started
+	check(session.terrain.world_id == "valley-1", "empieza en el valle")
 	await TerrainFixture.wait_ticks(tree, 60)
 	for wheel: VehicleWheel in session.vehicle.wheels:
 		check(wheel.grounded, "%s toca el suelo" % wheel.name)

@@ -27,5 +27,5 @@ Una partida es un snapshot completo en un solo archivo local (`user://saves/<par
 ## Para el juego completo
 
 - Guardar solo los chunks modificados respecto al mundo base. `TerrainChunkSerializer` ya trabaja chunk a chunk.
-- Guardar en segundo plano: ahora se hace en un solo frame.
+- ~~Guardar en segundo plano.~~ Hecho en la fase D: el estado se copia en un frame y otro hilo lo comprime, lo escribe y lo verifica. Al salir se espera a que termine. Cargar también se reparte: otro hilo lee y comprueba, y el terreno se cambia por partes con el juego detenido.
 - No está probado un corte de corriente durante la escritura.

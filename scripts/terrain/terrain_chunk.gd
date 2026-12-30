@@ -16,18 +16,22 @@ var _drawn_grass: PackedByteArray
 var _resolution: int
 var _collision: TerrainCollisionBuilder
 
-@onready var _mesh_instance: MeshInstance3D = $Mesh
-@onready var _clutter: MultiMeshInstance3D = $Clutter
-@onready var _grass: MultiMeshInstance3D = $Grass
-@onready var _collision_node: CollisionShape3D = $Body/Collision
+var _collision_changed: bool = false
+
+var _mesh_instance: MeshInstance3D
+var _clutter: MultiMeshInstance3D
+var _grass: MultiMeshInstance3D
 
 
 ## grid_mesh, clutter y grass son la malla plana, las piedras y la hierba comunes a todos
-## los chunks. Sin grass no se dibuja hierba. El nodo debe estar en el árbol.
+## los chunks. Sin grass no se dibuja hierba. El nodo puede estar fuera del árbol.
 func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, grass: MultiMesh,
 		palette: MaterialPalette) -> void:
+	_mesh_instance = $Mesh
+	_clutter = $Clutter
+	_grass = $Grass
 	_surface = TerrainSurfaceTexture.new(data.resolution, palette)
-	_collision = TerrainCollisionBuilder.new(_collision_node, data.resolution, data.sample_spacing)
+	_collision = TerrainCollisionBuilder.new($Body/Collision as CollisionShape3D, data.resolution, data.sample_spacing)
 	_mesh_instance.mesh = grid_mesh
 
 	_clutter.multimesh = clutter
@@ -64,8 +68,15 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 ## Actualiza malla y colisión desde el mismo estado. regions contiene Rect2i en
 ## muestras globales, que pueden salirse una muestra del chunk.
 func refresh(terrain: TerrainService, data: TerrainChunkData, regions: Array) -> void:
+	prepare(terrain, data, regions)
+	upload()
+
+
+## La parte de refresh que solo hace cálculos. Varios chunks pueden hacerla a la vez en
+## otros hilos si nadie cambia el terreno mientras tanto.
+func prepare(terrain: TerrainService, data: TerrainChunkData, regions: Array) -> void:
 	var start: int = Time.get_ticks_usec()
-	_surface.update(terrain, data, regions)
+	_surface.prepare(terrain, data, regions)
 	last_mesh_ms = (Time.get_ticks_usec() - start) / 1000.0
 	last_collision_ms = 0.0
 	var inner: Rect2i = terrain.get_chunk_grid_rect(data.chunk_id)
@@ -74,10 +85,22 @@ func refresh(terrain: TerrainService, data: TerrainChunkData, regions: Array) ->
 		var inside: Rect2i = region.intersection(inner)
 		if inside.has_area():
 			local.append(Rect2i(inside.position - inner.position, inside.size))
-	if not local.is_empty():
+	_collision_changed = not local.is_empty()
+	if _collision_changed:
 		start = Time.get_ticks_usec()
-		_collision.update(data, local)
+		_collision.prepare(data, local)
 		last_collision_ms = (Time.get_ticks_usec() - start) / 1000.0
+
+
+## Lleva lo calculado a la GPU y a la física. Solo desde el hilo principal.
+func upload() -> void:
+	var start: int = Time.get_ticks_usec()
+	_surface.upload()
+	last_mesh_ms += (Time.get_ticks_usec() - start) / 1000.0
+	if _collision_changed:
+		start = Time.get_ticks_usec()
+		_collision.upload()
+		last_collision_ms += (Time.get_ticks_usec() - start) / 1000.0
 
 
 ## Lleva la hierba a la GPU. No toca la malla ni la colisión.

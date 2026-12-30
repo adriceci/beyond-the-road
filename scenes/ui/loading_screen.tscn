@@ -1,0 +1,72 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/loading_screen.gd" id="1_loading"]
+[ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
+
+[sub_resource type="StyleBoxFlat" id="Empty"]
+bg_color = Color(0.953, 0.925, 0.867, 0.15)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="Full"]
+bg_color = Color(0.949, 0.694, 0.204, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="LoadingScreen" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+visible = false
+script = ExtResource("1_loading")
+
+[node name="Screen" type="ColorRect" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2_theme")
+color = Color(0.11, 0.094, 0.078, 1)
+
+[node name="Title" type="Label" parent="Screen"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 70.0
+offset_top = -210.0
+offset_right = 670.0
+offset_bottom = -150.0
+theme_type_variation = &"Title"
+text = "Beyond the Road"
+
+[node name="Text" type="Label" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = -136.0
+offset_right = 670.0
+offset_bottom = -106.0
+
+[node name="Bar" type="ProgressBar" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = -88.0
+offset_right = -72.0
+offset_bottom = -80.0
+theme_override_styles/background = SubResource("Empty")
+theme_override_styles/fill = SubResource("Full")
+max_value = 1.0
+step = 0.001
+show_percentage = false

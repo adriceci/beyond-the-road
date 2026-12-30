@@ -12,6 +12,8 @@ const TRUNK_SINK_M: float = 0.03
 const BORDER_M: float = 1.0
 ## Grosor y altura de esas paredes.
 const BORDER_WALL_M := Vector2(4.0, 200.0)
+## A partir de tantos chunks a la vez compensa repartir su cálculo entre los núcleos.
+const PARALLEL_CHUNKS: int = 8
 
 ## Identifica el mundo en las partidas. Cambia si el terreno inicial deja de ser compatible.
 @export var world_id: String = "terrain-spike-1"
@@ -52,12 +54,50 @@ var refresh_count: int = 0
 
 var _chunks: Dictionary[Vector2i, TerrainChunk] = {}
 var _forest: Forest
+var _forest_map: ObstacleMap
+var _generated: Array[TerrainChunkData] = []
+var _grid_mesh: ArrayMesh
+var _clutter: MultiMesh
+var _grass: MultiMesh
+## Trabajo repartido entre los núcleos que aún no ha terminado, o -1.
+var _group: int = -1
+var _dirty_ids: Array[Vector2i] = []
+var _dirty_regions: Dictionary[Vector2i, Array] = {}
 
 
 func _ready() -> void:
 	# Se ejecuta después del resto de nodos y antes del paso de física: todos los
 	# cambios de un tick llegan juntos a la malla y a la colisión.
 	process_physics_priority = 100
+	if _chunks.is_empty():
+		_start_build()
+		run_parallel(chunk_ids.size() + 1, _generate)
+		for data: TerrainChunkData in _generated:
+			_load_chunk(data)
+	# Si no, el terreno inicial seguiría en memoria después de cargar una partida.
+	_generated.clear()
+	if forest_generator != null:
+		plant(_forest_map)
+	if closed_border:
+		_close_border()
+	refresh()
+
+
+## Hace casi todo el trabajo de _ready repartido en muchos frames. Debe terminar antes de
+## poner el nodo en el árbol. report recibe el avance, de 0 a 1.
+func build_ahead(tree: SceneTree, report: Callable) -> void:
+	_start_build()
+	await _run_gradually(tree, chunk_ids.size() + 1, _generate,
+			func(part: float) -> void: report.call(part * 0.7))
+	var pause := FramePause.new(tree)
+	for i: int in _generated.size():
+		_load_chunk(_generated[i])
+		report.call(0.7 + 0.1 * i / _generated.size())
+		await pause.rest()
+	await refresh_gradually(tree, func(part: float) -> void: report.call(0.8 + 0.2 * part))
+
+
+func _start_build() -> void:
 	if chunk_area.has_area():
 		chunk_ids.clear()
 		for z: int in range(chunk_area.position.y, chunk_area.end.y):
@@ -66,28 +106,24 @@ func _ready() -> void:
 	service = TerrainService.new(resolution, sample_spacing, palette)
 	deformation = DeformationService.new(service)
 	materials = MaterialService.new(service, deformation)
-	var grid_mesh: ArrayMesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
-	var clutter: MultiMesh = TerrainClutter.build(resolution)
-	var grass: MultiMesh = null
+	_grid_mesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
+	_clutter = TerrainClutter.build(resolution)
 	if grass_per_cell > 0 and generator.grass_cover > 0.0:
-		grass = TerrainGrass.build(resolution, grass_per_cell)
-	var generated: Array[TerrainChunkData] = []
-	generated.resize(chunk_ids.size())
-	var forest_maps: Array[ObstacleMap] = [obstacles]
+		_grass = TerrainGrass.build(resolution, grass_per_cell)
+	_generated.resize(chunk_ids.size())
 	generator.prepare()
-	# La última tarea reparte el bosque, que no depende de los chunks.
-	run_parallel(chunk_ids.size() + 1, func(i: int) -> void:
-		if i < chunk_ids.size():
-			generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing)
-		elif forest_generator != null:
-			forest_maps[0] = forest_generator.generate(generator, _get_bounds()))
-	for data: TerrainChunkData in generated:
-		_load_chunk(data, grid_mesh, clutter, grass)
-	if forest_generator != null:
-		plant(forest_maps[0])
-	if closed_border:
-		_close_border()
-	refresh()
+
+
+## Genera un chunk. La última tarea reparte el bosque, que no depende de los chunks.
+func _generate(i: int) -> void:
+	if i < chunk_ids.size():
+		_generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing)
+	elif forest_generator != null:
+		_forest_map = forest_generator.generate(generator, _get_bounds())
+
+
+func _exit_tree() -> void:
+	finish_work()
 
 
 func _physics_process(_delta: float) -> void:
@@ -101,16 +137,53 @@ func refresh() -> void:
 	if not service.has_dirty_chunks():
 		return
 	var start: int = Time.get_ticks_usec()
-	var regions: Dictionary[Vector2i, Array] = service.take_dirty_regions()
-	last_refresh_ids = regions.keys()
-	for id: Vector2i in regions:
-		_chunks[id].refresh(service, service.get_chunk_data(id), regions[id])
-		if timber != null and not timber.logs.is_empty():
-			for region: Rect2i in regions[id]:
-				var from: Vector2 = service.grid_to_world(region.position)
-				timber.wake(Rect2(from, Vector2(region.size) * sample_spacing))
+	_take_dirty()
+	if _dirty_ids.size() >= PARALLEL_CHUNKS:
+		run_parallel(_dirty_ids.size(), _prepare_chunk)
+	else:
+		for i: int in _dirty_ids.size():
+			_prepare_chunk(i)
+	for id: Vector2i in _dirty_ids:
+		_chunks[id].upload()
+	_wake_timber()
 	last_refresh_ms = (Time.get_ticks_usec() - start) / 1000.0
 	refresh_count += 1
+
+
+## Como refresh, repartido en muchos frames. El juego debe estar detenido.
+func refresh_gradually(tree: SceneTree, report: Callable) -> void:
+	var pause := FramePause.new(tree)
+	for id: Vector2i in service.take_dirty_grass():
+		_chunks[id].refresh_grass(service.get_chunk_data(id))
+	_take_dirty()
+	await _run_gradually(tree, _dirty_ids.size(), _prepare_chunk,
+			func(part: float) -> void: report.call(part * 0.7))
+	for i: int in _dirty_ids.size():
+		_chunks[_dirty_ids[i]].upload()
+		report.call(0.7 + 0.3 * i / _dirty_ids.size())
+		await pause.rest()
+	_wake_timber()
+	refresh_count += 1
+
+
+func _take_dirty() -> void:
+	_dirty_regions = service.take_dirty_regions()
+	_dirty_ids = _dirty_regions.keys()
+	last_refresh_ids = _dirty_ids
+
+
+func _prepare_chunk(i: int) -> void:
+	var id: Vector2i = _dirty_ids[i]
+	_chunks[id].prepare(service, service.get_chunk_data(id), _dirty_regions[id])
+
+
+## Los troncos que estaban quietos notan que su suelo ha cambiado.
+func _wake_timber() -> void:
+	for id: Vector2i in _dirty_ids:
+		if timber != null and not timber.logs.is_empty():
+			for region: Rect2i in _dirty_regions[id]:
+				var from: Vector2 = service.grid_to_world(region.position)
+				timber.wake(Rect2(from, Vector2(region.size) * sample_spacing))
 
 
 ## Devuelve null si el chunk no está cargado.
@@ -252,13 +325,30 @@ static func run_parallel(count: int, task: Callable) -> void:
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(task, count))
 
 
-func _load_chunk(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh,
-		grass: MultiMesh) -> void:
+## Como run_parallel, sin detener el programa mientras tanto.
+func _run_gradually(tree: SceneTree, count: int, task: Callable, report: Callable) -> void:
+	if count == 0:
+		return
+	_group = WorkerThreadPool.add_group_task(task, count)
+	while not WorkerThreadPool.is_group_task_completed(_group):
+		report.call(float(WorkerThreadPool.get_group_processed_element_count(_group)) / count)
+		await tree.process_frame
+	finish_work()
+
+
+## Espera al trabajo repartido que esté a medias. Hace falta antes de liberar el nodo.
+func finish_work() -> void:
+	if _group >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_group)
+	_group = -1
+
+
+func _load_chunk(data: TerrainChunkData) -> void:
 	var id: Vector2i = data.chunk_id
 	service.add_chunk(data)
 	var chunk: TerrainChunk = chunk_scene.instantiate()
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, grid_mesh, clutter, grass, palette)
+	chunk.setup(data, _grid_mesh, _clutter, _grass, palette)
 	_chunks[id] = chunk

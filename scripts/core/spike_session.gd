@@ -5,6 +5,9 @@ extends Node3D
 
 enum Mode { DRIVING, WALKING, OBSERVING }
 
+## Ha terminado un guardado en segundo plano.
+signal background_save_finished(result: SaveResult)
+
 const PACK_CAPACITY_KG: float = 120.0
 const CARGO_CAPACITY_KG: float = 500.0
 ## Material que se pasa de una vez entre la mochila y el vehículo.
@@ -24,6 +27,7 @@ const SOLID_MASK: int = 27
 ## Distancia a la que la cámara de cada modo tiene lo que se mira.
 const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8
+const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn")
 
 ## Partida guardada de esta escena. Cada mundo tiene la suya.
 @export var save_slot: String = "quick"
@@ -39,6 +43,13 @@ var saves := SaveGameService.new()
 
 ## Modo al que se vuelve al dejar de observar.
 var _previous_mode: Mode = Mode.DRIVING
+## Hilo que escribe la partida, o null.
+var _save_thread: Thread
+## Partida que se ha pedido guardar mientras se escribía otra, o vacío.
+var _next_save: String = ""
+## Hilo que lee una partida, o null.
+var _load_thread: Thread
+var _opening: bool = false
 
 @onready var terrain: TerrainWorld = $Terrain
 @onready var vehicle: TestVehicleController = $TestVehicle
@@ -71,12 +82,29 @@ func _ready() -> void:
 	tools.message_changed.connect(hud.show_message)
 	carrier.message_changed.connect(hud.show_message)
 	menu.visibility_changed.connect(func() -> void: hud.visible = not menu.visible)
-	menu.save_requested.connect(save_game.bind(save_slot))
-	menu.load_requested.connect(load_game.bind(save_slot))
+	menu.save_requested.connect(save_in_background.bind(save_slot))
+	menu.load_requested.connect(open_game.bind(save_slot))
 	menu.reset_requested.connect(respawn_vehicle)
 	menu.quit_requested.connect(quit_game)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
+
+
+func _process(_delta: float) -> void:
+	if is_saving() and not _save_thread.is_alive():
+		_finish_save()
+
+
+## No se deja una partida a medio escribir ni un hilo que use nodos ya liberados.
+func _exit_tree() -> void:
+	if is_saving():
+		_save_thread.wait_to_finish()
+		_save_thread = null
+	if _load_thread != null:
+		_load_thread.wait_to_finish()
+		_load_thread = null
+	if _opening:
+		get_tree().paused = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -120,11 +148,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reset_vehicle"):
 		respawn_vehicle()
 	elif event.is_action_pressed("pause_menu"):
-		menu.open(saves.has_save(save_slot))
+		menu.open(is_saving() or saves.has_save(save_slot))
 	elif event.is_action_pressed("quick_save"):
-		save_game(save_slot)
+		save_in_background(save_slot)
 	elif event.is_action_pressed("quick_load"):
-		load_game(save_slot)
+		open_game(save_slot)
 	elif event.is_action_pressed("interact"):
 		if mode == Mode.DRIVING:
 			exit_vehicle()
@@ -330,7 +358,10 @@ func is_on_foot() -> bool:
 	return mode == Mode.WALKING or (mode == Mode.OBSERVING and _previous_mode == Mode.WALKING)
 
 
+## Guarda y espera a que termine. En el juego se usa save_in_background.
 func save_game(slot: String) -> SaveResult:
+	while is_saving():
+		_finish_save()
 	# Lo que las ruedas han acumulado forma parte del estado.
 	wheel_deformation.flush()
 	var result: SaveResult = saves.save(slot, WorldSnapshot.capture(self))
@@ -338,25 +369,112 @@ func save_game(slot: String) -> SaveResult:
 	return result
 
 
+## Copia el estado ahora, que es rápido, y lo comprime y escribe en otro hilo. Avisa con
+## background_save_finished. Si ya se está guardando, guarda otra vez al terminar.
+func save_in_background(slot: String) -> void:
+	if is_saving():
+		_next_save = slot
+		return
+	wheel_deformation.flush()
+	_save_thread = Thread.new()
+	_save_thread.start(saves.save.bind(slot, WorldSnapshot.capture(self)))
+
+
+func is_saving() -> bool:
+	return _save_thread != null
+
+
+func is_opening() -> bool:
+	return _opening
+
+
+func _finish_save() -> void:
+	var result: SaveResult = _save_thread.wait_to_finish()
+	_save_thread = null
+	var next: String = _next_save
+	_next_save = ""
+	if not next.is_empty():
+		save_in_background(next)
+		return
+	hud.show_message("Partida guardada" if result.ok else result.error)
+	background_save_finished.emit(result)
+
+
+## Carga una partida con el juego detenido y la pantalla de carga delante. Si falla, el
+## mundo queda como estaba.
+func open_game(slot: String) -> void:
+	if _opening:
+		return
+	while is_saving():
+		_finish_save()
+	if not saves.has_save(slot):
+		hud.show_message(saves.load_slot(slot).error)
+		return
+	_opening = true
+	get_tree().paused = true
+	var screen: LoadingScreen = LOADING_SCREEN.instantiate()
+	add_child(screen)
+	screen.open("Cargando la partida")
+	var chunks: Array[TerrainChunkData] = []
+	_load_thread = Thread.new()
+	_load_thread.start(_read_game.bind(slot, chunks))
+	while _load_thread.is_alive():
+		await get_tree().process_frame
+		# No se sabe cuánto falta por leer: la barra se acerca poco a poco a la mitad.
+		screen.report(lerpf(screen.get_progress(), 0.5, 0.04))
+	var result: SaveResult = _load_thread.wait_to_finish()
+	_load_thread = null
+	if result.ok:
+		WorldSnapshot.place_terrain(self, chunks)
+		await terrain.refresh_gradually(get_tree(), func(part: float) -> void: screen.report(0.5 + part * 0.5))
+		WorldSnapshot.place_rest(self, result.state)
+		_follow_camera.snap()
+	get_tree().paused = false
+	_show_load_result(result)
+	await screen.close()
+	screen.queue_free()
+	_opening = false
+
+
+## Lee y comprueba una partida sin cambiar nada. Se ejecuta en otro hilo.
+func _read_game(slot: String, chunks: Array[TerrainChunkData]) -> SaveResult:
+	var result: SaveResult = saves.load_slot(slot)
+	if result.ok:
+		var error: String = WorldSnapshot.check(self, result.state, chunks)
+		if not error.is_empty():
+			return SaveResult.failure(error)
+	return result
+
+
+## Carga y espera a que termine. En el juego se usa open_game.
 func load_game(slot: String) -> SaveResult:
 	var result: SaveResult = saves.load_slot(slot)
 	if result.ok:
 		var error: String = WorldSnapshot.restore(self, result.state)
 		if not error.is_empty():
 			result = SaveResult.failure(error)
+	_show_load_result(result)
+	return result
+
+
+func _show_load_result(result: SaveResult) -> void:
 	if not result.ok:
 		hud.show_message(result.error)
 	elif result.used_backup:
 		hud.show_message("La última partida estaba dañada. Se ha cargado la anterior")
 	else:
 		hud.show_message("Partida cargada")
-	return result
 
 
 ## Si no se puede guardar, no sale: el aviso explica por qué.
 func quit_game(save_first: bool) -> void:
-	if not save_first or save_game(save_slot).ok:
-		get_tree().quit()
+	if save_first:
+		hud.show_message("Guardando…")
+		save_in_background(save_slot)
+		var result: SaveResult = await background_save_finished
+		if not result.ok:
+			return
+	get_tree().quit()
 
 
 func respawn_vehicle() -> void:

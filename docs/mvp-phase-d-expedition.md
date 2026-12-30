@@ -1,7 +1,7 @@
 # MVP, fase D — Primera expedición
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada. Etapas D1 y D2 hechas; parada para recorrer el camino antes de D3.  
+**Estado:** Aprobada. Etapas D1, D2 y D3 hechas.  
 **Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
 
 ## 1. Objetivo
@@ -133,6 +133,16 @@ Medido hoy con el código actual, agrandando la zona de prueba. El PC estaba ocu
 | Actualizar el terreno al conducir | 5 ms, sin cambios |
 | Carga inicial | 8 s, con avance visible |
 | Tirón al guardar | 20 ms |
+
+**Medido tras D3**, en el valle y con el PC libre:
+
+| Medida | Antes | Ahora |
+|---|---|---|
+| Empezar a jugar | 7,2 s con la ventana parada | 6,4 s con avance |
+| Peor frame mientras se guarda, conduciendo | 446 ms | 16 ms |
+| Cargar una partida | 6,4 s con la ventana parada | 1,8 s con avance |
+
+El suelo sin tocar repite los mismos valores en miles de muestras. Ahora se calculan una vez y se copian; eso es casi todo lo que se gana al cargar.
 
 ## 6. Etapas
 

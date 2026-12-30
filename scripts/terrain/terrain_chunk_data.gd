@@ -162,8 +162,21 @@ func bury_grass(index: int, grass_material: int) -> bool:
 ## Comprueba todas las muestras y recalcula sus cachés, por ejemplo al cargar una
 ## partida. Devuelve false si alguna no es válida.
 func rebuild_caches(materials: Dictionary[int, MaterialDefinition]) -> bool:
+	# Casi todo el suelo es una sola capa igual a la de al lado: se calcula una vez y se copia.
+	var model: int = -1
+	var model_slot: int = 0
+	var model_depth: float = 0.0
 	for i: int in heights.size():
 		var slot: int = i * TerrainColumn.MAX_LAYERS
+		if model >= 0 and layer_mass[slot] == layer_mass[model_slot] \
+				and layer_material[slot] == layer_material[model_slot] \
+				and layer_compaction[slot] == layer_compaction[model_slot] \
+				and layer_moisture[slot] == layer_moisture[model_slot] \
+				and layer_material[slot + 1] == 0 and layer_material[slot + 2] == 0 \
+				and layer_material[slot + 3] == 0 and is_finite(bedrock[i]):
+			_copy_caches(model, i)
+			heights[i] = bedrock[i] + model_depth
+			continue
 		var ended: bool = false
 		for n: int in TerrainColumn.MAX_LAYERS:
 			var id: int = layer_material[slot + n]
@@ -175,7 +188,23 @@ func rebuild_caches(materials: Dictionary[int, MaterialDefinition]) -> bool:
 		if not column.is_valid() or not is_finite(column.bedrock):
 			return false
 		_update_caches(i, column)
+		if column.layers.size() == 1:
+			model = i
+			model_slot = slot
+			model_depth = column.get_depth(column.layers[0])
 	return true
+
+
+## Copia todas las cachés de una muestra a otra, menos la altura.
+func _copy_caches(from: int, to: int) -> void:
+	support[to] = support[from]
+	surface_material[to] = surface_material[from]
+	surface_moisture[to] = surface_moisture[from]
+	surface_compaction[to] = surface_compaction[from]
+	loose_depth[to] = loose_depth[from]
+	surface_cover[to] = surface_cover[from]
+	under_material[to] = under_material[from]
+	under_moisture[to] = under_moisture[from]
 
 
 func _update_caches(index: int, column: TerrainColumn) -> void:

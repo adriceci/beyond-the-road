@@ -18,11 +18,16 @@ func _init(target: CollisionShape3D, resolution: int, spacing: float) -> void:
 	target.scale = Vector3.ONE * spacing
 
 
-## Las zonas están en muestras locales y deben quedar dentro del chunk.
-func update(data: TerrainChunkData, regions: Array[Rect2i]) -> void:
+## Calcula las alturas de la forma. Puede llamarse desde otro hilo. Las zonas están en
+## muestras locales y deben quedar dentro del chunk.
+func prepare(data: TerrainChunkData, regions: Array[Rect2i]) -> void:
 	for region: Rect2i in regions:
 		for z: int in range(region.position.y, region.end.y):
 			for x: int in range(region.position.x, region.end.x):
 				var index: int = z * data.resolution + x
 				_scaled_heights[index] = data.heights[index] / data.sample_spacing
+
+
+## Lleva las alturas al motor de física.
+func upload() -> void:
 	_shape.map_data = _scaled_heights
