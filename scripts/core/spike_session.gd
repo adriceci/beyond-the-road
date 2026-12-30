@@ -90,6 +90,7 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	carrier.message_changed.connect(hud.show_message)
+	($LogPusher as LogPusher).message_changed.connect(hud.show_message)
 	for screen: CanvasLayer in [menu, board, portfolio]:
 		screen.visibility_changed.connect(func() -> void:
 			hud.visible = not (menu.visible or board.visible or portfolio.visible))

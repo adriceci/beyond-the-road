@@ -84,6 +84,16 @@ func set_view(yaw: float, pitch: float) -> void:
 	_pitch.rotation.x = clampf(pitch, MIN_PITCH, MAX_PITCH)
 
 
+## Hacia dónde se intenta andar, en el mundo. Cero si está quieto o no puede.
+func get_wanted_direction() -> Vector3:
+	var input: Vector2 = Vector2.ZERO if state == State.INACTIVE else _get_input()
+	return (_yaw.global_basis * Vector3(input.x, 0.0, input.y)).normalized()
+
+
+func _get_input() -> Vector2:
+	return Vector2.ZERO if using_tool else move_input.limit_length()
+
+
 func get_view_yaw() -> float:
 	return _yaw.rotation.y
 
@@ -115,7 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var input: Vector2 = Vector2.ZERO if using_tool else move_input.limit_length()
+	var input: Vector2 = _get_input()
 	var direction: Vector3 = _yaw.global_basis * Vector3(input.x, 0.0, input.y)
 	var target: Vector3 = direction * (run_speed if running and speed_factor >= 1.0 else walk_speed * speed_factor)
 	var horizontal: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3]
+[gd_scene load_steps=39 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -27,6 +27,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="34_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/contract_board.tscn" id="35_board"]
 [ext_resource type="PackedScene" path="res://scenes/ui/portfolio.tscn" id="36_portfolio"]
+[ext_resource type="Script" path="res://scripts/player/log_pusher.gd" id="37_pusher"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="22_forest"]
 
@@ -132,6 +133,10 @@ terrain = NodePath("../Terrain")
 script = ExtResource("33_marker")
 material_override = SubResource("RingMaterial_1")
 cast_shadow = 0
+
+[node name="LogPusher" type="Node" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("37_pusher")
+player = NodePath("../TestPlayer")
 
 [node name="LogCarrier" type="Node" parent="." node_paths=PackedStringArray("player", "terrain")]
 script = ExtResource("31_carrier")
