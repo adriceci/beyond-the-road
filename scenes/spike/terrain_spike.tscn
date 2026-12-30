@@ -1,0 +1,46 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://tools/debug/reference_grid.gd" id="1_grid"]
+[ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
+ground_bottom_color = Color(0.16, 0.17, 0.18, 1)
+ground_horizon_color = Color(0.64, 0.66, 0.68, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("SkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+tonemap_mode = 2
+
+[node name="TerrainSpike" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 12, 0)
+shadow_enabled = true
+
+[node name="ObservationCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 20, 28)
+current = true
+
+[node name="Terrain" type="Node3D" parent="."]
+
+[node name="ReferenceGrid" type="MeshInstance3D" parent="."]
+script = ExtResource("1_grid")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("2_overlay")
+
+[node name="InfoLabel" type="Label" parent="DebugOverlay"]
+unique_name_in_owner = true
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 560.0
+offset_bottom = 160.0
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
