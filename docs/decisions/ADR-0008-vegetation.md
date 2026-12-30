@@ -1,6 +1,6 @@
 # ADR-0008 — Hierba, árboles y rocas
 
-**Estado:** Propuesta, pendiente de la evaluación manual de la [fase B](../mvp-phase-b-vegetation.md)  
+**Estado:** Aceptada tras la evaluación manual de la [fase B](../mvp-phase-b-vegetation.md)  
 **Fecha:** 30-12-2026
 
 ## Decisión

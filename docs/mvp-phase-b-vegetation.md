@@ -1,7 +1,7 @@
 # MVP, fase B — Hierba, bosque y obstáculos
 
 **Fecha:** 30-12-2026  
-**Estado:** Terminada, pendiente de evaluación manual. Resultados en el [informe](phase-b-report.md).  
+**Estado:** Aprobada tras la evaluación manual. Resultados en el [informe](phase-b-report.md).  
 **Relacionado con:** apartados 3, 4 y 13 del [GDD](GDD.md), [dirección visual](art-direction.md) e [informe de la fase A](phase-a-report.md)
 
 ## 1. Objetivo

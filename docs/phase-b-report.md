@@ -1,7 +1,7 @@
 # MVP, fase B — Informe
 
 **Fecha:** 30-12-2026  
-**Estado:** Terminada. Falta la evaluación manual (B-15 y B-16).  
+**Estado:** Aprobada tras la evaluación manual  
 **Relacionado con:** [especificación](mvp-phase-b-vegetation.md), [ADR-0008](decisions/ADR-0008-vegetation.md)
 
 ## Resultado
@@ -57,7 +57,7 @@ La medida de conducir ya no es la misma: antes se rodaba por campo abierto y aho
 | B-12 | Cumplida |
 | B-13 | Cumplida en la mediana. El percentil 95 al conducir supera los 5 ms |
 | B-14 | Cumplida: la reparación con grava da los mismos tiempos que en la fase A |
-| B-15, B-16 | **Pendientes de evaluación manual** |
+| B-15, B-16 | Cumplidas: evaluación manual positiva, tras corregir el choque con los montones |
 
 ## Cambios respecto a la especificación
 
