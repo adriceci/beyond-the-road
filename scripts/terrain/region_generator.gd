@@ -1,0 +1,293 @@
+class_name RegionGenerator
+extends SpikeTerrainGenerator
+## Valle con un camino curvo que lo recorre a lo largo del eje Z. Todo lo que hay en el
+## camino se sitúa por su Z: barro, tierra blanda y piedras.
+##
+## El camino debe avanzar siempre hacia -Z. La altura depende de la Z, no de las curvas.
+
+## Lo que se busca el camino a cada lado de un punto, además de su media anchura.
+const ROAD_REACH_M: float = 4.0
+## Metros entre las alturas ya calculadas del perfil y lo que se suaviza a cada lado.
+const PROFILE_STEP_M: float = 1.0
+const PROFILE_BLUR: int = 9
+## Metros en los que una ladera pasa de llana a su pendiente final.
+const WALL_FOOT_M: float = 3.0
+
+@export_group("Camino")
+## Puntos (X, Z) por los que pasa. Las curvas se redondean.
+@export var road: PackedVector2Array = []
+## Altura del valle: puntos (Z, altura), de menor a mayor Z.
+@export var profile: PackedVector2Array = []
+## Humedad y compactación de cada tramo de barro. Si falta, valen las de la franja.
+@export var mud_state: Array[Vector2] = []
+## Tramos de tierra blanda del camino: centro en Z y longitud.
+@export var soft_stretches: Array[Vector2] = []
+@export_range(0.0, 1.0, 0.01) var soft_compaction: float = 0.5
+@export_range(0.0, 1.0, 0.01) var soft_moisture: float = 0.26
+@export_range(0.0, 1.0, 0.01) var detour_compaction: float = 0.62
+
+@export_group("Valle")
+## Zona llana, en metros del mundo. Fuera de ella suben las laderas que cierran la región.
+@export var floor_area: Rect2 = Rect2(-31, -287, 62, 302)
+@export_range(0.0, 3.0, 0.05) var wall_slope: float = 1.3
+## Lomas: X, Z, radio y altura.
+@export var hills: Array[Vector4] = []
+## Claros sin árboles: X, Z y radio.
+@export var clearings: Array[Vector3] = []
+
+var _path: PackedVector2Array
+## Distancia recorrida al empezar cada segmento del camino.
+var _offsets: PackedFloat32Array
+var _heights: PackedFloat32Array
+## Tramos de barro (posición en el camino, longitud, humedad y compactación) y de tierra blanda.
+var _puddles: Array[Vector4] = []
+var _soft: Array[Vector2] = []
+
+
+func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChunkData:
+	prepare()
+	var data := TerrainChunkData.new(chunk_id, resolution, spacing)
+	var area: float = spacing * spacing
+	var materials: Dictionary[int, MaterialDefinition] = {material.material_id: material}
+	var detour_distances: PackedFloat32Array = _get_detour_distances(chunk_id, resolution, spacing)
+	var sides := PackedFloat32Array()
+	var alongs := PackedFloat32Array()
+	_locate_samples(data, sides, alongs)
+	# Casi todo el valle es el mismo suelo. Se rellena de una vez y luego se cambian las
+	# muestras que tienen algo distinto.
+	var plain := TerrainColumn.new()
+	plain.area = area
+	plain.layers.append(TerrainLayer.create(material,
+			soil_depth * area * material.get_density(ground_compaction), ground_compaction, ground_moisture))
+	_fill(data, plain)
+	var plain_depth: float = plain.get_height()
+	for i: int in data.heights.size():
+		var grid: Vector2i = chunk_id * (resolution - 1) + data.get_sample_coords(i)
+		var point: Vector2 = Vector2(grid) * spacing - Vector2.ONE * data.get_size() * 0.5
+		data.bedrock[i] = get_height(point) - soil_depth
+		var lane: float = _get_lane(sides[i])
+		var mud: Vector3 = _get_mud_at(sides[i], alongs[i])
+		var gravel: float = _get_landslide_depth(point)
+		var detour: float = 1.0 - smoothstep(-0.4, DETOUR_EDGE_M, detour_distances[i] - detour_width * 0.5)
+		data.grass[i] = roundi(_get_grass(point, lane, mud.x, detour_distances[i]) * 255.0)
+		if lane <= 0.0 and mud.x <= 0.0 and gravel <= 0.0 and detour <= 0.0:
+			data.heights[i] = data.bedrock[i] + plain_depth
+			continue
+		var soft: float = _get_softness(alongs[i])
+		var compaction: float = lerpf(ground_compaction, detour_compaction, detour)
+		compaction = lerpf(compaction, lerpf(road_compaction, soft_compaction, soft), lane)
+		var moisture: float = lerpf(ground_moisture, lerpf(road_moisture, soft_moisture, soft), lane)
+		compaction = lerpf(compaction, mud.z, mud.x)
+		var column := TerrainColumn.new()
+		column.area = area
+		column.bedrock = data.bedrock[i]
+		column.layers.append(TerrainLayer.create(material,
+				soil_depth * area * material.get_density(compaction), compaction,
+				lerpf(moisture, mud.y, mud.x)))
+		if gravel > 0.0:
+			column.add_loose(landslide_material, gravel * area * landslide_material.loose_density, 0.1)
+		data.write_column(i, column)
+		data.bury_grass(i, materials.keys()[0])
+	return data
+
+
+func get_height(point: Vector2) -> float:
+	prepare()
+	var step: float = clampf((point.y - profile[0].x) / PROFILE_STEP_M, 0.0, _heights.size() - 1.001)
+	var height: float = lerpf(_heights[int(step)], _heights[int(step) + 1], step - int(step))
+	height += undulation * sin(point.x * 0.45) * cos(point.y * 0.35)
+	height += undulation * 2.0 * sin(point.x * 0.11 + 1.0) * sin(point.y * 0.09)
+	for hill: Vector4 in hills:
+		var distance: float = point.distance_to(Vector2(hill.x, hill.y)) / hill.z
+		if distance < 3.0:
+			height += hill.w * exp(-distance * distance)
+	return height + _get_wall_height(point) + _get_hill_height(point)
+
+
+## Recorrido del camino, con las curvas redondeadas.
+func get_road_path() -> PackedVector2Array:
+	prepare()
+	return _path
+
+
+## Punto del camino que está a esa Z.
+func get_road_point(z: float) -> Vector2:
+	prepare()
+	for i: int in _path.size() - 1:
+		if z <= _path[i].y and z >= _path[i + 1].y:
+			return _path[i].lerp(_path[i + 1], inverse_lerp(_path[i].y, _path[i + 1].y, z))
+	return _path[0] if z > _path[0].y else _path[-1]
+
+
+func is_reserved(point: Vector2, margin: float, paths: Array[PackedVector2Array]) -> bool:
+	for clearing: Vector3 in clearings:
+		if point.distance_to(Vector2(clearing.x, clearing.y)) < clearing.z + margin:
+			return true
+	if _get_path_distance(point, paths, detour_width + margin) < detour_width * 0.5 + margin:
+		return true
+	var place: Vector2 = _locate(point)
+	if absf(place.x) < lane_width * 0.5 + margin:
+		return true
+	var near_road: bool = absf(place.x) < lane_width * 0.5 + 2.0 + margin
+	for i: int in 9:
+		var step: Vector2 = Vector2.ZERO if i == 8 else Vector2.from_angle(i * TAU / 8.0) * margin
+		if _get_landslide_depth(point + step) > 0.0 \
+				or (near_road and _get_mud_at(place.x + step.x, place.y + step.y).x > DAMP_EDGE):
+			return true
+	return false
+
+
+## Indica si un punto es barro.
+func is_muddy(point: Vector2) -> bool:
+	var place: Vector2 = _locate(point)
+	return _get_mud_at(place.x, place.y).x > DAMP_EDGE
+
+
+## Calcula el camino y el perfil. Hay que llamarla antes de repartir chunks entre hilos.
+func prepare() -> void:
+	if not _path.is_empty():
+		return
+	_path = _smooth(road, 3)
+	_offsets = PackedFloat32Array([0.0])
+	for i: int in _path.size() - 1:
+		_offsets.append(_offsets[-1] + _path[i].distance_to(_path[i + 1]))
+	_heights = _build_profile()
+	for i: int in mud_stretches.size():
+		var state: Vector2 = mud_state[i] if i < mud_state.size() else Vector2(lane_moisture, lane_compaction)
+		_puddles.append(Vector4(_get_along(mud_stretches[i].x), mud_stretches[i].y, state.x, state.y))
+	for stretch: Vector2 in soft_stretches:
+		_soft.append(Vector2(_get_along(stretch.x), stretch.y))
+
+
+func _get_along(z: float) -> float:
+	for i: int in _path.size() - 1:
+		if z <= _path[i].y and z >= _path[i + 1].y:
+			return lerpf(_offsets[i], _offsets[i + 1], inverse_lerp(_path[i].y, _path[i + 1].y, z))
+	return -INF
+
+
+func _build_profile() -> PackedFloat32Array:
+	var raw := PackedFloat32Array()
+	var part: int = 0
+	var count: int = ceili((profile[-1].x - profile[0].x) / PROFILE_STEP_M) + 1
+	for i: int in count:
+		var z: float = profile[0].x + i * PROFILE_STEP_M
+		while part < profile.size() - 2 and z > profile[part + 1].x:
+			part += 1
+		raw.append(lerpf(profile[part].y, profile[part + 1].y,
+				clampf(inverse_lerp(profile[part].x, profile[part + 1].x, z), 0.0, 1.0)))
+	var result := PackedFloat32Array()
+	for i: int in count:
+		var total: float = 0.0
+		for n: int in range(-PROFILE_BLUR, PROFILE_BLUR + 1):
+			total += raw[clampi(i + n, 0, count - 1)]
+		result.append(total / (PROFILE_BLUR * 2 + 1))
+	return result
+
+
+## Lado y distancia recorrida del punto del camino más cercano. El lado es positivo a la
+## derecha según se avanza, e INF si el camino está lejos.
+func _locate(point: Vector2) -> Vector2:
+	prepare()
+	var reach: float = lane_width * 0.5 + ROAD_REACH_M
+	var best := Vector2(INF, 0.0)
+	for i: int in _path.size() - 1:
+		var a: Vector2 = _path[i]
+		var b: Vector2 = _path[i + 1]
+		if point.y > a.y + reach or point.y < b.y - reach or point.x < minf(a.x, b.x) - reach \
+				or point.x > maxf(a.x, b.x) + reach:
+			continue
+		best = _pick_nearest(best, point, a, b, _offsets[i])
+	return best
+
+
+static func _pick_nearest(best: Vector2, point: Vector2, a: Vector2, b: Vector2, offset: float) -> Vector2:
+	var nearest: Vector2 = Geometry2D.get_closest_point_to_segment(point, a, b)
+	var distance: float = point.distance_to(nearest)
+	if distance >= absf(best.x):
+		return best
+	return Vector2(distance if (b - a).cross(point - a) >= 0.0 else -distance, offset + a.distance_to(nearest))
+
+
+## Como _locate, para todas las muestras de un chunk. Recorre solo lo que rodea al camino.
+func _locate_samples(data: TerrainChunkData, sides: PackedFloat32Array, alongs: PackedFloat32Array) -> void:
+	sides.resize(data.heights.size())
+	sides.fill(INF)
+	alongs.resize(data.heights.size())
+	var cells: int = data.resolution - 1
+	var corner: Vector2 = Vector2.ONE * data.get_size() * 0.5
+	var origin: Vector2 = Vector2(data.chunk_id * cells) * data.sample_spacing - corner
+	var reach: Vector2 = Vector2.ONE * (lane_width * 0.5 + ROAD_REACH_M)
+	for i: int in _path.size() - 1:
+		var a: Vector2 = _path[i]
+		var b: Vector2 = _path[i + 1]
+		var first := Vector2i(((a.min(b) - reach - origin) / data.sample_spacing).ceil()).maxi(0)
+		var last := Vector2i(((a.max(b) + reach - origin) / data.sample_spacing).floor()).mini(cells)
+		for z: int in range(first.y, last.y + 1):
+			for x: int in range(first.x, last.x + 1):
+				var index: int = z * data.resolution + x
+				# La misma cuenta en los dos chunks de un borde: así coinciden del todo.
+				var point: Vector2 = Vector2(data.chunk_id * cells + Vector2i(x, z)) * data.sample_spacing - corner
+				var best: Vector2 = _pick_nearest(
+						Vector2(sides[index], alongs[index]), point, a, b, _offsets[i])
+				sides[index] = best.x
+				alongs[index] = best.y
+
+
+## Cuánto barro hay, de 0 a 1, su humedad y su compactación.
+func _get_mud_at(side: float, along: float) -> Vector3:
+	var result := Vector3.ZERO
+	if absf(side) > lane_width * 0.5 + 2.0:
+		return result
+	for puddle: Vector4 in _puddles:
+		var mud: float = get_puddle(Vector2(side, along - puddle.x), lane_width, puddle.y, puddle.x)
+		if mud > result.x:
+			result = Vector3(mud, puddle.z, puddle.w)
+	return result
+
+
+func _get_softness(along: float) -> float:
+	var result: float = 0.0
+	for stretch: Vector2 in _soft:
+		result = maxf(result, 1.0 - smoothstep(-2.0, 1.0, absf(along - stretch.x) - stretch.y * 0.5))
+	return result
+
+
+func _get_wall_height(point: Vector2) -> float:
+	var wobble: float = 1.5 * sin(point.y * 0.07) + 0.8 * sin(point.y * 0.19 + point.x * 0.11)
+	var out: float = maxf(maxf(floor_area.position.x - point.x + wobble, point.x - floor_area.end.x + wobble),
+			maxf(floor_area.position.y - point.y, point.y - floor_area.end.y))
+	if out <= 0.0:
+		return 0.0
+	# Empieza suave y acaba en su pendiente.
+	return wall_slope * (out * out / (2.0 * WALL_FOOT_M) if out < WALL_FOOT_M else out - WALL_FOOT_M * 0.5)
+
+
+## Copia una columna en todas las muestras.
+static func _fill(data: TerrainChunkData, column: TerrainColumn) -> void:
+	data.write_column(0, column)
+	for i: int in range(1, data.resolution):
+		data.write_column(i, column)
+	# Con una fila hecha, el resto se copia por bloques.
+	var slots: int = data.resolution * TerrainColumn.MAX_LAYERS
+	var ids: PackedInt32Array = data.layer_material.slice(0, slots)
+	var masses: PackedFloat64Array = data.layer_mass.slice(0, slots)
+	var compactions: PackedFloat32Array = data.layer_compaction.slice(0, slots)
+	var moistures: PackedFloat32Array = data.layer_moisture.slice(0, slots)
+	data.layer_material.clear()
+	data.layer_mass.clear()
+	data.layer_compaction.clear()
+	data.layer_moisture.clear()
+	for row: int in data.resolution:
+		data.layer_material.append_array(ids)
+		data.layer_mass.append_array(masses)
+		data.layer_compaction.append_array(compactions)
+		data.layer_moisture.append_array(moistures)
+	data.surface_material.fill(data.surface_material[0])
+	data.surface_moisture.fill(data.surface_moisture[0])
+	data.surface_compaction.fill(data.surface_compaction[0])
+	data.loose_depth.fill(data.loose_depth[0])
+	data.support.fill(data.support[0])
+	data.surface_cover.fill(data.surface_cover[0])
+	data.under_material.fill(data.under_material[0])
+	data.under_moisture.fill(data.under_moisture[0])

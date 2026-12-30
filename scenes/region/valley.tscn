@@ -1,0 +1,44 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
+[ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="3_forest"]
+[ext_resource type="Resource" path="res://resources/materials/earth.tres" id="4_earth"]
+[ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="5_gravel"]
+
+[sub_resource type="Resource" id="Generator_1"]
+script = ExtResource("2_generator")
+material = ExtResource("4_earth")
+road = PackedVector2Array(0, 14, 0, 2, 5, -14, 9, -28, 7, -42, -2, -56, -9, -72, -10, -88, -4, -104, 4, -118, 4, -134, 4, -146, 10, -158, 11, -172, 9, -184, 0, -200, -9, -216, -8, -232, 0, -246, 4, -260, 0, -282)
+profile = PackedVector2Array(-296, 21, -276, 21, -262, 20, -222, 15.2, -196, 13, -160, 10, -130, 8, -104, 6.5, -64, 2.5, -40, 1, 24, 0)
+lane_width = 6.0
+mud_stretches = Array[Vector2]([Vector2(-42, 6), Vector2(-177, 9)])
+mud_state = Array[Vector2]([Vector2(0.7, 0.3), Vector2(0.92, 0.05)])
+soft_stretches = Array[Vector2]([Vector2(-240, 30)])
+grass_cover = 1.0
+detours = Array[PackedVector2Array]([PackedVector2Array(9, -27, 5, -31, -2, -34, -5, -41, -5, -49, -4, -59), PackedVector2Array(8, -153, 14, -157, 22, -155, 28, -161, 26, -168, 19, -171, 20, -178, 28, -182, 28, -191, 20, -196, 14, -192, 8, -198, 3, -205, -3, -207)])
+landslide_material = ExtResource("5_gravel")
+landslide_center = Vector2(-15.5, -88)
+landslide_radius = Vector2(7.5, 6)
+hills = Array[Vector4]([Vector4(29, -180, 11, 1.6), Vector4(-20, -20, 9, 1.5), Vector4(18, -70, 10, 2), Vector4(-20, -150, 12, 2.2), Vector4(18, -230, 9, 1.8)])
+clearings = Array[Vector3]([Vector3(-8, 6, 7), Vector3(8, -278, 8)])
+
+[sub_resource type="Resource" id="Forest_1"]
+script = ExtResource("3_forest")
+rock_share = 0.03
+placed_rocks = Array[Vector3]([Vector3(-9.6, -227, 1.1), Vector3(-4.2, -234.5, 0.9), Vector3(-5.6, -238.5, 1.2), Vector3(2.4, -245.5, 1), Vector3(3.6, -254, 0.8)])
+barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6, -24, -38.9, -18, -41.0, -12, -41.6, -6, -38.9, 0, -41.0, 6, -41.5, 12, -38.9, 18, -41.1, 24, -41.5, 30, -38.9, 36, -41.1), PackedVector2Array(-36, -47.1, -30, -44.7, -24, -44.7, -18, -47.1, -12, -44.6, -6, -44.8, 0, -47.1, 6, -44.6, 12, -44.8, 18, -47.1, 24, -44.6, 30, -44.8, 36, -47.1), PackedVector2Array(-36, -135.4, -30, -134, -24, -132.6, -18, -135.4, -12, -134, -6, -133.9, 0, -133.9, 6, -133.9, 12, -133.9, 18, -135.4, 24, -133.9, 30, -132.7, 36, -135.4), PackedVector2Array(-36, -137.7, -30, -136.8, -24, -139.5, -18, -137.7, -12, -136.8, -6, -137, 0, -137, 6, -137, 12, -137, 18, -137.6, 24, -136.9, 30, -139.5, 36, -137.6), PackedVector2Array(-36, -173.1, -30, -172.5, -24, -170.4, -18, -173.1, -12, -172.4, -6, -170.5, 0, -173.1, 6, -172.4, 12, -170.5, 18, -173.2, 24, -172.4, 30, -170.5, 36, -173.2), PackedVector2Array(-36, -178.4, -30, -175.7, -24, -176.9, -18, -178.4, -12, -175.6, -6, -177.0, 0, -178.4, 6, -175.6, 12, -177.0, 18, -178.4, 24, -175.6, 30, -177.0, 36, -178.4), PackedVector2Array(-36, -181.7, -30, -180.8, -24, -183.5, -18, -181.7, -12, -180.8, -6, -183.5, 0, -181.7, 6, -180.8, 12, -183.5, 18, -181.6, 24, -180.8, 30, -183.5, 36, -181.6)])
+
+[node name="Valley" instance=ExtResource("1_base")]
+save_slot = "valley"
+
+[node name="Terrain" parent="."]
+world_id = "valley-1"
+generator = SubResource("Generator_1")
+forest_generator = SubResource("Forest_1")
+fallen_trunks = Array[Vector4]([Vector4(4, -132.8, 7.6, 0.36)])
+closed_border = true
+chunk_area = Rect2i(-2, -18, 5, 20)
+
+[node name="VehicleSpawn" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)

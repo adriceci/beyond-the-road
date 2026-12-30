@@ -13,7 +13,7 @@ config_version=5
 config/name="Beyond the Road"
 config/description="Technical Spike 01: arquitectura y deformación de terreno"
 config/version="0.0.1"
-run/main_scene="res://scenes/spike/terrain_spike.tscn"
+run/main_scene="res://scenes/region/valley.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [debug]

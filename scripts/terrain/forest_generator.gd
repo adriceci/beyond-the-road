@@ -17,6 +17,9 @@ const BARRIER_STEP_M: float = 0.1
 ## Espacio libre alrededor del camino, el barro, la grava y los desvíos.
 @export_range(0.0, 5.0, 0.1, "suffix:m") var margin: float = 0.7
 
+## Rocas puestas a mano, también en el camino: X, Z y tamaño.
+@export var placed_rocks: Array[Vector3] = []
+
 @export_group("Cierres")
 ## Filas de árboles que no dejan pasar al vehículo, como listas de puntos (X, Z). Se
 ## interrumpen en el camino, el barro, la grava y los desvíos.
@@ -31,6 +34,14 @@ func generate(terrain: SpikeTerrainGenerator, bounds: Rect2) -> ObstacleMap:
 	var paths: Array[PackedVector2Array] = terrain.get_detour_paths()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed
+	for place: Vector3 in placed_rocks:
+		var rock := Obstacle.new()
+		rock.kind = Obstacle.Kind.ROCK
+		rock.position = Vector2(place.x, place.y)
+		rock.scale = place.z
+		rock.radius = ROCK_RADIUS_M * rock.scale
+		rock.yaw = place.x * 2.3 + place.y
+		result.add(rock)
 	# Primero los cierres: el resto del bosque se aparta de ellos.
 	for barrier: PackedVector2Array in barriers:
 		_plant_barrier(result, terrain, paths, barrier, bounds, rng)

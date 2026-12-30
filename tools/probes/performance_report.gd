@@ -3,8 +3,10 @@ extends SceneTree
 ## como Markdown. Debe ejecutarse con ventana y sin nada pesado en segundo plano.
 ##
 ## Uso: godot --disable-vsync --path . --script res://tools/probes/performance_report.gd
+## Mide la zona de pruebas. Con "-- region" mide el valle.
 
 const SCENE_PATH: String = "res://scenes/spike/terrain_spike.tscn"
+const REGION_PATH: String = "res://scenes/region/valley.tscn"
 const DRIVE_SECONDS: float = 4.0
 
 var _session: SpikeSession
@@ -17,7 +19,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var memory_before: int = OS.get_static_memory_usage()
 	var start: int = Time.get_ticks_usec()
-	_session = (load(SCENE_PATH) as PackedScene).instantiate()
+	_session = (load(REGION_PATH if "region" in OS.get_cmdline_user_args() else SCENE_PATH) as PackedScene).instantiate()
 	root.add_child(_session)
 	await process_frame
 	var load_ms: float = (Time.get_ticks_usec() - start) / 1000.0

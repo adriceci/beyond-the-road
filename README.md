@@ -8,7 +8,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
 - [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md) y su [informe](docs/phase-b-report.md)
 - [Fase C del MVP: talar y despejar](docs/mvp-phase-c-clearing.md) y su [informe](docs/phase-c-report.md)
-- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (propuesta)
+- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (en desarrollo)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
@@ -21,9 +21,11 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 | MVP, fase B | Hierba, bosque y desvíos | Aprobada |
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
-| MVP, fase D | Región con camino, encargos y entregas | Propuesta |
+| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: el valle ya se puede recorrer |
 
-La escena muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
+El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
+
+La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
 Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre las rodadas, nivélala y compáctala. Hacen falta unos 460 kg por tramo. También se puede rodear por un desvío entre los árboles: el primero sale a la izquierda y pasa junto a la grava; el segundo, a la derecha.
 
@@ -78,7 +80,7 @@ En modo de observación:
 
 En cualquier modo, F5 guarda la partida y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba, árboles y el tronco cruzado.
 
-La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado y la cantidad de hierba se cambian en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
+La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
 
 ## Versión fijada
 

@@ -24,7 +24,9 @@ const SOLID_MASK: int = 27
 ## Distancia a la que la cámara de cada modo tiene lo que se mira.
 const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8
-const QUICK_SLOT: String = "quick"
+
+## Partida guardada de esta escena. Cada mundo tiene la suya.
+@export var save_slot: String = "quick"
 
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
@@ -69,8 +71,8 @@ func _ready() -> void:
 	tools.message_changed.connect(hud.show_message)
 	carrier.message_changed.connect(hud.show_message)
 	menu.visibility_changed.connect(func() -> void: hud.visible = not menu.visible)
-	menu.save_requested.connect(save_game.bind(QUICK_SLOT))
-	menu.load_requested.connect(load_game.bind(QUICK_SLOT))
+	menu.save_requested.connect(save_game.bind(save_slot))
+	menu.load_requested.connect(load_game.bind(save_slot))
 	menu.reset_requested.connect(respawn_vehicle)
 	menu.quit_requested.connect(quit_game)
 	respawn_vehicle()
@@ -118,11 +120,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reset_vehicle"):
 		respawn_vehicle()
 	elif event.is_action_pressed("pause_menu"):
-		menu.open(saves.has_save(QUICK_SLOT))
+		menu.open(saves.has_save(save_slot))
 	elif event.is_action_pressed("quick_save"):
-		save_game(QUICK_SLOT)
+		save_game(save_slot)
 	elif event.is_action_pressed("quick_load"):
-		load_game(QUICK_SLOT)
+		load_game(save_slot)
 	elif event.is_action_pressed("interact"):
 		if mode == Mode.DRIVING:
 			exit_vehicle()
@@ -353,7 +355,7 @@ func load_game(slot: String) -> SaveResult:
 
 ## Si no se puede guardar, no sale: el aviso explica por qué.
 func quit_game(save_first: bool) -> void:
-	if not save_first or save_game(QUICK_SLOT).ok:
+	if not save_first or save_game(save_slot).ok:
 		get_tree().quit()
 
 

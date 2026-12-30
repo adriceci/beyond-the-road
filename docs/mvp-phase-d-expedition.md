@@ -1,7 +1,7 @@
 # MVP, fase D — Primera expedición
 
 **Fecha:** 30-12-2026  
-**Estado:** Propuesta, pendiente de aprobación. No hay nada programado.  
+**Estado:** Aprobada. Etapas D1 y D2 hechas; parada para recorrer el camino antes de D3.  
 **Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
 
 ## 1. Objetivo
@@ -74,6 +74,27 @@ Sigue la regla del [HUD](hud.md): solo lo que sirve para decidir.
 - **Una marca en el borde de la pantalla** hacia el destino, que desaparece al mirarlo de cerca.
 - El dinero solo aparece en el tablón y al cobrar.
 - Sin minimapa: el camino tiene que leerse en el propio terreno.
+
+### 3.5 Medidas del camino (D1 y D2)
+
+Con el vehículo conducido por el programa, a fondo en las cuestas:
+
+| Cuesta | Vacío | Con 500 kg, camino firme | Con 500 kg, tierra blanda |
+|---|---|---|---|
+| 15 % | Sube | Sube | Se atasca |
+| 25 % | Sube | Sube justo | Se atasca |
+| 35 % | Sube | No sube | No sube |
+
+Por eso el camino no pasa del 18 % en ningún punto.
+
+| Recorrido, sin contar el tronco | Tiempo |
+|---|---|
+| De la salida al final, por los desvíos, vacío | Unos 80 s |
+| Lo mismo con 500 kg | Unos 90 s |
+
+**El barro largo pide decidir:** vacío o con 200 kg se cruza una vez, y la siguiente ya no. Con 300 kg o más, no se cruza. Reparado con unos 800 kg de grava aguanta seis pasadas con cualquier carga; con 600 kg, tres o más.
+
+Los bordes se cierran con laderas. Como a pie se podían trepar, arriba hay además unas paredes que no se ven.
 
 ## 4. Partidas guardadas
 

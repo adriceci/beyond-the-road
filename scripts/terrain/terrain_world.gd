@@ -8,7 +8,13 @@ const RUBBLE_MARGIN_M: float = 0.25
 const RUBBLE_MOISTURE: float = 0.1
 ## Lo que se hunden los troncos que ya estaban caídos.
 const TRUNK_SINK_M: float = 0.03
+## Separación entre el borde del mundo y las paredes que lo cierran.
+const BORDER_M: float = 1.0
+## Grosor y altura de esas paredes.
+const BORDER_WALL_M := Vector2(4.0, 200.0)
 
+## Identifica el mundo en las partidas. Cambia si el terreno inicial deja de ser compatible.
+@export var world_id: String = "terrain-spike-1"
 @export var chunk_scene: PackedScene
 @export var palette: MaterialPalette
 @export var generator: SpikeTerrainGenerator
@@ -19,6 +25,10 @@ const TRUNK_SINK_M: float = 0.03
 ## Metros entre muestras.
 @export_range(0.05, 2.0, 0.005, "suffix:m") var sample_spacing: float = 0.25
 @export var chunk_ids: Array[Vector2i] = [Vector2i.ZERO]
+## Si tiene tamaño, los chunks son todos los de este rectángulo y chunk_ids no cuenta.
+@export var chunk_area: Rect2i
+## Cierra el borde del mundo con paredes que no se ven. Deben quedar detrás de una ladera.
+@export var closed_border: bool = false
 ## Matas de hierba por celda. Es lo que más cuesta dibujar: bajarlo alivia un equipo
 ## modesto. Con 0 no se dibuja hierba, aunque sus datos sigan ahí.
 @export_range(0, 12) var grass_per_cell: int = 6
@@ -48,6 +58,11 @@ func _ready() -> void:
 	# Se ejecuta después del resto de nodos y antes del paso de física: todos los
 	# cambios de un tick llegan juntos a la malla y a la colisión.
 	process_physics_priority = 100
+	if chunk_area.has_area():
+		chunk_ids.clear()
+		for z: int in range(chunk_area.position.y, chunk_area.end.y):
+			for x: int in range(chunk_area.position.x, chunk_area.end.x):
+				chunk_ids.append(Vector2i(x, z))
 	service = TerrainService.new(resolution, sample_spacing, palette)
 	deformation = DeformationService.new(service)
 	materials = MaterialService.new(service, deformation)
@@ -59,6 +74,7 @@ func _ready() -> void:
 	var generated: Array[TerrainChunkData] = []
 	generated.resize(chunk_ids.size())
 	var forest_maps: Array[ObstacleMap] = [obstacles]
+	generator.prepare()
 	# La última tarea reparte el bosque, que no depende de los chunks.
 	run_parallel(chunk_ids.size() + 1, func(i: int) -> void:
 		if i < chunk_ids.size():
@@ -69,6 +85,8 @@ func _ready() -> void:
 		_load_chunk(data, grid_mesh, clutter, grass)
 	if forest_generator != null:
 		plant(forest_maps[0])
+	if closed_border:
+		_close_border()
 	refresh()
 
 
@@ -141,6 +159,26 @@ func _drop_trunks() -> void:
 				false, Transform3D(Basis(Vector3.BACK, atan(slope) - PI * 0.5),
 				Vector3(trunk.x, top + trunk.w - TRUNK_SINK_M, trunk.y)))
 		wood.stuck = true
+
+
+func _close_border() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Border"
+	body.collision_layer = Forest.OBSTACLE_LAYER
+	body.collision_mask = 0
+	var inside: Rect2 = _get_bounds().grow(-BORDER_M)
+	for side: int in 4:
+		var normal: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN][side]
+		var node := CollisionShape3D.new()
+		var wall := BoxShape3D.new()
+		var length: float = maxf(inside.size.x, inside.size.y) + BORDER_WALL_M.x
+		wall.size = Vector3(BORDER_WALL_M.x if normal.x != 0.0 else length, BORDER_WALL_M.y,
+				BORDER_WALL_M.x if normal.y != 0.0 else length)
+		var place: Vector2 = inside.get_center() + normal * (inside.size + Vector2.ONE * BORDER_WALL_M.x) * 0.5
+		node.shape = wall
+		node.position = Vector3(place.x, 0.0, place.y)
+		body.add_child(node)
+	add_child(body)
 
 
 func _get_height(x: float, z: float) -> float:

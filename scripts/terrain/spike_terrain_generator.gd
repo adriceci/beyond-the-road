@@ -54,6 +54,11 @@ const DETOUR_EDGE_M: float = 0.2
 @export_range(0.0, 8.0, 0.1, "suffix:m") var hill_height: float = 3.5
 
 
+## Cálculos comunes a todos los chunks. Se llama una vez, antes de repartirlos entre hilos.
+func prepare() -> void:
+	pass
+
+
 func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChunkData:
 	var detour_distances: PackedFloat32Array = _get_detour_distances(chunk_id, resolution, spacing)
 	var data := TerrainChunkData.new(chunk_id, resolution, spacing)
@@ -105,17 +110,20 @@ func get_height(point: Vector2) -> float:
 func get_detour_paths() -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
 	for detour: PackedVector2Array in detours:
-		var path: PackedVector2Array = detour
-		# Cada pasada recorta las esquinas (algoritmo de Chaikin).
-		for pass_index: int in 2:
-			var smooth := PackedVector2Array([path[0]])
-			for i: int in path.size() - 1:
-				smooth.append(path[i].lerp(path[i + 1], 0.25))
-				smooth.append(path[i].lerp(path[i + 1], 0.75))
-			smooth.append(path[-1])
-			path = smooth
-		result.append(path)
+		result.append(_smooth(detour, 2))
 	return result
+
+
+## Redondea las esquinas de un recorrido. Cada pasada las recorta (algoritmo de Chaikin).
+static func _smooth(path: PackedVector2Array, passes: int) -> PackedVector2Array:
+	for pass_index: int in passes:
+		var smooth := PackedVector2Array([path[0]])
+		for i: int in path.size() - 1:
+			smooth.append(path[i].lerp(path[i + 1], 0.25))
+			smooth.append(path[i].lerp(path[i + 1], 0.75))
+		smooth.append(path[-1])
+		path = smooth
+	return path
 
 
 ## Distancia de cada muestra de un chunk al desvío más cercano, o INF si está lejos.
@@ -124,17 +132,20 @@ func _get_detour_distances(chunk_id: Vector2i, resolution: int, spacing: float) 
 	var result := PackedFloat32Array()
 	result.resize(resolution * resolution)
 	result.fill(INF)
-	var origin: Vector2 = (Vector2(chunk_id) - Vector2.ONE * 0.5) * (resolution - 1) * spacing
+	var cells: int = resolution - 1
+	var corner: Vector2 = Vector2.ONE * cells * spacing * 0.5
+	var origin: Vector2 = Vector2(chunk_id * cells) * spacing - corner
 	var reach: Vector2 = Vector2.ONE * (detour_width * 0.5 + DETOUR_EDGE_M)
 	for path: PackedVector2Array in get_detour_paths():
 		for i: int in path.size() - 1:
-			var a: Vector2 = path[i] - origin
-			var b: Vector2 = path[i + 1] - origin
-			var first := Vector2i(((a.min(b) - reach) / spacing).ceil()).maxi(0)
-			var last := Vector2i(((a.max(b) + reach) / spacing).floor()).mini(resolution - 1)
+			var a: Vector2 = path[i]
+			var b: Vector2 = path[i + 1]
+			var first := Vector2i(((a.min(b) - reach - origin) / spacing).ceil()).maxi(0)
+			var last := Vector2i(((a.max(b) + reach - origin) / spacing).floor()).mini(cells)
 			for z: int in range(first.y, last.y + 1):
 				for x: int in range(first.x, last.x + 1):
-					var point: Vector2 = Vector2(x, z) * spacing
+					# La misma cuenta en los dos chunks de un borde: así coinciden del todo.
+					var point: Vector2 = Vector2(chunk_id * cells + Vector2i(x, z)) * spacing - corner
 					var distance: float = point.distance_to(
 							Geometry2D.get_closest_point_to_segment(point, a, b))
 					if distance < result[z * resolution + x]:
@@ -182,12 +193,17 @@ func _get_mud(point: Vector2) -> float:
 		return _get_lane(point.x)
 	var mud: float = 0.0
 	for stretch: Vector2 in mud_stretches:
-		# Charco alargado de borde irregular, algo más ancho que el camino.
-		var offset := Vector2(point.x / (lane_width * 0.5 + 0.6), (point.y - stretch.x) / (stretch.y * 0.5 + 0.4))
-		var distance: float = pow(pow(absf(offset.x), 4.0) + pow(absf(offset.y), 4.0), 0.25)
-		distance += 0.08 * sin(point.x * 1.9 + stretch.x) + 0.06 * sin(point.x * 4.3 - point.y * 2.1)
-		mud = maxf(mud, 1.0 - smoothstep(0.75, 1.1, distance))
+		mud = maxf(mud, get_puddle(Vector2(point.x, point.y - stretch.x), lane_width, stretch.y, stretch.x))
 	return mud
+
+
+## Charco alargado de borde irregular, algo más ancho que el camino. point es la posición
+## respecto a su centro, con Y a lo largo del camino, y center, dónde está en él.
+static func get_puddle(point: Vector2, width: float, length: float, center: float) -> float:
+	var offset := Vector2(point.x / (width * 0.5 + 0.6), point.y / (length * 0.5 + 0.4))
+	var distance: float = pow(pow(absf(offset.x), 4.0) + pow(absf(offset.y), 4.0), 0.25)
+	distance += 0.08 * sin(point.x * 1.9 + center) + 0.06 * sin(point.x * 4.3 - (point.y + center) * 2.1)
+	return 1.0 - smoothstep(0.75, 1.1, distance)
 
 
 ## Hierba inicial, de 0 a 1: menos en los bordes del camino y con claros irregulares.

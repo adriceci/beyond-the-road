@@ -3,9 +3,6 @@ extends RefCounted
 ## Reúne el estado de la escena de prueba en un diccionario y lo restaura.
 ## Al restaurar se comprueba todo antes de cambiar nada.
 
-## Identifica el mundo base. Cambia si el terreno inicial deja de ser compatible.
-const WORLD_ID: String = "terrain-spike-1"
-
 
 static func capture(session: SpikeSession) -> Dictionary:
 	var service: TerrainService = session.terrain.service
@@ -17,7 +14,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		inventories[inventory.inventory_id] = inventory.to_dictionary()
 	var vehicle: TestVehicleController = session.vehicle
 	return {
-		"world_id": WORLD_ID,
+		"world_id": session.terrain.world_id,
 		"chunks": chunks,
 		"inventories": inventories,
 		"forest": ForestSerializer.capture(session.terrain),
@@ -38,7 +35,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 ## Devuelve el motivo si no se puede restaurar, o una cadena vacía. En caso de error
 ## la escena no cambia.
 static func restore(session: SpikeSession, state: Dictionary) -> String:
-	if state.get("world_id") != WORLD_ID:
+	if state.get("world_id") != session.terrain.world_id:
 		return "La partida es de otro mundo"
 	var terrain: TerrainWorld = session.terrain
 	var chunks: Array[TerrainChunkData] = []
