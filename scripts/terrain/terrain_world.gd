@@ -14,6 +14,7 @@ extends Node3D
 
 var service: TerrainService
 var deformation: DeformationService
+var materials: MaterialService
 
 ## Duración de la última actualización de malla y colisión, en ms.
 var last_refresh_ms: float = 0.0
@@ -28,6 +29,7 @@ func _ready() -> void:
 	process_physics_priority = 100
 	service = TerrainService.new(resolution, sample_spacing, palette)
 	deformation = DeformationService.new(service)
+	materials = MaterialService.new(service, deformation)
 	var grid_mesh: ArrayMesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
 	for id: Vector2i in chunk_ids:
 		_load_chunk(id, grid_mesh)

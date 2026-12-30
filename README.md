@@ -13,7 +13,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 0 | Proyecto y documentación | Hecha |
 | 1 | Terreno estático | Hecha |
 | 2 | Mutación de terreno | Hecha |
-| 3 | Material y conservación | Pendiente |
+| 3 | Material y conservación | Hecha |
 | 4 | Deformación por rueda | Pendiente |
 | 5 | Personaje y herramientas | Pendiente |
 | 6 | Guardado y carga | Pendiente |
@@ -34,8 +34,8 @@ En modo de observación:
 | Control | Acción |
 |---|---|
 | Mover el ratón | Ver los datos del punto |
-| Clic | Excavar |
-| Mayús + clic | Depositar |
+| Clic | Excavar (el material se guarda en un inventario de debug) |
+| Mayús + clic | Depositar lo excavado |
 | Botón derecho y arrastrar | Girar la cámara |
 | Botón central y arrastrar | Desplazar la cámara |
 | Rueda | Acercar o alejar |

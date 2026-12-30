@@ -1,0 +1,66 @@
+class_name MaterialService
+extends RefCounted
+## Coordina el movimiento de material entre el terreno y los inventarios. Cada
+## operación se completa en ambos lados o no cambia ninguno.
+
+var _terrain: TerrainService
+var _deformation: DeformationService
+var _inventories: Dictionary[String, MaterialInventory] = {}
+
+
+func _init(terrain: TerrainService, deformation: DeformationService) -> void:
+	_terrain = terrain
+	_deformation = deformation
+
+
+func create_inventory(id: String, capacity_kg: float) -> MaterialInventory:
+	assert(not _inventories.has(id), "Ya existe un inventario con ese identificador")
+	var inventory := MaterialInventory.new(id, capacity_kg)
+	_inventories[id] = inventory
+	return inventory
+
+
+func get_inventories() -> Array[MaterialInventory]:
+	return _inventories.values()
+
+
+## Terreno a inventario.
+func extract(center: Vector2, radius: float, mass: float,
+		inventory: MaterialInventory) -> MutationResult:
+	if not inventory.can_add(mass):
+		return MutationResult.failure("No cabe más material")
+	var result: MutationResult = _deformation.excavate(center, radius, mass)
+	if result.ok:
+		inventory.add(result.material_id, mass, result.moisture)
+	return result
+
+
+## Inventario a terreno.
+func deposit(center: Vector2, radius: float, mass: float, material_id: int,
+		inventory: MaterialInventory) -> MutationResult:
+	if not inventory.can_remove(material_id, mass):
+		return MutationResult.failure("No llevas suficiente material")
+	var result: MutationResult = _deformation.deposit(
+			center, radius, mass, material_id, inventory.get_moisture(material_id))
+	if result.ok:
+		inventory.remove(material_id, mass)
+	return result
+
+
+## Inventario a inventario. Devuelve false sin cambios si no se puede completar.
+func transfer(from: MaterialInventory, to: MaterialInventory, material_id: int,
+		mass: float) -> bool:
+	if from == to or not from.can_remove(material_id, mass) or not to.can_add(mass):
+		return false
+	var moisture: float = from.get_moisture(material_id)
+	from.remove(material_id, mass)
+	to.add(material_id, mass, moisture)
+	return true
+
+
+## Masa de todo el sistema, en kg. Ninguna operación debe cambiarla.
+func get_total_mass() -> float:
+	var total: float = _terrain.get_total_mass()
+	for inventory: MaterialInventory in _inventories.values():
+		total += inventory.get_total_mass()
+	return total
