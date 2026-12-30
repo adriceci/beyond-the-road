@@ -1,0 +1,71 @@
+class_name TerrainWorld
+extends Node3D
+## Crea los chunks y mantiene su malla y su colisión al día con TerrainService.
+## El nodo debe estar en el origen del mundo, sin rotación ni escala.
+
+@export var chunk_scene: PackedScene
+@export var palette: MaterialPalette
+@export var generator: SpikeTerrainGenerator
+## Muestras por eje de cada chunk.
+@export_range(3, 513) var resolution: int = 129
+## Metros entre muestras.
+@export_range(0.05, 2.0, 0.005, "suffix:m") var sample_spacing: float = 0.25
+@export var chunk_ids: Array[Vector2i] = [Vector2i.ZERO]
+
+var service: TerrainService
+var deformation: DeformationService
+var materials: MaterialService
+
+## Duración de la última actualización de malla y colisión, en ms.
+var last_refresh_ms: float = 0.0
+## Chunks actualizados la última vez.
+var last_refresh_ids: Array[Vector2i] = []
+var refresh_count: int = 0
+
+var _chunks: Dictionary[Vector2i, TerrainChunk] = {}
+
+
+func _ready() -> void:
+	# Se ejecuta después del resto de nodos y antes del paso de física: todos los
+	# cambios de un tick llegan juntos a la malla y a la colisión.
+	process_physics_priority = 100
+	service = TerrainService.new(resolution, sample_spacing, palette)
+	deformation = DeformationService.new(service)
+	materials = MaterialService.new(service, deformation)
+	var grid_mesh: ArrayMesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
+	for id: Vector2i in chunk_ids:
+		_load_chunk(id, grid_mesh)
+	refresh()
+
+
+func _physics_process(_delta: float) -> void:
+	refresh()
+
+
+## Lleva los cambios pendientes a la malla y a la colisión.
+func refresh() -> void:
+	if not service.has_dirty_chunks():
+		return
+	var start: int = Time.get_ticks_usec()
+	var regions: Dictionary[Vector2i, Rect2i] = service.take_dirty_regions()
+	last_refresh_ids = regions.keys()
+	for id: Vector2i in regions:
+		_chunks[id].refresh(service, service.get_chunk_data(id), regions[id])
+	last_refresh_ms = (Time.get_ticks_usec() - start) / 1000.0
+	refresh_count += 1
+
+
+## Devuelve null si el chunk no está cargado.
+func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
+	return _chunks.get(chunk_id)
+
+
+func _load_chunk(id: Vector2i, grid_mesh: ArrayMesh) -> void:
+	var data: TerrainChunkData = generator.generate(id, resolution, sample_spacing)
+	service.add_chunk(data)
+	var chunk: TerrainChunk = chunk_scene.instantiate()
+	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
+	chunk.position = service.get_chunk_origin(id)
+	add_child(chunk)
+	chunk.setup(data, grid_mesh, generator.material)
+	_chunks[id] = chunk

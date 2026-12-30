@@ -1,0 +1,26 @@
+class_name VehicleWheel
+extends Node3D
+## Estado de una rueda del vehículo de prueba. El nodo se coloca en el anclaje de
+## la suspensión; su hijo "Visual" es la rueda que se ve.
+
+@export var steers: bool = false
+
+## Compresión de la suspensión respecto a su extensión máxima, en metros.
+var compression: float = 0.0
+## Velocidad de giro en rad/s. Positiva hacia delante.
+var spin_speed: float = 0.0
+var grounded: bool = false
+var contact_point: Vector3
+var contact_normal: Vector3 = Vector3.UP
+## Dirección de avance sobre el suelo.
+var forward: Vector3 = Vector3.FORWARD
+## Carga normal sobre el suelo, en N.
+var load_n: float = 0.0
+## Velocidad del neumático respecto al suelo, en m/s (x: lateral, y: longitudinal).
+var slip: Vector2 = Vector2.ZERO
+## Velocidad del centro de la rueda sobre el suelo, en m/s.
+var ground_speed: float = 0.0
+## Superficie bajo la rueda, o null si no hay terreno.
+var surface: SurfaceSample
+
+@onready var visual: Node3D = $Visual

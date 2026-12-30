@@ -4,22 +4,66 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 
 - [Diseño del juego (GDD)](docs/GDD.md)
 - [Especificación del spike](docs/technical-spike-01.md)
-- [ADR-0001: representación del terreno](docs/decisions/ADR-0001-terrain-representation.md)
+- [Informe de salida del spike](docs/spike-01-report.md)
+- [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Proyecto y documentación | Hecha |
-| 1 | Terreno estático | Pendiente |
-| 2 | Mutación de terreno | Pendiente |
-| 3 | Material y conservación | Pendiente |
-| 4 | Deformación por rueda | Pendiente |
-| 5 | Personaje y herramientas | Pendiente |
-| 6 | Guardado y carga | Pendiente |
-| 7 | Chunks y medición | Pendiente |
+| 1 | Terreno estático | Hecha |
+| 2 | Mutación de terreno | Hecha |
+| 3 | Material y conservación | Hecha |
+| 4 | Deformación por rueda | Hecha |
+| 5 | Personaje y herramientas | Hecha |
+| 6 | Guardado y carga | Hecha |
+| 7 | Chunks y medición | Hecha |
 
-La escena actual solo tiene cámara, luz, una cuadrícula de 32 × 32 m y un panel de datos. Todavía no hay terreno ni controles.
+La escena muestra un terreno de 48 × 48 m con una franja de barro y un vehículo de prueba del que se puede bajar.
+
+Al conducir:
+
+| Control | Acción |
+|---|---|
+| W, S | Acelerar, frenar y marcha atrás |
+| A, D | Girar |
+| Ratón | Girar la cámara (vuelve sola detrás al avanzar) |
+| Esc, clic | Soltar el ratón, recuperarlo |
+| Espacio | Freno |
+| E | Bajar (con el vehículo parado) |
+| R | Devolver el vehículo al inicio |
+| C | Entrar y salir del modo de observación |
+
+A pie:
+
+| Control | Acción |
+|---|---|
+| W, A, S, D y ratón | Moverse y mirar |
+| Mayús | Correr |
+| 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
+| Clic (mantener para repetir) | Usar la herramienta en el círculo verde |
+| Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
+| F, G | Dejar material en el vehículo, cogerlo |
+| E | Subir al vehículo |
+| Esc | Soltar el ratón |
+
+Con la mochila llena aún se puede llevar una palada en las manos. Con la pala también llena no se puede excavar hasta depositar.
+
+En modo de observación:
+
+| Control | Acción |
+|---|---|
+| Mover el ratón | Ver los datos del punto |
+| Clic | Excavar (el material se guarda en un inventario de debug) |
+| Mayús + clic | Depositar lo excavado |
+| Botón derecho y arrastrar | Girar la cámara |
+| Botón central y arrastrar | Desplazar la cámara |
+| Rueda | Acercar o alejar |
+
+En cualquier modo, F5 guarda la partida y F9 la carga.
+
+La forma del terreno (pendiente, ondulación, ancho y humedad del barro) se cambia en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
 
 ## Versión fijada
 
@@ -45,8 +89,18 @@ Desde esta carpeta, cambiando `godot` por la ruta del ejecutable que termina en 
 
 ```powershell
 godot --headless --path . --import
-godot --headless --path . --script res://tests/smoke_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
+```
+
+Para ejecutar solo una parte, añade `-- materials` (parte del nombre del archivo) al final.
+
+Para repetir las mediciones de rendimiento:
+
+```powershell
 godot --headless --path . --script res://tools/probes/heightmap_probe.gd
+godot --headless --path . --script res://tools/probes/terrain_build_probe.gd
+godot --headless --fixed-fps 60 --path . --script res://tools/probes/wheel_interval_probe.gd
+godot --disable-vsync --path . --script res://tools/probes/performance_report.gd
 ```
 
 ## Carpetas

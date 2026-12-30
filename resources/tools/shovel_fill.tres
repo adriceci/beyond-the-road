@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ToolDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+tool_id = "shovel_fill"
+display_name = "Pala: depositar"
+action = 1
+radius = 0.5
+duration = 0.4
+mass_per_use = 20.0
+strength = 0.0

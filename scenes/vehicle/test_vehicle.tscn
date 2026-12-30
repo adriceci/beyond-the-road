@@ -1,0 +1,116 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/test_vehicle_controller.gd" id="1_vehicle"]
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_wheel.gd" id="2_wheel"]
+
+[sub_resource type="BoxShape3D" id="ChassisShape_1"]
+size = Vector3(1.3, 0.4, 3)
+
+[sub_resource type="StandardMaterial3D" id="Paint_1"]
+albedo_color = Color(0.75, 0.3, 0.12, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Dark_1"]
+albedo_color = Color(0.08, 0.09, 0.1, 1)
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Rim_1"]
+albedo_color = Color(0.7, 0.7, 0.7, 1)
+
+[sub_resource type="BoxMesh" id="Lower_1"]
+material = SubResource("Paint_1")
+size = Vector3(1.3, 0.4, 3)
+
+[sub_resource type="BoxMesh" id="Cabin_1"]
+material = SubResource("Dark_1")
+size = Vector3(1.2, 0.5, 1.2)
+
+[sub_resource type="BoxMesh" id="Bed_1"]
+material = SubResource("Dark_1")
+size = Vector3(1.1, 0.12, 1)
+
+[sub_resource type="CylinderMesh" id="Tire_1"]
+material = SubResource("Dark_1")
+top_radius = 0.36
+bottom_radius = 0.36
+height = 0.25
+radial_segments = 24
+
+[sub_resource type="BoxMesh" id="Spoke_1"]
+material = SubResource("Rim_1")
+size = Vector3(0.27, 0.5, 0.07)
+
+[node name="TestVehicle" type="RigidBody3D"]
+collision_layer = 2
+collision_mask = 7
+script = ExtResource("1_vehicle")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("ChassisShape_1")
+
+[node name="Lower" type="MeshInstance3D" parent="."]
+mesh = SubResource("Lower_1")
+
+[node name="Cabin" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, -0.1)
+mesh = SubResource("Cabin_1")
+
+[node name="Bed" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.26, 1)
+mesh = SubResource("Bed_1")
+
+[node name="Wheels" type="Node3D" parent="."]
+
+[node name="FrontLeft" type="Node3D" parent="Wheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.05, -1.1)
+script = ExtResource("2_wheel")
+steers = true
+
+[node name="Visual" type="Node3D" parent="Wheels/FrontLeft"]
+
+[node name="Tire" type="MeshInstance3D" parent="Wheels/FrontLeft/Visual"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Tire_1")
+
+[node name="Spoke" type="MeshInstance3D" parent="Wheels/FrontLeft/Visual"]
+mesh = SubResource("Spoke_1")
+
+[node name="FrontRight" type="Node3D" parent="Wheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.05, -1.1)
+script = ExtResource("2_wheel")
+steers = true
+
+[node name="Visual" type="Node3D" parent="Wheels/FrontRight"]
+
+[node name="Tire" type="MeshInstance3D" parent="Wheels/FrontRight/Visual"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Tire_1")
+
+[node name="Spoke" type="MeshInstance3D" parent="Wheels/FrontRight/Visual"]
+mesh = SubResource("Spoke_1")
+
+[node name="RearLeft" type="Node3D" parent="Wheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.05, 1.1)
+script = ExtResource("2_wheel")
+
+[node name="Visual" type="Node3D" parent="Wheels/RearLeft"]
+
+[node name="Tire" type="MeshInstance3D" parent="Wheels/RearLeft/Visual"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Tire_1")
+
+[node name="Spoke" type="MeshInstance3D" parent="Wheels/RearLeft/Visual"]
+mesh = SubResource("Spoke_1")
+
+[node name="RearRight" type="Node3D" parent="Wheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.05, 1.1)
+script = ExtResource("2_wheel")
+
+[node name="Visual" type="Node3D" parent="Wheels/RearRight"]
+
+[node name="Tire" type="MeshInstance3D" parent="Wheels/RearRight/Visual"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Tire_1")
+
+[node name="Spoke" type="MeshInstance3D" parent="Wheels/RearRight/Visual"]
+mesh = SubResource("Spoke_1")
