@@ -39,6 +39,9 @@ var terrain: TerrainService
 
 func _ready() -> void:
 	($CameraYaw/CameraPitch/SpringArm as SpringArm3D).add_excluded_object(get_rid())
+	# Un tronco no lo lleva encima como una plataforma. Si no, al andar lo hace rodar, el
+	# tronco lo acelera a él, y así cada vez más deprisa.
+	platform_floor_layers &= ~TestVehicleController.WOOD_LAYER
 	set_active(false)
 
 

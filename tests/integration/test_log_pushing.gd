@@ -81,6 +81,33 @@ func test_pushing_an_end_is_harder() -> void:
 	await _finish()
 
 
+## Encima de un tronco se va a la velocidad de siempre: ni rueda con él ni sale lanzado.
+func test_walking_on_a_log_does_not_speed_up() -> void:
+	await _start()
+	var player: PlayerController = _session.player
+	for tree_scale: float in [1.0, 1.8]:
+		for yaw: float in [0.0, 0.8]:
+			for run: bool in [false, true]:
+				var radius: float = _radius * tree_scale
+				var wood: WoodLog = await _place(tree_scale, 2.0, Basis(Vector3.BACK, PI * 0.5), radius)
+				player.place(wood.global_position + Vector3.UP * (radius + 0.03), yaw)
+				await TerrainFixture.wait_ticks(tree, 20)
+				check(player.position.y - _height(player.position.z) > radius, "está encima")
+				var top: float = 0.0
+				Input.action_press("move_forward")
+				if run:
+					Input.action_press("run")
+				for i: int in 60:
+					var last: Vector3 = player.position
+					await TerrainFixture.wait_ticks(tree, 1)
+					top = maxf(top, Vector2(player.position.x - last.x, player.position.z - last.z).length() * 60.0)
+				Input.action_release("move_forward")
+				Input.action_release("run")
+				var usual: float = player.run_speed if run else player.walk_speed
+				check(top > usual * 0.9 and top < usual * 1.5, "radio %.2f, giro %.1f: %.1f m/s de %.1f" % [radius, yaw, top, usual])
+	await _finish()
+
+
 ## Tronco parado a los pies de una zona llana, con el personaje detrás.
 func _place(tree_scale: float, length: float, basis: Basis, up: float) -> WoodLog:
 	_session.terrain.timber.clear()
