@@ -12,14 +12,19 @@ extends Node
 ## Por debajo de este recorrido (en longitudes de huella) no se deforma nada, para
 ## que un vehículo parado no regenere el terreno.
 const MIN_PASSES: float = 0.02
-## Recorrido máximo de una sola huella. Si se supera, se crea otra para no dejar
-## huecos a gran velocidad.
-const MAX_PASSES: float = 0.5
+## Pasadas por punto a partir de las que se cierra una huella y empieza otra. Al rodar
+## equivale a 1 m de recorrido.
+const MAX_PASSES: float = 0.8
 
 ## Duración de la última aplicación, en ms. No incluye malla ni colisión.
 var last_apply_ms: float = 0.0
 
 var _open: Dictionary[VehicleWheel, WheelContact] = {}
+## Dónde empezó cada huella abierta y recorrido acumulado, en longitudes de huella.
+var _starts: Dictionary[VehicleWheel, Vector2] = {}
+var _travel: Dictionary[VehicleWheel, float] = {}
+## Patinazo acumulado de cada huella abierta, en metros.
+var _slip: Dictionary[VehicleWheel, float] = {}
 var _ready_contacts: Array[WheelContact] = []
 var _ticks: int = 0
 
@@ -51,21 +56,31 @@ func _accumulate(wheel: VehicleWheel, delta: float) -> void:
 	var added: float = (wheel.ground_speed * delta + slip_distance) / vehicle.contact_length
 	if added <= 0.0:
 		return
+	var point := Vector2(wheel.contact_point.x, wheel.contact_point.z)
 	var contact: WheelContact = _open.get(wheel)
 	if contact == null:
 		contact = WheelContact.new()
 		contact.width = vehicle.tire_width
-		contact.length = vehicle.contact_length
 		_open[wheel] = contact
+		_starts[wheel] = point
+		_travel[wheel] = 0.0
+		_slip[wheel] = 0.0
 	# Presión media ponderada por recorrido.
-	var total: float = contact.passes + added
+	var total: float = _travel[wheel] + added
 	contact.pressure_kpa = lerpf(contact.pressure_kpa, vehicle.get_contact_pressure_kpa(wheel),
 			added / total)
-	contact.passes = total
-	contact.slip_distance += slip_distance
-	contact.center = Vector2(wheel.contact_point.x, wheel.contact_point.z)
-	var heading := Vector2(wheel.forward.x, wheel.forward.z)
-	contact.forward = heading.normalized()
+	_travel[wheel] = total
+	_slip[wheel] += slip_distance
+	# Una sola huella alargada cubre todo el tramo. Cada punto recibe la parte que le
+	# toca, en lugar de calcular muchas huellas solapadas.
+	var path: Vector2 = point - _starts[wheel]
+	contact.center = _starts[wheel] + path * 0.5
+	contact.length = vehicle.contact_length + path.length()
+	var share: float = vehicle.contact_length / contact.length
+	contact.passes = total * share
+	contact.slip_distance = _slip[wheel] * share
+	contact.forward = path.normalized() if path.length() > vehicle.contact_length * 0.2 \
+			else Vector2(wheel.forward.x, wheel.forward.z).normalized()
 	if contact.passes >= MAX_PASSES:
 		_close(wheel)
 

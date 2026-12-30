@@ -18,10 +18,11 @@ func _init(target: CollisionShape3D, resolution: int, spacing: float) -> void:
 	target.scale = Vector3.ONE * spacing
 
 
-## region está en muestras locales y debe quedar dentro del chunk.
-func update(data: TerrainChunkData, region: Rect2i) -> void:
-	for z: int in range(region.position.y, region.end.y):
-		for x: int in range(region.position.x, region.end.x):
-			var index: int = z * data.resolution + x
-			_scaled_heights[index] = data.heights[index] / data.sample_spacing
+## Las zonas están en muestras locales y deben quedar dentro del chunk.
+func update(data: TerrainChunkData, regions: Array[Rect2i]) -> void:
+	for region: Rect2i in regions:
+		for z: int in range(region.position.y, region.end.y):
+			for x: int in range(region.position.x, region.end.x):
+				var index: int = z * data.resolution + x
+				_scaled_heights[index] = data.heights[index] / data.sample_spacing
 	_shape.map_data = _scaled_heights

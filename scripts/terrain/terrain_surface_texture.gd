@@ -2,12 +2,18 @@ class_name TerrainSurfaceTexture
 extends RefCounted
 ## Copia en la GPU del estado visible de un chunk. Canales por muestra: altura (m),
 ## humedad, compactación y grosor suelto (m). Una segunda textura lleva cuánto se ve
-## de cada material: tierra, grava y roca.
+## de cada material (tierra, grava y roca) y si hay piedras o terrones.
 ##
 ## Lleva un margen de una muestra con las alturas de los vecinos para que la
 ## iluminación no se corte en los límites.
 
 const CHANNELS: int = 4
+const GRAVEL_CHANNEL: int = 1
+const CLUTTER_CHANNEL: int = 3
+## Hace falta este grosor suelto para que haya piedras o terrones.
+const CLUTTER_MIN_LOOSE_M: float = 0.01
+## La tierra con más humedad se dibuja sin terrones: es barro.
+const CLUTTER_MAX_MOISTURE: float = 0.5
 
 var texture: ImageTexture
 var material_texture: ImageTexture
@@ -28,8 +34,15 @@ func _init(resolution: int, palette: MaterialPalette) -> void:
 	material_texture = ImageTexture.create_from_image(_create_weights_image())
 
 
-## region está en muestras globales y puede incluir el margen.
-func update(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> void:
+## regions contiene Rect2i en muestras globales y puede incluir el margen.
+func update(terrain: TerrainService, data: TerrainChunkData, regions: Array) -> void:
+	for region: Rect2i in regions:
+		_write_region(terrain, data, region)
+	texture.update(_create_image())
+	material_texture.update(_create_weights_image())
+
+
+func _write_region(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> void:
 	var inner: Rect2i = terrain.get_chunk_grid_rect(data.chunk_id)
 	# El margen sin vecino se extrapola de la fila interior: también se rehace.
 	var area: Rect2i = region.grow(1).intersection(inner.grow(1))
@@ -49,8 +62,6 @@ func update(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> 
 				_write_weights(write, data, index, cover)
 			else:
 				_values[write] = _get_margin_height(terrain, data, inner, grid)
-	texture.update(_create_image())
-	material_texture.update(_create_weights_image())
 
 
 ## Altura que usa el shader para una muestra local del chunk.
@@ -67,8 +78,12 @@ func _write_weights(write: int, data: TerrainChunkData, index: int, cover: float
 	for channel: int in CHANNELS:
 		_weights[write + channel] = 0
 	var top: int = roundi(cover * 255.0)
-	_weights[write + _channels[data.surface_material[index]]] = top
+	var surface: int = _channels[data.surface_material[index]]
+	_weights[write + surface] = top
 	_weights[write + _channels[data.under_material[index]]] += 255 - top
+	if data.loose_depth[index] >= CLUTTER_MIN_LOOSE_M and (surface == GRAVEL_CHANNEL
+			or data.surface_moisture[index] < CLUTTER_MAX_MOISTURE):
+		_weights[write + CLUTTER_CHANNEL] = 255
 
 
 func _get_margin_height(terrain: TerrainService, data: TerrainChunkData, inner: Rect2i,

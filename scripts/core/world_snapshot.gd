@@ -45,10 +45,12 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	var saved_chunks: Variant = state.get("chunks")
 	if not saved_chunks is Array:
 		return "Falta el terreno"
-	for source: Variant in saved_chunks:
-		var data: TerrainChunkData = null
-		if source is Dictionary:
-			data = TerrainChunkSerializer.from_dictionary(source, terrain.palette)
+	var loaded: Array[TerrainChunkData] = []
+	loaded.resize(saved_chunks.size())
+	TerrainWorld.run_parallel(saved_chunks.size(), func(i: int) -> void:
+		if saved_chunks[i] is Dictionary:
+			loaded[i] = TerrainChunkSerializer.from_dictionary(saved_chunks[i], terrain.palette))
+	for data: TerrainChunkData in loaded:
 		if data == null:
 			return "El terreno guardado no es válido"
 		if data.resolution != terrain.resolution \

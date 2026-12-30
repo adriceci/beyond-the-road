@@ -42,14 +42,15 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 	for i: int in data.heights.size():
 		var grid: Vector2i = chunk_id * (resolution - 1) + data.get_sample_coords(i)
 		var point: Vector2 = Vector2(grid) * spacing - Vector2.ONE * data.get_size() * 0.5
-		var in_lane: bool = absf(point.x) <= lane_width * 0.5
-		var mud: float = _get_mud(point.y)
+		var lane: float = _get_lane(point.x)
+		var mud: float = _get_mud(point)
 		data.bedrock[i] = get_height(point) + _get_hill_height(point) - soil_depth
 		var column: TerrainColumn = data.read_column(i, materials)
-		var compaction: float = lerpf(road_compaction, lane_compaction, mud) if in_lane else ground_compaction
+		var compaction: float = lerpf(
+				lerpf(ground_compaction, road_compaction, lane), lane_compaction, mud)
 		column.layers.append(TerrainLayer.create(material,
 				soil_depth * area * material.get_density(compaction), compaction,
-				lerpf(road_moisture, lane_moisture, mud) if in_lane else ground_moisture))
+				lerpf(lerpf(ground_moisture, road_moisture, lane), lane_moisture, mud)))
 		var gravel: float = _get_landslide_depth(point)
 		if gravel > 0.0:
 			column.add_loose(landslide_material, gravel * area * landslide_material.loose_density, 0.1)
@@ -62,14 +63,23 @@ func get_height(point: Vector2) -> float:
 	return point.y * slope + undulation * sin(point.x * 0.45) * cos(point.y * 0.35)
 
 
-## Cuánto barro hay en la franja, de 0 (camino firme) a 1.
-func _get_mud(z: float) -> float:
+## Cuánto pertenece un punto a la franja, de 0 a 1. Con tramos, el borde es gradual.
+func _get_lane(x: float) -> float:
+	var outside: float = absf(x) - lane_width * 0.5
+	return float(outside <= 0.0) if mud_stretches.is_empty() else 1.0 - smoothstep(-0.8, 0.8, outside)
+
+
+## Cuánto barro hay, de 0 a 1.
+func _get_mud(point: Vector2) -> float:
 	if mud_stretches.is_empty():
-		return 1.0
+		return _get_lane(point.x)
 	var mud: float = 0.0
 	for stretch: Vector2 in mud_stretches:
-		var outside: float = absf(z - stretch.x) - stretch.y * 0.5
-		mud = maxf(mud, 1.0 - smoothstep(-0.5, 0.5, outside))
+		# Charco alargado de borde irregular, algo más ancho que el camino.
+		var offset := Vector2(point.x / (lane_width * 0.5 + 0.6), (point.y - stretch.x) / (stretch.y * 0.5 + 0.4))
+		var distance: float = pow(pow(absf(offset.x), 4.0) + pow(absf(offset.y), 4.0), 0.25)
+		distance += 0.08 * sin(point.x * 1.9 + stretch.x) + 0.06 * sin(point.x * 4.3 - point.y * 2.1)
+		mud = maxf(mud, 1.0 - smoothstep(0.75, 1.1, distance))
 	return mud
 
 

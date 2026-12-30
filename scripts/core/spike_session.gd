@@ -42,6 +42,7 @@ var _previous_mode: Mode = Mode.DRIVING
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
+@onready var _debug_overlay: DebugOverlay = $DebugOverlay
 @onready var _inspector: TerrainInspector = $TerrainInspector
 
 
@@ -134,6 +135,9 @@ func set_mode(value: Mode) -> void:
 	player.visible = is_on_foot()
 	tools.set_active(mode == Mode.WALKING)
 	_inspector.set_active(mode == Mode.OBSERVING)
+	# Los datos técnicos solo se ven al observar.
+	_debug_overlay.visible = mode == Mode.OBSERVING
+	terrain.set_grid_visible(mode == Mode.OBSERVING)
 	_observer_camera.set_process_unhandled_input(mode == Mode.OBSERVING)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if mode == Mode.OBSERVING \
 			else Input.MOUSE_MODE_CAPTURED

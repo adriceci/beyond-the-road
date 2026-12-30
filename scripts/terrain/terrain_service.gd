@@ -21,7 +21,7 @@ var _query: SurfaceQueryService
 var _next_sequence: int = 0
 ## Muestras globales modificadas desde la última recogida, por chunk. Incluye las
 ## que tocan el chunk desde fuera, porque afectan a sus normales.
-var _dirty: Dictionary[Vector2i, Rect2i] = {}
+var _dirty: Dictionary[Vector2i, Array] = {}
 
 
 func _init(resolution: int, spacing: float, palette: MaterialPalette) -> void:
@@ -101,6 +101,17 @@ func get_grid_height(grid: Vector2i) -> float:
 	if data == null:
 		return NAN
 	return data.heights[_get_index(data, grid)]
+
+
+## Indica si una muestra soporta esa presión sin cambiar: ni cede, ni tiene material
+## suelto que asentar, ni barro que apartar.
+func is_firm(grid: Vector2i, pressure_kpa: float, max_moisture: float) -> bool:
+	var data: TerrainChunkData = _find_owner(grid)
+	if data == null:
+		return true
+	var index: int = _get_index(data, grid)
+	return data.support[index] >= pressure_kpa and data.loose_depth[index] <= 0.0 \
+			and data.surface_moisture[index] < max_moisture and data.surface_cover[index] >= 1.0
 
 
 ## Null si el identificador no está en la paleta.
@@ -212,9 +223,10 @@ func has_dirty_chunks() -> bool:
 	return not _dirty.is_empty()
 
 
-## Entrega las zonas modificadas (muestras globales) por chunk y las olvida.
-func take_dirty_regions() -> Dictionary[Vector2i, Rect2i]:
-	var result: Dictionary[Vector2i, Rect2i] = _dirty
+## Entrega las zonas modificadas de cada chunk y las olvida. Cada una es un Rect2i en
+## muestras globales. Las separadas no se unen, para no rehacer lo que hay entre ellas.
+func take_dirty_regions() -> Dictionary[Vector2i, Array]:
+	var result: Dictionary[Vector2i, Array] = _dirty
 	_dirty = {}
 	return result
 
@@ -240,7 +252,14 @@ func _mark_dirty(region: Rect2i) -> void:
 	for id: Vector2i in _chunks:
 		var touched: Rect2i = get_chunk_grid_rect(id).grow(1).intersection(region)
 		if touched.has_area():
-			_dirty[id] = _dirty[id].merge(touched) if _dirty.has(id) else touched
+			var regions: Array = _dirty.get(id, [])
+			for i: int in range(regions.size() - 1, -1, -1):
+				var other: Rect2i = regions[i]
+				if other.intersects(touched):
+					touched = touched.merge(other)
+					regions.remove_at(i)
+			regions.append(touched)
+			_dirty[id] = regions
 			_chunks[id].revision += 1
 
 

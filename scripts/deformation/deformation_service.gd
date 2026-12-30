@@ -14,6 +14,10 @@ const RIM_WIDTH_M: float = 0.35
 const MAX_DISPLACED_DEPTH_M: float = 0.02
 ## Menos que esto no llega a apartarse.
 const MIN_DISPLACED_DEPTH_M: float = 0.00002
+## Con menos humedad la tierra no fluye bajo la rueda: solo se compacta.
+const PLASTIC_LIMIT: float = 0.3
+## Patinazo por debajo del cual no se arranca material, en metros.
+const MIN_SLIP_M: float = 0.002
 ## Desnivel entre cordón y surco a partir del cual el material vuelve a caer dentro.
 const MAX_RUT_DEPTH_M: float = 0.45
 
@@ -209,6 +213,10 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 			continue
 		var inside: float = _get_coverage(across, half_width, spacing) * along
 		if inside > 0.0:
+			# Rodar por suelo firme no lo cambia, así que no se lee ni se rehace.
+			if contact.slip_distance < MIN_SLIP_M \
+					and _terrain.is_firm(grid, contact.pressure_kpa, PLASTIC_LIMIT):
+				continue
 			var column: TerrainColumn = _terrain.read_column(grid)
 			if column != null:
 				rut.append(column)
@@ -303,8 +311,10 @@ func _get_displaced_depth(column: TerrainColumn, contact: WheelContact) -> float
 
 func _get_layer_flow(layer: TerrainLayer, contact: WheelContact) -> float:
 	var material: MaterialDefinition = layer.material
-	var flow: float = material.plastic_flow * contact.passes * layer.moisture * layer.moisture \
-			* contact.pressure_kpa / 50.0
+	var flow: float = 0.0
+	if layer.moisture >= PLASTIC_LIMIT:
+		flow = material.plastic_flow * contact.passes * layer.moisture * layer.moisture \
+				* contact.pressure_kpa / 50.0
 	var shear: float = material.shear_rate * contact.slip_distance \
 			* lerpf(0.3, 1.0, layer.moisture)
 	return minf(flow + shear, MAX_DISPLACED_DEPTH_M)

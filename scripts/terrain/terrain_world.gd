@@ -33,8 +33,13 @@ func _ready() -> void:
 	deformation = DeformationService.new(service)
 	materials = MaterialService.new(service, deformation)
 	var grid_mesh: ArrayMesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
-	for id: Vector2i in chunk_ids:
-		_load_chunk(id, grid_mesh)
+	var clutter: MultiMesh = TerrainClutter.build(resolution)
+	var generated: Array[TerrainChunkData] = []
+	generated.resize(chunk_ids.size())
+	run_parallel(chunk_ids.size(), func(i: int) -> void:
+		generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing))
+	for data: TerrainChunkData in generated:
+		_load_chunk(data, grid_mesh, clutter)
 	refresh()
 
 
@@ -47,7 +52,7 @@ func refresh() -> void:
 	if not service.has_dirty_chunks():
 		return
 	var start: int = Time.get_ticks_usec()
-	var regions: Dictionary[Vector2i, Rect2i] = service.take_dirty_regions()
+	var regions: Dictionary[Vector2i, Array] = service.take_dirty_regions()
 	last_refresh_ids = regions.keys()
 	for id: Vector2i in regions:
 		_chunks[id].refresh(service, service.get_chunk_data(id), regions[id])
@@ -60,12 +65,22 @@ func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
 	return _chunks.get(chunk_id)
 
 
-func _load_chunk(id: Vector2i, grid_mesh: ArrayMesh) -> void:
-	var data: TerrainChunkData = generator.generate(id, resolution, sample_spacing)
+func set_grid_visible(value: bool) -> void:
+	for chunk: TerrainChunk in _chunks.values():
+		chunk.set_grid_visible(value)
+
+
+## Reparte tareas independientes entre los núcleos y espera a que terminen todas.
+static func run_parallel(count: int, task: Callable) -> void:
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(task, count))
+
+
+func _load_chunk(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh) -> void:
+	var id: Vector2i = data.chunk_id
 	service.add_chunk(data)
 	var chunk: TerrainChunk = chunk_scene.instantiate()
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, grid_mesh, palette)
+	chunk.setup(data, grid_mesh, clutter, palette)
 	_chunks[id] = chunk
