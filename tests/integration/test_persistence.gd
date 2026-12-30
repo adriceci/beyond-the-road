@@ -205,9 +205,9 @@ func _modify_world() -> void:
 	# Varias capas en el mismo sitio.
 	var deformation: DeformationService = _session.terrain.deformation
 	for id: int in [2, 1, 2]:
-		check(deformation.deposit(Vector2(5, 5), 0.8, 60.0, id, 0.2).ok, "capa de material %d" % id)
-		check(deformation.compact(Vector2(5, 5), 0.8, 0.5).ok, "compactar")
-	check(_session.terrain.service.get_surface_sample(Vector3(5, 0, 5)).material.material_id == 2, "grava arriba")
+		check(deformation.deposit(Vector2(3, 8), 0.8, 60.0, id, 0.2).ok, "capa de material %d" % id)
+		check(deformation.compact(Vector2(3, 8), 0.8, 0.5).ok, "compactar")
+	check(_session.terrain.service.get_surface_sample(Vector3(3, 0, 8)).material.material_id == 2, "grava arriba")
 	Input.action_press("move_forward")
 	await _wait(120)
 	Input.action_release("move_forward")
@@ -215,7 +215,7 @@ func _modify_world() -> void:
 	await _wait(90)
 	Input.action_release("brake")
 	var materials: MaterialService = _session.terrain.materials
-	check(materials.extract(Vector2(6, 4), 0.8, 90.0, _session.pack).ok, "excavar")
+	check(materials.extract(Vector2(3, 5.5), 0.8, 90.0, _session.pack).ok, "excavar")
 	check(materials.deposit(Vector2(-0.7, 8), 0.6, 30.0, 1, _session.pack).ok, "rellenar")
 	check(_session.terrain.deformation.compact(Vector2(-0.7, 8), 0.6, 0.7).ok, "compactar")
 	check(materials.transfer(_session.pack, _session.cargo, 1, 25.0), "cargar el vehículo")

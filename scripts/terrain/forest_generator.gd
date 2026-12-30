@@ -5,6 +5,8 @@ extends Resource
 
 const TRUNK_RADIUS_M: float = 0.15
 const ROCK_RADIUS_M: float = 0.55
+const MAX_TREE_SCALE: float = 1.35
+const BARRIER_STEP_M: float = 0.1
 
 @export var random_seed: int = 7
 ## Separación media entre árboles, en metros.
@@ -15,12 +17,23 @@ const ROCK_RADIUS_M: float = 0.55
 ## Espacio libre alrededor del camino, el barro, la grava y los desvíos.
 @export_range(0.0, 5.0, 0.1, "suffix:m") var margin: float = 0.7
 
+@export_group("Cierres")
+## Filas de árboles que no dejan pasar al vehículo, como listas de puntos (X, Z). Se
+## interrumpen en el camino, el barro, la grava y los desvíos.
+@export var barriers: Array[PackedVector2Array] = []
+## Separación entre los árboles de un cierre. La carrocería mide 1,3 m de ancho.
+@export_range(0.5, 3.0, 0.05, "suffix:m") var barrier_spacing: float = 1.15
+
 
 ## bounds es la zona del mundo que se puebla.
 func generate(terrain: SpikeTerrainGenerator, bounds: Rect2) -> ObstacleMap:
 	var result := ObstacleMap.new()
+	var paths: Array[PackedVector2Array] = terrain.get_detour_paths()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed
+	# Primero los cierres: el resto del bosque se aparta de ellos.
+	for barrier: PackedVector2Array in barriers:
+		_plant_barrier(result, terrain, paths, barrier, bounds, rng)
 	var inner: Rect2 = bounds.grow(-1.0)
 	var count := Vector2i((bounds.size / spacing).ceil())
 	for z: int in count.y:
@@ -33,12 +46,38 @@ func generate(terrain: SpikeTerrainGenerator, bounds: Rect2) -> ObstacleMap:
 			var yaw: float = rng.randf() * TAU
 			var point: Vector2 = bounds.position + (Vector2(x, z) + jitter) * spacing
 			if lot < density and inner.has_point(point):
-				_plant(result, terrain, point, kind_lot, size, yaw, margin)
+				_plant(result, terrain, paths, point, kind_lot, size, yaw, margin, 0.4)
 	return result
 
 
-func _plant(map: ObstacleMap, terrain: SpikeTerrainGenerator, point: Vector2, kind_lot: float,
-		size: float, yaw: float, free_margin: float) -> void:
+## Recorre la fila a pasos cortos. Planta en cuanto hay sitio y justo antes de cada
+## interrupción, para que no queden huecos en los bordes.
+func _plant_barrier(map: ObstacleMap, terrain: SpikeTerrainGenerator,
+		paths: Array[PackedVector2Array], barrier: PackedVector2Array, bounds: Rect2,
+		rng: RandomNumberGenerator) -> void:
+	var reach: float = TRUNK_RADIUS_M * MAX_TREE_SCALE + 0.05
+	for i: int in barrier.size() - 1:
+		var side: Vector2 = (barrier[i + 1] - barrier[i]).normalized().orthogonal()
+		var count: int = ceili(barrier[i].distance_to(barrier[i + 1]) / BARRIER_STEP_M)
+		for n: int in count:
+			var point: Vector2 = barrier[i].lerp(barrier[i + 1], float(n) / count)
+			if not bounds.has_point(point) or terrain.is_reserved(point, reach, paths):
+				continue
+			var next: Vector2 = barrier[i].lerp(barrier[i + 1], float(n + 1) / count)
+			var at_edge: bool = not bounds.has_point(next) or terrain.is_reserved(next, reach, paths)
+			# Se desvían de la línea para que no parezcan un seto.
+			var place: Vector2 = point + side * rng.randf_range(-0.25, 0.25)
+			if at_edge or terrain.is_reserved(place, reach, paths):
+				place = point
+			var gap: float = 0.3 if at_edge else barrier_spacing - TRUNK_RADIUS_M * 2.0
+			# Solo árboles: su tronco fino deja pasar al personaje.
+			_plant(map, terrain, paths, place, 1.0, rng.randf(), rng.randf() * TAU, 0.0, gap)
+
+
+## Pone un obstáculo si el sitio está libre. gap es la separación mínima con los demás.
+func _plant(map: ObstacleMap, terrain: SpikeTerrainGenerator, paths: Array[PackedVector2Array],
+		point: Vector2, kind_lot: float, size: float, yaw: float, free_margin: float,
+		gap: float) -> void:
 	var obstacle := Obstacle.new()
 	obstacle.position = point
 	obstacle.yaw = yaw
@@ -48,9 +87,9 @@ func _plant(map: ObstacleMap, terrain: SpikeTerrainGenerator, point: Vector2, ki
 		obstacle.radius = ROCK_RADIUS_M * obstacle.scale
 	else:
 		obstacle.kind = Obstacle.Kind.SLIM_FIR if kind_lot < 0.6 else Obstacle.Kind.WIDE_FIR
-		obstacle.scale = lerpf(0.8, 1.35, size)
+		obstacle.scale = lerpf(0.8, MAX_TREE_SCALE, size)
 		obstacle.radius = TRUNK_RADIUS_M * obstacle.scale
-	if terrain.is_reserved(point, obstacle.radius + free_margin) \
-			or map.find_nearest(point, obstacle.radius + 0.4) != null:
+	if terrain.is_reserved(point, obstacle.radius + free_margin, paths) \
+			or map.find_nearest(point, obstacle.radius + gap) != null:
 		return
 	map.add(obstacle)

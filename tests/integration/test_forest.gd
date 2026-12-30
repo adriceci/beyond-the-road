@@ -85,18 +85,21 @@ func test_b09_ground_near_obstacles_is_protected() -> void:
 ## B-12.
 func test_b12_forest_is_always_the_same_and_leaves_the_road_free() -> void:
 	var session: SpikeSession = (load("res://scenes/spike/terrain_spike.tscn") as PackedScene).instantiate()
-	var terrain: SpikeTerrainGenerator = (session.get_node("Terrain") as TerrainWorld).generator
+	var world: TerrainWorld = session.get_node("Terrain")
+	var terrain: SpikeTerrainGenerator = world.generator
+	var forest: ForestGenerator = world.forest_generator
+	var paths: Array[PackedVector2Array] = terrain.get_detour_paths()
 	session.free()
 	var bounds := Rect2(-24, -24, 48, 48)
-	var first: ObstacleMap = ForestGenerator.new().generate(terrain, bounds)
-	var second: ObstacleMap = ForestGenerator.new().generate(terrain, bounds)
+	var first: ObstacleMap = forest.generate(terrain, bounds)
+	var second: ObstacleMap = forest.generate(terrain, bounds)
 	check(first.obstacles.size() > 80, "hay bosque: %d" % first.obstacles.size())
 	check(first.obstacles.size() == second.obstacles.size(), "misma cantidad")
 	for i: int in first.obstacles.size():
 		var obstacle: Obstacle = first.obstacles[i]
 		check(obstacle.position == second.obstacles[i].position and obstacle.kind == second.obstacles[i].kind,
 				"mismo sitio")
-		check(not terrain.is_reserved(obstacle.position, obstacle.radius), "%s estorba" % obstacle.position)
+		check(not terrain.is_reserved(obstacle.position, obstacle.radius, paths), "%s estorba" % obstacle.position)
 
 
 func test_obstacles_stand_on_the_ground() -> void:
@@ -140,3 +143,30 @@ func test_camera_avoids_trunks() -> void:
 	check_near(camera.global_position.distance_to(vehicle.global_position + Vector3.UP * 0.8),
 			camera.distance, 0.15, "sin nada delante vuelve a su sitio")
 	await TerrainFixture.free_nodes(tree, [camera, vehicle, world])
+
+
+## Una partida anterior puede tener al vehículo donde ahora hay un árbol.
+func test_loading_never_leaves_the_vehicle_inside_a_tree() -> void:
+	var session: SpikeSession = (load("res://scenes/spike/terrain_spike.tscn") as PackedScene).instantiate()
+	tree.root.add_child(session)
+	await TerrainFixture.wait_ticks(tree, 30)
+	var tree_place: Vector2 = session.terrain.obstacles.obstacles[-1].position
+	var state: Dictionary = bytes_to_var(var_to_bytes(WorldSnapshot.capture(session)))
+	var ground := Vector3(tree_place.x, 0, tree_place.y)
+	ground.y = session.terrain.service.get_surface_sample(ground).height
+	state["vehicle"]["transform"] = Transform3D(Basis.IDENTITY, ground + Vector3.UP * 0.7)
+	state["walking"] = true
+	state["player"]["position"] = ground
+	check(WorldSnapshot.restore(session, state).is_empty(), "se carga")
+	var spawn: Vector3 = session.vehicle_spawn.global_position
+	check(Vector2(session.vehicle.position.x - spawn.x, session.vehicle.position.z - spawn.z).length() < 0.5,
+			"el vehículo vuelve al camino")
+	check(session.is_near_vehicle(), "y el personaje, a su lado")
+	# Si no hay ningún árbol encima, se respeta la posición guardada.
+	state["vehicle"]["transform"] = Transform3D(Basis.IDENTITY, Vector3(0.5, 1.0, -6.0))
+	state["player"]["position"] = Vector3(2.0, 0.0, 6.0)
+	check(WorldSnapshot.restore(session, state).is_empty(), "se carga otra vez")
+	check_near(session.vehicle.position.z, -6.0, 0.1, "sitio libre: no se mueve")
+	check_near(session.player.position.z, 6.0, 0.1, "ni el personaje")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await TerrainFixture.free_nodes(tree, [session])

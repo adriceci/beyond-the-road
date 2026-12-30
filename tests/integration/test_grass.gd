@@ -127,13 +127,23 @@ func test_b05_borders_match() -> void:
 	check(service.take_dirty_grass().size() == 2, "se redibujan los dos")
 
 
+## Sitio con hierba, lejos de árboles y rocas.
+func _find_free_place(terrain: TerrainWorld) -> Vector2:
+	for i: int in 200:
+		var point := Vector2(8.0 + (i % 20) * 0.7, 8.0 + (i / 20) * 1.2)
+		if terrain.obstacles.find_nearest(point, 1.6) == null:
+			return point
+	check(false, "no hay ningún sitio libre")
+	return Vector2.ZERO
+
+
 ## B-07: una partida de la versión 3 no tenía hierba.
 func test_b07_version_3_save_gets_grass() -> void:
 	var session: SpikeSession = SCENE.instantiate()
 	tree.root.add_child(session)
 	await TerrainFixture.wait_ticks(tree, 5)
 	var service: TerrainService = session.terrain.service
-	var dug := Vector2(12, 20)
+	var dug: Vector2 = _find_free_place(session.terrain)
 	check(session.terrain.deformation.excavate(dug, 0.5, 20.0).ok, "excavar")
 	var state: Dictionary = WorldSnapshot.capture(session)
 	var saved: Dictionary = bytes_to_var(var_to_bytes(state))
@@ -149,7 +159,7 @@ func test_b07_version_3_save_gets_grass() -> void:
 				== state["chunks"][i]["layer_mass"], "mismo terreno")
 	var grass: Callable = func(point: Vector2) -> float:
 		return service.get_grass(Vector2i(service.world_to_grid(point).round()))
-	check(grass.call(Vector2(12, 18)) > 0.4, "hierba en el campo")
+	check(grass.call(dug + Vector2(0.9, 0)) > 0.4, "hierba en el campo")
 	check(grass.call(dug) == 0.0, "no donde se excavó")
 	check(grass.call(Vector2(0, 9)) == 0.0, "ni en el camino")
 	check(grass.call(Vector2(0, 0)) == 0.0, "ni en el barro")
