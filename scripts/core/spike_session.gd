@@ -9,6 +9,10 @@ const PACK_CAPACITY_KG: float = 120.0
 const CARGO_CAPACITY_KG: float = 500.0
 ## Material que se pasa de una vez entre la mochila y el vehículo.
 const TRANSFER_KG: float = 40.0
+## Material que se vuelca de una vez detrás del vehículo, y dónde cae.
+const DUMP_KG: float = 100.0
+const DUMP_RADIUS_M: float = 0.8
+const DUMP_DISTANCE_M: float = 2.4
 ## Por debajo de esta altura se considera que algo ha caído del terreno.
 const FALL_LIMIT_M: float = -10.0
 ## Velocidad máxima para bajar del vehículo.
@@ -35,6 +39,7 @@ var _previous_mode: Mode = Mode.DRIVING
 @onready var vehicle_spawn: Marker3D = $VehicleSpawn
 @onready var wheel_deformation: WheelDeformationSystem = $WheelDeformation
 @onready var hud: SpikeHud = $Hud
+@onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
 @onready var _inspector: TerrainInspector = $TerrainInspector
@@ -45,7 +50,7 @@ func _ready() -> void:
 	player.terrain = terrain.service
 	pack = terrain.materials.create_inventory("pack", PACK_CAPACITY_KG)
 	cargo = terrain.materials.create_inventory("cargo", CARGO_CAPACITY_KG)
-	cargo.changed.connect(_update_cargo_mass)
+	cargo.changed.connect(_update_cargo)
 	shovel = terrain.materials.create_inventory("shovel",
 			tools.find_tool(ToolDefinition.Action.EXTRACT).mass_per_use)
 	tools.inventory = pack
@@ -107,6 +112,10 @@ func _handle_walking_input(event: InputEvent) -> void:
 		load_vehicle()
 	elif event.is_action_pressed("unload_cargo"):
 		move_material(cargo, pack)
+	elif event.is_action_pressed("next_material"):
+		select_next_material()
+	elif event.is_action_pressed("dump_cargo"):
+		dump_cargo()
 	for i: int in tools.tools.size():
 		if event.is_action_pressed("tool_%d" % (i + 1)):
 			tools.select(i)
@@ -192,6 +201,64 @@ func load_vehicle() -> bool:
 	return true
 
 
+## Vuelca detrás del vehículo hasta DUMP_KG del material elegido.
+func dump_cargo() -> bool:
+	if not is_near_vehicle():
+		hud.show_message("Acércate al vehículo para volcar la carga")
+		return false
+	if cargo.is_empty():
+		hud.show_message("El vehículo no lleva carga")
+		return false
+	var id: int = _pick_material(cargo)
+	var chosen: int = tools.material_id
+	if id != chosen and pack.get_mass(chosen) + shovel.get_mass(chosen) > 0.0:
+		hud.show_message("El vehículo no lleva %s. Pulsa Q para cambiar" % get_material_name(chosen))
+		return false
+	var back: Vector3 = vehicle.global_position \
+			+ Basis(Vector3.UP, vehicle.global_rotation.y) * Vector3(0.0, 0.0, DUMP_DISTANCE_M)
+	var mass: float = minf(DUMP_KG, cargo.get_mass(id))
+	var result: MutationResult = terrain.materials.deposit(
+			Vector2(back.x, back.z), DUMP_RADIUS_M, mass, id, cargo)
+	hud.show_message("Volcados %.0f kg de %s" % [mass, get_material_name(id)] if result.ok else result.error)
+	return result.ok
+
+
+## Elige el siguiente material de los que se llevan encima o, si está cerca, de los
+## que hay en el vehículo.
+func select_next_material() -> void:
+	var ids: Array[int] = get_carried_materials()
+	if ids.is_empty():
+		hud.show_message("No llevas material")
+		return
+	tools.material_id = ids[(ids.find(get_selected_material()) + 1) % ids.size()]
+	hud.show_message("Material elegido: %s" % get_material_name(tools.material_id))
+
+
+func get_carried_materials() -> Array[int]:
+	var ids: Array[int] = []
+	var sources: Array[MaterialInventory] = [shovel, pack]
+	if is_near_vehicle():
+		sources.append(cargo)
+	for source: MaterialInventory in sources:
+		for id: int in source.get_material_ids():
+			if not ids.has(id):
+				ids.append(id)
+	ids.sort()
+	return ids
+
+
+## El elegido o, si ya no se lleva, el primero disponible. 0 si no hay ninguno.
+func get_selected_material() -> int:
+	var ids: Array[int] = get_carried_materials()
+	if ids.is_empty() or ids.has(tools.material_id):
+		return 0 if ids.is_empty() else tools.material_id
+	return ids[0]
+
+
+func get_material_name(material_id: int) -> String:
+	return terrain.palette.find(material_id).display_name.to_lower()
+
+
 ## Material que se saca de un inventario: el elegido o, si no hay, el primero.
 func _pick_material(from: MaterialInventory) -> int:
 	var ids: Array[int] = from.get_material_ids()
@@ -236,15 +303,19 @@ func respawn_vehicle() -> void:
 	_follow_camera.snap()
 
 
-func _update_cargo_mass() -> void:
+func _update_cargo() -> void:
 	vehicle.set_cargo_mass(cargo.get_total_mass())
+	_cargo_view.show_cargo(cargo, terrain.palette)
 
 
-## La pala se ve si es la herramienta elegida o si lleva tierra.
+## La pala se ve si es la herramienta elegida o si lleva material.
 func _update_shovel() -> void:
 	var fill: float = shovel.get_total_mass() / shovel.capacity_kg
 	var selected: bool = tools.current.mass_per_use > 0.0
-	player.show_shovel(selected or fill > 0.0, fill)
+	var color := Color.WHITE
+	for id: int in shovel.get_material_ids():
+		color = terrain.palette.find(id).get_visible_color(shovel.get_moisture(id))
+	player.show_shovel(selected or not shovel.is_empty(), 0.0 if shovel.is_empty() else fill, color)
 
 
 ## Punto libre junto al vehículo, o un vector no finito si no hay ninguno.

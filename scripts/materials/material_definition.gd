@@ -47,3 +47,8 @@ func get_compaction(density: float) -> float:
 ## Presión en kPa que soporta el material en este estado.
 func get_strength_kpa(compaction: float, moisture: float) -> float:
 	return bearing_strength_kpa * compaction * (1.0 - moisture_sensitivity * moisture)
+
+
+## Color aproximado para objetos que llevan este material, como la pala.
+func get_visible_color(moisture: float) -> Color:
+	return surface_color.darkened(0.7 * moisture_sensitivity * moisture)

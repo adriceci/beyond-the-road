@@ -20,6 +20,7 @@
 [ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="18_compactor"]
 [ext_resource type="Resource" path="res://resources/tools/rake.tres" id="19_rake"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="20_hud"]
+[ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
 ground_bottom_color = Color(0.16, 0.17, 0.18, 1)
@@ -36,6 +37,8 @@ tonemap_mode = 2
 [sub_resource type="Resource" id="Generator_1"]
 script = ExtResource("5_generator")
 material = ExtResource("8_earth")
+mud_stretches = Array[Vector2]([Vector2(0, 5), Vector2(-14, 4)])
+landslide_material = ExtResource("21_gravel")
 
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial_1"]
 shading_mode = 0

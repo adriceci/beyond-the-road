@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/vehicle/test_vehicle_controller.gd" id="1_vehicle"]
 [ext_resource type="Script" path="res://scripts/vehicle/vehicle_wheel.gd" id="2_wheel"]
+[ext_resource type="Script" path="res://scripts/vehicle/cargo_view.gd" id="3_cargo"]
 
 [sub_resource type="BoxShape3D" id="ChassisShape_1"]
 size = Vector3(1.3, 0.4, 3)
@@ -28,6 +29,14 @@ size = Vector3(1.2, 0.5, 1.2)
 [sub_resource type="BoxMesh" id="Bed_1"]
 material = SubResource("Dark_1")
 size = Vector3(1.1, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="Side_1"]
+material = SubResource("Paint_1")
+size = Vector3(0.05, 0.22, 1.05)
+
+[sub_resource type="BoxMesh" id="Tail_1"]
+material = SubResource("Paint_1")
+size = Vector3(1.15, 0.22, 0.05)
 
 [sub_resource type="CylinderMesh" id="Tire_1"]
 material = SubResource("Dark_1")
@@ -58,6 +67,22 @@ mesh = SubResource("Cabin_1")
 [node name="Bed" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.26, 1)
 mesh = SubResource("Bed_1")
+
+[node name="SideLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.41, 1)
+mesh = SubResource("Side_1")
+
+[node name="SideRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.41, 1)
+mesh = SubResource("Side_1")
+
+[node name="Tail" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.41, 1.5)
+mesh = SubResource("Tail_1")
+
+[node name="Cargo" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 1)
+script = ExtResource("3_cargo")
 
 [node name="Wheels" type="Node3D" parent="."]
 

@@ -6,7 +6,7 @@ const MESSAGE_SECONDS: float = 3.0
 
 const HELP: Dictionary[int, String] = {
 	SpikeSession.Mode.DRIVING: "W/S acelerar y frenar · A/D girar · Ratón mirar · Espacio freno · E bajar · R recolocar · C observar · F5 guardar · F9 cargar",
-	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-4 herramienta · Clic usar · Clic derecho depositar · F dejar en el vehículo · G coger · E subir · C observar · F5 guardar · F9 cargar",
+	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-4 herramienta · Clic usar · Clic derecho depositar · Q material · F dejar en el vehículo · G coger · T volcar · E subir · C observar · F5 guardar · F9 cargar",
 	SpikeSession.Mode.OBSERVING: "Clic excavar · Mayús+clic depositar · Botón derecho girar · Botón central desplazar · Rueda zoom · C volver",
 }
 
@@ -51,10 +51,19 @@ func _get_status_lines() -> PackedStringArray:
 				resistance += vehicle.get_rolling_resistance(wheel) / vehicle.wheels.size()
 		lines.append("Velocidad: %.0f km/h" % absf(vehicle.get_forward_speed() * 3.6))
 		lines.append("Resistencia del suelo: %.0f %%" % (resistance * 100.0))
-	lines.append("Pala: %.0f / %.0f kg" % [
-		session.shovel.get_total_mass(), session.shovel.capacity_kg])
-	lines.append("Mochila: %.0f / %.0f kg" % [
-		session.pack.get_total_mass(), session.pack.capacity_kg])
-	lines.append("Carga del vehículo: %.0f / %.0f kg (total %.0f kg)" % [
-		session.cargo.get_total_mass(), session.cargo.capacity_kg, vehicle.mass])
+	_append_inventory(lines, "Pala", session.shovel)
+	_append_inventory(lines, "Mochila", session.pack)
+	_append_inventory(lines, "Vehículo", session.cargo)
+	if session.mode == SpikeSession.Mode.WALKING and session.get_carried_materials().size() > 1:
+		lines.append("Elegido: %s (Q cambia)" % session.get_material_name(session.get_selected_material()))
 	return lines
+
+
+## Una línea con lo que lleva el contenedor. Si está vacío no se muestra.
+func _append_inventory(lines: PackedStringArray, title: String, inventory: MaterialInventory) -> void:
+	if inventory.is_empty():
+		return
+	var parts := PackedStringArray()
+	for id: int in inventory.get_material_ids():
+		parts.append("%.0f kg de %s" % [inventory.get_mass(id), session.get_material_name(id)])
+	lines.append("%s: %s (máximo %.0f kg)" % [title, " y ".join(parts), inventory.capacity_kg])

@@ -27,7 +27,7 @@ var terrain: TerrainService
 @onready var _pitch: Node3D = $CameraYaw/CameraPitch
 @onready var _model: Node3D = $Model
 @onready var _shovel: Node3D = $Model/Shovel
-@onready var _shovel_load: Node3D = $Model/Shovel/Load
+@onready var _shovel_load: MeshInstance3D = $Model/Shovel/Load
 @onready var _collision: CollisionShape3D = $Collision
 
 
@@ -63,10 +63,12 @@ func get_view_yaw() -> float:
 	return _yaw.rotation.y
 
 
-## Muestra la pala en las manos y la tierra que lleva, de 0 (vacía) a 1 (llena).
-func show_shovel(held: bool, fill: float) -> void:
+## Muestra la pala en las manos y el material que lleva, de 0 (vacía) a 1 (llena).
+func show_shovel(held: bool, fill: float, color: Color) -> void:
 	_shovel.visible = held
 	_shovel_load.visible = fill > 0.0
+	var load_material: StandardMaterial3D = _shovel_load.mesh.surface_get_material(0)
+	load_material.albedo_color = color
 	_shovel_load.scale = Vector3.ONE * maxf(pow(fill, 1.0 / 3.0), 0.01)
 
 
