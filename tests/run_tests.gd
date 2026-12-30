@@ -1,0 +1,52 @@
+extends SceneTree
+## Ejecuta todas las pruebas de tests/unit y tests/integration. Termina con
+## código 0 si pasan todas y 1 si algo falla.
+##
+## Uso: godot --headless --path . --script res://tests/run_tests.gd
+
+const FOLDERS: Array[String] = ["res://tests/unit", "res://tests/integration"]
+
+var _total: int = 0
+var _failed: int = 0
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	for folder: String in FOLDERS:
+		for file: String in DirAccess.get_files_at(folder):
+			if file.begins_with("test_") and file.ends_with(".gd"):
+				await _run_file(folder.path_join(file))
+	print("\n%d pruebas, %d con fallos" % [_total, _failed])
+	quit(0 if _failed == 0 and _total > 0 else 1)
+
+
+func _run_file(path: String) -> void:
+	print("\n%s" % path.trim_prefix("res://tests/"))
+	var script: GDScript = load(path) as GDScript
+	if script == null or not script.can_instantiate():
+		_report(false, "el archivo no se puede cargar", [])
+		return
+	for method: Dictionary in script.get_script_method_list():
+		var method_name: String = method["name"]
+		if not method_name.begins_with("test_"):
+			continue
+		var test: TestCase = script.new()
+		test.tree = self
+		await test.call(method_name)
+		if test.checks == 0:
+			test.failures.append("no se completó ninguna comprobación")
+		_report(test.failures.is_empty(), method_name, test.failures)
+
+
+func _report(passed: bool, title: String, failures: PackedStringArray) -> void:
+	_total += 1
+	print("  [%s] %s" % ["OK" if passed else "FALLO", title])
+	if not passed:
+		_failed += 1
+		for failure: String in failures.slice(0, 5):
+			print("      %s" % failure)
+		if failures.size() > 5:
+			print("      ... y %d más" % (failures.size() - 5))

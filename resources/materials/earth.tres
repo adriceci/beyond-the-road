@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+material_id = 1
+display_name = "Tierra"
+friction = 0.65
+surface_color = Color(0.45, 0.33, 0.21, 1)

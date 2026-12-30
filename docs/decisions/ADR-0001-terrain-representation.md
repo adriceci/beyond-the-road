@@ -40,11 +40,29 @@ Lo que indica:
 - A 0,125 m, la colisión sola consume más de la mitad del presupuesto provisional de 5 ms. Convendría usar chunks más pequeños.
 - GodotPhysics3D dio el mismo error y un coste menor en una ejecución aparte (0,036, 0,060 y 0,151 ms de mediana). Se mantiene Jolt por ser el motor por defecto en proyectos nuevos de Godot 4.8; se revisará si el coste resulta un problema.
 
-Lo que no demuestra: comportamiento con cuerpos rígidos encima, precisión entre puntos de la cuadrícula, coste de la malla visual ni continuidad entre chunks.
+Lo que el sondeo no demuestra: comportamiento con cuerpos rígidos encima, precisión entre puntos de la cuadrícula, coste de la malla visual ni continuidad entre chunks.
+
+## Resultados de la Fase 1
+
+`tests/integration/test_static_terrain.gd` compara malla, consulta y colisión en 500 puntos al azar por resolución, sobre un relieve irregular. Coinciden con una diferencia máxima de 1 mm a 0,5, 0,25 y 0,125 m, también tras regenerar el chunk.
+
+- Malla y consulta dividen cada celda por la misma diagonal que `HeightMapShape3D`: de (x+1, z) a (x, z+1). Con la contraria, las pruebas fallan.
+- Los cuerpos en reposo se hunden 2 cm. Es el margen de penetración de Jolt (`penetration_slop`) y ocurre igual sobre una caja plana. Importa para surcos de pocos centímetros.
+
+Coste de regenerar un chunk completo de 32 × 32 m con `tools/probes/terrain_build_probe.gd` (mediana de 20, mismo equipo):
+
+| Muestras | Separación | Malla | Colisión |
+|---|---|---|---|
+| 65 × 65 | 0,5 m | 2,38 ms | 0,42 ms |
+| 129 × 129 | 0,25 m | 9,22 ms | 1,48 ms |
+| 257 × 257 | 0,125 m | 37,24 ms | 6,28 ms |
+
+La colisión incluye convertir las alturas a la escala del nodo, por eso cuesta más que en el sondeo. El cuello de botella es construir la malla en GDScript: a 0,25 m ya supera el presupuesto provisional de 5 ms. En la Fase 2 habrá que actualizar solo la zona modificada, usar chunks más pequeños o desplazar los vértices en la GPU.
 
 ## Pendiente para decidir
 
-- [ ] Coincidencia entre malla, consulta y colisión (Fase 1)
+- [x] Coincidencia entre malla, consulta y colisión (Fase 1)
+- [ ] Reducir el coste de la malla visual (Fase 2)
 - [ ] Vehículo sobre terreno que cambia (Fases 2 y 4)
 - [ ] Resolución: comparar 0,25 m y 0,125 m con un surco del ancho de un neumático
 - [ ] Coste completo de mutación, malla y colisión

@@ -11,7 +11,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Proyecto y documentación | Hecha |
-| 1 | Terreno estático | Pendiente |
+| 1 | Terreno estático | Hecha |
 | 2 | Mutación de terreno | Pendiente |
 | 3 | Material y conservación | Pendiente |
 | 4 | Deformación por rueda | Pendiente |
@@ -19,7 +19,16 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 6 | Guardado y carga | Pendiente |
 | 7 | Chunks y medición | Pendiente |
 
-La escena actual solo tiene cámara, luz, una cuadrícula de 32 × 32 m y un panel de datos. Todavía no hay terreno ni controles.
+La escena muestra un chunk de terreno de 32 × 32 m con una franja de barro. Todavía no se puede deformar ni hay vehículo.
+
+| Control | Acción |
+|---|---|
+| Mover el ratón | Ver altura, pendiente y material del punto |
+| Botón derecho y arrastrar | Girar la cámara |
+| Botón central y arrastrar | Desplazar la cámara |
+| Rueda | Acercar o alejar |
+
+La forma del terreno (pendiente, ondulación, ancho del barro) y su resolución se cambian en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
 
 ## Versión fijada
 
@@ -45,8 +54,14 @@ Desde esta carpeta, cambiando `godot` por la ruta del ejecutable que termina en 
 
 ```powershell
 godot --headless --path . --import
-godot --headless --path . --script res://tests/smoke_test.gd
+godot --headless --path . --script res://tests/run_tests.gd
+```
+
+Para repetir las mediciones de rendimiento:
+
+```powershell
 godot --headless --path . --script res://tools/probes/heightmap_probe.gd
+godot --headless --path . --script res://tools/probes/terrain_build_probe.gd
 ```
 
 ## Carpetas
