@@ -4,6 +4,7 @@ extends RigidBody3D
 
 ## Densidad de la madera verde, en kg/m³.
 const DENSITY: float = 700.0
+const FRICTION: float = 0.8
 ## Por debajo de estas velocidades durante REST_SECONDS se da por parado.
 const REST_SPEED: float = 0.12
 const REST_SPIN: float = 0.25
@@ -57,7 +58,7 @@ static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: floa
 	# Terreno, vehículo, personaje, obstáculos y otros troncos.
 	result.collision_mask = 31
 	var surface := PhysicsMaterial.new()
-	surface.friction = 0.8
+	surface.friction = FRICTION
 	result.physics_material_override = surface
 	result.continuous_cd = true
 	var node := CollisionShape3D.new()

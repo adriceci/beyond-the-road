@@ -48,7 +48,9 @@ La motosierra es la herramienta 5. Se apunta a un tronco y se mantiene el clic.
 ### 3.2 Apartar
 
 - Con la tecla **X** se agarra el trozo más cercano y se arrastra andando despacio. Con X otra vez se suelta.
-- **Se empujan rodando al chocar de frente**, si están tumbados y se les da de costado. Así se puede con un 10 % más, hasta 121 kg, y se va más deprisa que arrastrando. Lo que está de pie sobre el corte, o se empuja por un extremo, no se mueve: hay que cogerlo con X.
+- **Se empujan andando contra ellos**, si están tumbados. La fuerza va hacia donde anda el personaje y se aplica donde los toca: por el centro avanzan, por un extremo giran y en oblicuo salen en oblicuo.
+- **De costado ruedan:** se puede con un 10 % más, hasta 121 kg, y se va más deprisa que arrastrando. De punta resbalan, más despacio y hasta 110 kg.
+- Lo que está de pie sobre el corte no se empuja: hay que cogerlo con X.
 - Se arrastran hasta 110 kg. Un tronco entero no se puede: hay que cortarlo. Antes de cortar, la pantalla dice cuánto pesará cada trozo.
 - El vehículo puede empujar los trozos.
 

@@ -1,5 +1,5 @@
 extends TestCase
-## Los troncos sueltos ruedan al chocar con ellos de frente; lo que no rueda se coge.
+## Los troncos tumbados se mueven hacia donde empuja el personaje; lo demás se coge.
 
 const SCENE: PackedScene = preload("res://scenes/spike/terrain_spike.tscn")
 
@@ -22,7 +22,7 @@ func test_logs_roll_up_to_the_limit() -> void:
 	await _finish()
 
 
-## De pie sobre el corte o de punta no se mueve, pero se puede coger.
+## De pie sobre el corte no se mueve, pero se puede coger.
 func test_what_cannot_roll_is_carried() -> void:
 	await _start()
 	var standing: WoodLog = await _place(1.5, 0.3, Basis.IDENTITY, 0.15)
@@ -39,6 +39,48 @@ func test_what_cannot_roll_is_carried() -> void:
 	await _finish()
 
 
+## La fuerza va hacia donde se anda y cuenta dónde se toca: por un extremo gira hacia ese
+## lado y en oblicuo sale en oblicuo.
+func test_the_push_follows_the_player() -> void:
+	await _start()
+	var side := Basis(Vector3.BACK, PI * 0.5)
+	for end: float in [-1.0, 1.0]:
+		var wood: WoodLog = await _place(1.0, 1.6, side, _radius)
+		_session.player.place(Vector3(0.55 * end, _height(4.2), 4.2), 0.0)
+		await _walk_into(wood, 90)
+		var axis: Vector3 = wood.global_basis.y * signf(wood.global_basis.y.x)
+		# El extremo empujado queda por delante, es decir, con Z menor.
+		check(-axis.z * end > 0.3, "por el extremo %.0f gira: %.2f" % [end, -axis.z * end])
+		wood = await _place(1.0, 1.6, side, _radius)
+		var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, -0.6 * end)
+		var from: Vector3 = Vector3(0.0, 0.0, 3.0 + _radius) - way * 0.9
+		_session.player.place(Vector3(from.x, _height(from.z), from.z), -0.6 * end)
+		var before: Vector3 = wood.global_position
+		var ahead: float = await _walk_into(wood, 90)
+		check(ahead > 0.3 and (wood.global_position.x - before.x) * end > 0.12,
+				"oblicuo %.0f: %.2f al lado y %.2f adelante" % [end, wood.global_position.x - before.x, ahead])
+	await _finish()
+
+
+## De punta resbala: cuesta más y el límite es el de arrastrar.
+func test_pushing_an_end_is_harder() -> void:
+	await _start()
+	var along := Basis(Vector3.RIGHT, PI * 0.5)
+	var light: WoodLog = await _place(1.0, 1.0, along, _radius)
+	# Al caer rueda un poco: hay que ponerse justo detrás.
+	_session.player.place(Vector3(light.global_position.x, _height(4.6), 4.6), 0.0)
+	var slid: float = await _walk_into(light)
+	light = await _place(1.0, 1.0, Basis(Vector3.BACK, PI * 0.5), _radius)
+	var rolled: float = await _walk_into(light)
+	check(slid > 0.5 and slid < rolled * 0.8, "de punta %.2f m, rodando %.2f m" % [slid, rolled])
+	check_near(light.physics_material_override.friction, WoodLog.FRICTION, 1e-6, "al soltarlo roza como antes")
+	var heavy: WoodLog = await _place(1.0, 116.0 / WoodLog.get_mass_for(_radius, 1.0), along, _radius)
+	_session.player.place(Vector3(heavy.global_position.x, _height(5.2), 5.2), 0.0)
+	slid = await _walk_into(heavy)
+	check(slid < 0.3, "116 kg de punta no: %.2f m" % slid)
+	await _finish()
+
+
 ## Tronco parado a los pies de una zona llana, con el personaje detrás.
 func _place(tree_scale: float, length: float, basis: Basis, up: float) -> WoodLog:
 	_session.terrain.timber.clear()
@@ -50,13 +92,13 @@ func _place(tree_scale: float, length: float, basis: Basis, up: float) -> WoodLo
 	return wood
 
 
-## Lo que avanza el tronco al andar contra él durante tres segundos.
-func _walk_into(wood: WoodLog) -> float:
+## Lo que avanza el tronco al andar contra él esos pasos.
+func _walk_into(wood: WoodLog, ticks: int = 180) -> float:
 	var from: float = wood.global_position.z
 	Input.action_press("move_forward")
-	await TerrainFixture.wait_ticks(tree, 180)
+	await TerrainFixture.wait_ticks(tree, ticks)
 	Input.action_release("move_forward")
-	await TerrainFixture.wait_ticks(tree, 2)
+	await TerrainFixture.wait_ticks(tree, 20)
 	return from - wood.global_position.z
 
 
