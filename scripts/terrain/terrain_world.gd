@@ -11,6 +11,9 @@ extends Node3D
 ## Metros entre muestras.
 @export_range(0.05, 2.0, 0.005, "suffix:m") var sample_spacing: float = 0.25
 @export var chunk_ids: Array[Vector2i] = [Vector2i.ZERO]
+## Matas de hierba por celda. Es lo que más cuesta dibujar: bajarlo alivia un equipo
+## modesto. Con 0 no se dibuja hierba, aunque sus datos sigan ahí.
+@export_range(0, 12) var grass_per_cell: int = 6
 
 var service: TerrainService
 var deformation: DeformationService
@@ -34,12 +37,15 @@ func _ready() -> void:
 	materials = MaterialService.new(service, deformation)
 	var grid_mesh: ArrayMesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
 	var clutter: MultiMesh = TerrainClutter.build(resolution)
+	var grass: MultiMesh = null
+	if grass_per_cell > 0 and generator.grass_cover > 0.0:
+		grass = TerrainGrass.build(resolution, grass_per_cell)
 	var generated: Array[TerrainChunkData] = []
 	generated.resize(chunk_ids.size())
 	run_parallel(chunk_ids.size(), func(i: int) -> void:
 		generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing))
 	for data: TerrainChunkData in generated:
-		_load_chunk(data, grid_mesh, clutter)
+		_load_chunk(data, grid_mesh, clutter, grass)
 	refresh()
 
 
@@ -47,8 +53,10 @@ func _physics_process(_delta: float) -> void:
 	refresh()
 
 
-## Lleva los cambios pendientes a la malla y a la colisión.
+## Lleva los cambios pendientes a la malla, a la colisión y a la hierba.
 func refresh() -> void:
+	for id: Vector2i in service.take_dirty_grass():
+		_chunks[id].refresh_grass(service.get_chunk_data(id))
 	if not service.has_dirty_chunks():
 		return
 	var start: int = Time.get_ticks_usec()
@@ -75,12 +83,13 @@ static func run_parallel(count: int, task: Callable) -> void:
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(task, count))
 
 
-func _load_chunk(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh) -> void:
+func _load_chunk(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh,
+		grass: MultiMesh) -> void:
 	var id: Vector2i = data.chunk_id
 	service.add_chunk(data)
 	var chunk: TerrainChunk = chunk_scene.instantiate()
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, grid_mesh, clutter, palette)
+	chunk.setup(data, grid_mesh, clutter, grass, palette)
 	_chunks[id] = chunk

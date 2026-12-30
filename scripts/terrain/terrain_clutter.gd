@@ -8,10 +8,15 @@ const PER_CELL: int = 5
 
 
 static func build(resolution: int) -> MultiMesh:
+	return build_instances(_build_stone(), (resolution - 1) * (resolution - 1) * PER_CELL)
+
+
+## Multimalla cuyas instancias coloca un shader.
+static func build_instances(mesh: ArrayMesh, count: int) -> MultiMesh:
 	var result := MultiMesh.new()
 	result.transform_format = MultiMesh.TRANSFORM_3D
-	result.mesh = _build_stone()
-	result.instance_count = (resolution - 1) * (resolution - 1) * PER_CELL
+	result.mesh = mesh
+	result.instance_count = count
 	# Sin una transformación neutra, el motor las dibuja con tamaño cero.
 	var buffer := PackedFloat32Array()
 	buffer.resize(result.instance_count * 12)

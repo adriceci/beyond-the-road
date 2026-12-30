@@ -155,3 +155,17 @@ func test_b07_version_3_save_gets_grass() -> void:
 	check(grass.call(Vector2(0, 0)) == 0.0, "ni en el barro")
 	check(grass.call(Vector2(-17, -10)) == 0.0, "ni en la grava")
 	await TerrainFixture.free_nodes(tree, [session])
+
+
+## Lo que se dibuja es lo que dicen los datos, y marcar hierba no rehace la colisión.
+func test_drawn_grass_follows_the_data() -> void:
+	var world: TerrainWorld = await TerrainFixture.spawn_world(tree, _grassy_generator(), 65, 0.125)
+	var chunk: TerrainChunk = world.get_chunk(Vector2i.ZERO)
+	var coords := Vector2i(40, 20)
+	check_near(chunk.get_visual_grass(coords), world.service.get_grass(coords), 0.001, "al principio")
+	var refreshes: int = world.refresh_count
+	world.service.wear_grass(coords, 0.3)
+	await TerrainFixture.wait_ticks(tree, 2)
+	check_near(chunk.get_visual_grass(coords), world.service.get_grass(coords), 0.001, "tras aplastarla")
+	check(world.refresh_count == refreshes, "la malla y la colisión no se rehacen")
+	await TerrainFixture.free_nodes(tree, [world])

@@ -10,33 +10,43 @@ var last_mesh_ms: float = 0.0
 var last_collision_ms: float = 0.0
 
 var _surface: TerrainSurfaceTexture
+var _grass_map: ImageTexture
+## Copia de lo último que se envió a la GPU.
+var _drawn_grass: PackedByteArray
+var _resolution: int
 var _collision: TerrainCollisionBuilder
 
 @onready var _mesh_instance: MeshInstance3D = $Mesh
 @onready var _clutter: MultiMeshInstance3D = $Clutter
+@onready var _grass: MultiMeshInstance3D = $Grass
 @onready var _collision_node: CollisionShape3D = $Body/Collision
 
 
-## grid_mesh y clutter son la malla plana y las piedras comunes a todos los chunks. El nodo debe estar en el árbol.
-func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh,
+## grid_mesh, clutter y grass son la malla plana, las piedras y la hierba comunes a todos
+## los chunks. Sin grass no se dibuja hierba. El nodo debe estar en el árbol.
+func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, grass: MultiMesh,
 		palette: MaterialPalette) -> void:
 	_surface = TerrainSurfaceTexture.new(data.resolution, palette)
 	_collision = TerrainCollisionBuilder.new(_collision_node, data.resolution, data.sample_spacing)
 	_mesh_instance.mesh = grid_mesh
 
 	_clutter.multimesh = clutter
+	_grass.multimesh = grass
+	_resolution = data.resolution
+	_grass_map = ImageTexture.create_from_image(_create_grass_image(data))
 
 	var colors := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
 	for material: MaterialDefinition in palette.materials + [palette.rock]:
 		colors[palette.get_channel(material.material_id)] = material.surface_color
-	for shader_material: ShaderMaterial in [_mesh_instance.material_override, _clutter.material_override]:
+	for shader_material: ShaderMaterial in [_mesh_instance.material_override,
+			_clutter.material_override, _grass.material_override]:
 		shader_material.set_shader_parameter("surface_state", _surface.texture)
+		shader_material.set_shader_parameter("grass_map", _grass_map)
 		shader_material.set_shader_parameter("surface_materials", _surface.material_texture)
 		shader_material.set_shader_parameter("material_colors", colors)
 		shader_material.set_shader_parameter("resolution", data.resolution)
 		shader_material.set_shader_parameter("spacing", data.sample_spacing)
-	(_clutter.material_override as ShaderMaterial).set_shader_parameter(
-			"grid_origin", data.chunk_id * (data.resolution - 1))
+		shader_material.set_shader_parameter("grid_origin", data.chunk_id * (data.resolution - 1))
 
 	# La GPU mueve los vértices, así que la malla no conoce su altura real.
 	var lowest: float = INF
@@ -48,6 +58,7 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh,
 	_mesh_instance.custom_aabb = AABB(Vector3(-size * 0.5, lowest, -size * 0.5),
 			Vector3(size, highest - lowest + AABB_HEADROOM, size))
 	_clutter.custom_aabb = _mesh_instance.custom_aabb
+	_grass.custom_aabb = _mesh_instance.custom_aabb
 
 
 ## Actualiza malla y colisión desde el mismo estado. regions contiene Rect2i en
@@ -67,6 +78,22 @@ func refresh(terrain: TerrainService, data: TerrainChunkData, regions: Array) ->
 		start = Time.get_ticks_usec()
 		_collision.update(data, local)
 		last_collision_ms = (Time.get_ticks_usec() - start) / 1000.0
+
+
+## Lleva la hierba a la GPU. No toca la malla ni la colisión.
+func refresh_grass(data: TerrainChunkData) -> void:
+	_grass_map.update(_create_grass_image(data))
+
+
+## Hierba que se dibuja en una muestra local, de 0 a 1.
+func get_visual_grass(coords: Vector2i) -> float:
+	return _drawn_grass[coords.y * _resolution + coords.x] / 255.0
+
+
+func _create_grass_image(data: TerrainChunkData) -> Image:
+	_drawn_grass = data.grass.duplicate()
+	return Image.create_from_data(
+			data.resolution, data.resolution, false, Image.FORMAT_R8, data.grass)
 
 
 ## Altura con la que se dibuja una muestra local.

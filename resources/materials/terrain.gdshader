@@ -8,9 +8,12 @@ shader_type spatial;
 uniform sampler2D surface_state : filter_nearest, repeat_disable;
 // Parte visible de tierra, grava y roca. Mismo tamaño que surface_state.
 uniform sampler2D surface_materials : filter_nearest, repeat_disable;
+// Hierba de cada muestra, sin margen.
+uniform sampler2D grass_map : filter_nearest, repeat_disable;
 uniform vec3 material_colors[3] : source_color;
 uniform int resolution = 129;
 uniform float spacing = 0.25;
+uniform vec3 grass_color : source_color = vec3(0.36, 0.41, 0.2);
 uniform vec3 mud_color : source_color = vec3(0.17, 0.1, 0.06);
 // Tamaño de las piedras dibujadas en la grava, en metros.
 uniform float stone_size = 0.036;
@@ -21,6 +24,7 @@ varying vec3 state;
 varying vec3 weights;
 varying vec2 ground;
 varying float hollow;
+varying float grass;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -71,6 +75,7 @@ void vertex() {
 	NORMAL = normalize(vec3(left - right, 2.0 * spacing, up - down));
 	state = center.gba;
 	weights = texelFetch(surface_materials, texel, 0).rgb;
+	grass = texelFetch(grass_map, texel - ivec2(1), 0).r;
 	// Los huecos reciben menos luz del cielo: así se leen los surcos en sombra.
 	hollow = ((left + right + up + down) * 0.25 - center.r) / spacing;
 	ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -117,6 +122,11 @@ void fragment() {
 		tilt += stone.zw * relief * 0.45 * fine * weights.g;
 	}
 	gravel *= mix(1.0, 0.6, moisture);
+
+	// Bajo las matas el suelo es verdoso; de lejos, donde ya no se dibujan, las sustituye.
+	float far = smoothstep(16.0, 30.0, length(VERTEX));
+	float turf = grass * mix(0.72, 0.95, far);
+	earth = mix(earth, grass_color * mix(0.8, 1.15, patches) * mix(0.8, 1.1, clods), turf);
 
 	vec3 rock = material_colors[2] * mix(0.8, 1.1, noise(ground * 4.0));
 	vec3 color = earth * weights.r + gravel * weights.g + rock * weights.b;
