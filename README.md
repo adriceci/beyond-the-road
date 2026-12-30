@@ -1,26 +1,24 @@
 # Beyond the Road
 
-Juego de exploración todoterreno con terreno deformable y persistente. Ahora mismo el repositorio contiene el **Technical Spike 01**: un prototipo para comprobar si Godot soporta ese terreno antes de construir el juego.
+Juego de exploración todoterreno con terreno deformable y persistente. El **Technical Spike 01** demostró que Godot soporta ese terreno. Sobre él se está construyendo el MVP.
 
 - [Diseño del juego (GDD)](docs/GDD.md)
 - [Especificación del spike](docs/technical-spike-01.md)
 - [Informe de salida del spike](docs/spike-01-report.md)
+- [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
+- [Dirección visual](docs/art-direction.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
 
-| Fase | Contenido | Estado |
+| Etapa | Contenido | Estado |
 |---|---|---|
-| 0 | Proyecto y documentación | Hecha |
-| 1 | Terreno estático | Hecha |
-| 2 | Mutación de terreno | Hecha |
-| 3 | Material y conservación | Hecha |
-| 4 | Deformación por rueda | Hecha |
-| 5 | Personaje y herramientas | Hecha |
-| 6 | Guardado y carga | Hecha |
-| 7 | Chunks y medición | Hecha |
+| Spike 01 | Terreno deformable, vehículo, herramientas y guardado | Aprobado |
+| MVP, fase A | Grava, capas de materiales y aspecto del suelo | Terminada, pendiente de evaluación |
 
-La escena muestra un terreno de 48 × 48 m con una franja de barro y un vehículo de prueba del que se puede bajar.
+La escena muestra un terreno de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
+
+Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre las rodadas, nivélala y compáctala. Hacen falta unos 460 kg por tramo.
 
 Al conducir:
 
@@ -44,7 +42,9 @@ A pie:
 | 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
 | Clic (mantener para repetir) | Usar la herramienta en el círculo verde |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
+| Q | Elegir qué material depositar o volcar |
 | F, G | Dejar material en el vehículo, cogerlo |
+| T | Volcar 100 kg detrás del vehículo |
 | E | Subir al vehículo |
 | Esc | Soltar el ratón |
 
@@ -54,16 +54,16 @@ En modo de observación:
 
 | Control | Acción |
 |---|---|
-| Mover el ratón | Ver los datos del punto |
+| Mover el ratón | Ver los datos y las capas del punto |
 | Clic | Excavar (el material se guarda en un inventario de debug) |
 | Mayús + clic | Depositar lo excavado |
 | Botón derecho y arrastrar | Girar la cámara |
 | Botón central y arrastrar | Desplazar la cámara |
 | Rueda | Acercar o alejar |
 
-En cualquier modo, F5 guarda la partida y F9 la carga.
+En cualquier modo, F5 guarda la partida y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe.
 
-La forma del terreno (pendiente, ondulación, ancho y humedad del barro) se cambia en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
+La forma del terreno (pendiente, tramos de barro, derrumbe) se cambia en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
 
 ## Versión fijada
 
@@ -75,7 +75,7 @@ La forma del terreno (pendiente, ondulación, ancho y humedad del barro) se camb
 | Física | Jolt Physics, 60 Hz |
 | Renderer | Forward+ |
 
-No actualices el motor a mitad del spike: registra el cambio y repite las pruebas.
+No actualices el motor a mitad de una fase: registra el cambio y repite las pruebas.
 
 ## Abrir y ejecutar
 
@@ -100,6 +100,8 @@ Para repetir las mediciones de rendimiento:
 godot --headless --path . --script res://tools/probes/heightmap_probe.gd
 godot --headless --path . --script res://tools/probes/terrain_build_probe.gd
 godot --headless --fixed-fps 60 --path . --script res://tools/probes/wheel_interval_probe.gd
+godot --headless --fixed-fps 60 --path . --script res://tools/probes/repaired_ground_probe.gd
+godot --headless --fixed-fps 60 --path . --script res://tools/probes/road_repair_probe.gd -- 500 460
 godot --disable-vsync --path . --script res://tools/probes/performance_report.gd
 ```
 

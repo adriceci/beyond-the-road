@@ -199,6 +199,12 @@ func _start() -> void:
 
 ## Surcos, excavación, relleno, compactado y carga en el vehículo.
 func _modify_world() -> void:
+	# Varias capas en el mismo sitio.
+	var deformation: DeformationService = _session.terrain.deformation
+	for id: int in [2, 1, 2]:
+		check(deformation.deposit(Vector2(5, 5), 0.8, 60.0, id, 0.2).ok, "capa de material %d" % id)
+		check(deformation.compact(Vector2(5, 5), 0.8, 0.5).ok, "compactar")
+	check(_session.terrain.service.get_surface_sample(Vector3(5, 0, 5)).material.material_id == 2, "grava arriba")
 	Input.action_press("move_forward")
 	await _wait(120)
 	Input.action_release("move_forward")

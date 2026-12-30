@@ -1,7 +1,7 @@
 # MVP, fase A — Grava y capas de materiales
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada, en desarrollo.  
+**Estado:** Terminada, pendiente de evaluación manual. Resultados en el [informe](phase-a-report.md).  
 **Relacionado con:** apartados 7 a 10 del [GDD](GDD.md), [ADR-0002](decisions/ADR-0002-material-unit.md) y [dirección visual](art-direction.md)
 
 ## 1. Objetivo

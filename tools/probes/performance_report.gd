@@ -39,14 +39,15 @@ func _run() -> void:
 	var terrain: TerrainWorld = _session.terrain
 	var data: TerrainChunkData = terrain.service.get_chunk_data(Vector2i.ZERO)
 	var samples: int = data.heights.size()
-	var bytes: int = samples * (4 * 5 + 8 * 2)
+	# Roca, cuatro capas (id, masa, compactación y humedad) y nueve cachés.
+	var bytes: int = samples * (4 + 4 * (4 + 8 + 4 + 4) + 9 * 4)
 	print("\n| Dato | Valor |\n|---|---|")
 	print("| Actualizaciones por segundo al conducir | %.0f |" % (_apply_ms.size() / DRIVE_SECONDS))
 	print("| Chunks | %d de %.0f m, %d x %d muestras |" % [
 		terrain.chunk_ids.size(), data.get_size(), data.resolution, data.resolution])
 	print("| Vértices y triángulos por chunk | %d y %d |" % [samples, (data.resolution - 1) ** 2 * 2])
 	print("| Datos canónicos por chunk | %.2f MB |" % (bytes / 1048576.0))
-	print("| Textura de estado por chunk | %.2f MB |" % ((data.resolution + 2) ** 2 * 16 / 1048576.0))
+	print("| Texturas de estado por chunk | %.2f MB |" % ((data.resolution + 2) ** 2 * 20 / 1048576.0))
 	print("| Memoria de la escena completa | %.0f MB |" % (
 			(OS.get_static_memory_usage() - memory_before) / 1048576.0))
 	print("| Carga inicial de la escena | %.0f ms |" % load_ms)

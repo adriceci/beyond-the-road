@@ -35,3 +35,10 @@ El efecto depende de la distancia recorrida, no del tiempo: ir despacio no hunde
 - Una huella desplaza como máximo 2 cm de profundidad por operación, y el surco deja de crecer hacia los lados con 45 cm de desnivel.
 - No hay desprendimiento de taludes: las paredes empinadas se sostienen.
 - La humedad no cambia sola: el terreno no se seca ni se encharca.
+
+## Cambios en la fase A
+
+- Cada rueda aplica **una sola huella alargada** por actualización, que cubre el tramo recorrido. Antes eran varias solapadas y el coste crecía con la velocidad.
+- **El suelo que aguanta la presión no se recalcula** si no hay material suelto ni patinazo.
+- La tierra con menos de un 30 % de humedad no se desplaza hacia los lados.
+- La carga se reparte entre capas ([ADR-0007](ADR-0007-material-layers.md)).
