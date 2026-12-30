@@ -6,6 +6,8 @@ extends Node3D
 @export var chunk_scene: PackedScene
 @export var palette: MaterialPalette
 @export var generator: SpikeTerrainGenerator
+## Árboles y rocas. Sin él no hay ninguno.
+@export var forest_generator: ForestGenerator
 ## Muestras por eje de cada chunk.
 @export_range(3, 513) var resolution: int = 129
 ## Metros entre muestras.
@@ -18,6 +20,7 @@ extends Node3D
 var service: TerrainService
 var deformation: DeformationService
 var materials: MaterialService
+var obstacles := ObstacleMap.new()
 
 ## Duración de la última actualización de malla y colisión, en ms.
 var last_refresh_ms: float = 0.0
@@ -26,6 +29,7 @@ var last_refresh_ids: Array[Vector2i] = []
 var refresh_count: int = 0
 
 var _chunks: Dictionary[Vector2i, TerrainChunk] = {}
+var _forest: Forest
 
 
 func _ready() -> void:
@@ -46,6 +50,14 @@ func _ready() -> void:
 		generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing))
 	for data: TerrainChunkData in generated:
 		_load_chunk(data, grid_mesh, clutter, grass)
+	if forest_generator != null:
+		obstacles = forest_generator.generate(generator, _get_bounds())
+		_forest = Forest.new()
+		_forest.name = "Forest"
+		add_child(_forest)
+		_forest.setup(obstacles)
+		settle_forest()
+		deformation.obstacles = obstacles
 	refresh()
 
 
@@ -71,6 +83,27 @@ func refresh() -> void:
 ## Devuelve null si el chunk no está cargado.
 func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
 	return _chunks.get(chunk_id)
+
+
+## Ajusta la altura de árboles y rocas al terreno cargado.
+func settle_forest() -> void:
+	if _forest != null:
+		_forest.settle(service, generator.soil_depth)
+
+
+## Despeja las ramas entre la cámara y lo que se mira, a esa distancia.
+func set_clear_distance(distance: float) -> void:
+	if _forest != null:
+		_forest.set_clear_distance(distance)
+
+
+## Zona del mundo que cubren los chunks.
+func _get_bounds() -> Rect2:
+	var size: float = service.get_chunk_size()
+	var bounds := Rect2(Vector2(chunk_ids[0]) * size - Vector2.ONE * size * 0.5, Vector2.ONE * size)
+	for id: Vector2i in chunk_ids:
+		bounds = bounds.merge(Rect2(Vector2(id) * size - Vector2.ONE * size * 0.5, Vector2.ONE * size))
+	return bounds
 
 
 func set_grid_visible(value: bool) -> void:

@@ -85,6 +85,7 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	session.wheel_deformation.clear()
 	for data: TerrainChunkData in chunks:
 		terrain.service.add_chunk(data)
+	terrain.settle_forest()
 	terrain.refresh()
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
@@ -94,6 +95,7 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	body.move_to(vehicle["transform"], vehicle["linear_velocity"], vehicle["angular_velocity"])
 	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
 	session.player.place(player["position"], player["yaw"])
+	session.leave_obstacles()
 	return ""
 
 

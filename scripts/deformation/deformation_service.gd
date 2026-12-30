@@ -30,6 +30,9 @@ const GRASS_WEAR_COMPACTOR: float = 0.4
 ## Al excavar o nivelar solo queda hierba en el borde mismo de la zona.
 const GRASS_WEAR_DIGGING: float = 8.0
 
+## Árboles y rocas junto a los que no se puede trabajar. Puede ser null.
+var obstacles: ObstacleMap
+
 var _terrain: TerrainService
 
 
@@ -39,7 +42,7 @@ func _init(terrain: TerrainService) -> void:
 
 ## Extrae mass kg de un círculo. Se rechaza sin cambios si no hay suficiente.
 func excavate(center: Vector2, radius: float, mass: float) -> MutationResult:
-	var error: String = _validate(radius, mass)
+	var error: String = _validate(center, radius, mass)
 	if not error.is_empty():
 		return MutationResult.failure(error)
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.EXCAVATE)
@@ -110,7 +113,7 @@ func get_available_mass(center: Vector2, radius: float, material: MaterialDefini
 ## Añade mass kg de material suelto en un círculo.
 func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 		moisture: float) -> MutationResult:
-	var error: String = _validate(radius, mass)
+	var error: String = _validate(center, radius, mass)
 	if not error.is_empty():
 		return MutationResult.failure(error)
 	var material: MaterialDefinition = _terrain.get_material(material_id)
@@ -129,7 +132,7 @@ func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 ## Reduce las irregularidades respecto al plano medio de la zona, sin allanar la
 ## pendiente. strength va de 0 a 1. El material movido queda suelto.
 func level(center: Vector2, radius: float, strength: float) -> MutationResult:
-	var error: String = _validate(radius, strength)
+	var error: String = _validate(center, radius, strength)
 	if not error.is_empty():
 		return MutationResult.failure(error)
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.LEVEL)
@@ -181,7 +184,7 @@ func level(center: Vector2, radius: float, strength: float) -> MutationResult:
 ## las capas que quedan debajo de otro material.
 ## strength va de 0 a 1. Conserva la masa.
 func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
-	var error: String = _validate(radius, strength)
+	var error: String = _validate(center, radius, strength)
 	if not error.is_empty():
 		return MutationResult.failure(error)
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.COMPACT)
@@ -391,12 +394,17 @@ func _fit_plane(columns: Array[TerrainColumn], center: Vector2) -> Plane:
 	return Plane(Vector3(-slope_x, 1.0, -slope_z).normalized(), mean)
 
 
-func _validate(radius: float, amount: float) -> String:
+func _validate(center: Vector2, radius: float, amount: float) -> String:
 	if not is_finite(amount) or amount <= 0.0:
 		return "La cantidad debe ser mayor que cero"
 	if not is_finite(radius) or radius < _terrain.get_sample_spacing():
 		return "La zona es más pequeña que la separación entre muestras"
-	return ""
+	return get_place_problem(center, radius)
+
+
+## Motivo por el que no se puede trabajar en una zona, o una cadena vacía.
+func get_place_problem(center: Vector2, radius: float) -> String:
+	return "" if obstacles == null else obstacles.get_work_problem(center, radius)
 
 
 ## Reparto con forma de campana: máximo en el centro y cero en el borde. Suma 1.

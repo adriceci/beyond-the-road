@@ -85,6 +85,16 @@ func get_height(point: Vector2) -> float:
 	return point.y * slope + undulation * sin(point.x * 0.45) * cos(point.y * 0.35)
 
 
+## Indica si a menos de margin metros de un punto hay camino, barro o grava.
+func is_reserved(point: Vector2, margin: float) -> bool:
+	for i: int in 9:
+		var near: Vector2 = point if i == 8 else point + Vector2.from_angle(i * TAU / 8.0) * margin
+		if absf(near.x) < lane_width * 0.5 or _get_mud(near) > 0.0 \
+				or _get_landslide_depth(near) > 0.0:
+			return true
+	return false
+
+
 ## Cuánto pertenece un punto a la franja, de 0 a 1. Con tramos, el borde es gradual.
 func _get_lane(x: float) -> float:
 	var outside: float = absf(x) - lane_width * 0.5

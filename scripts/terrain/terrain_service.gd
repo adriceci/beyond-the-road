@@ -108,6 +108,12 @@ func get_grid_height(grid: Vector2i) -> float:
 	return data.heights[_get_index(data, grid)]
 
 
+## Altura de la roca del fondo en una muestra global, o NAN si no está cargada.
+func get_bedrock(grid: Vector2i) -> float:
+	var data: TerrainChunkData = _find_owner(grid)
+	return NAN if data == null else data.bedrock[_get_index(data, grid)]
+
+
 ## Indica si una muestra soporta esa presión sin cambiar: ni cede, ni tiene material
 ## suelto que asentar, ni barro que apartar.
 func is_firm(grid: Vector2i, pressure_kpa: float, max_moisture: float) -> bool:

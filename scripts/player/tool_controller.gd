@@ -87,6 +87,8 @@ func _start(tool: ToolDefinition) -> void:
 	if not _active or _using or not has_target:
 		return
 	var problem: String = _get_problem(tool)
+	if problem.is_empty():
+		problem = terrain.deformation.get_place_problem(Vector2(target.x, target.z), tool.radius)
 	if not problem.is_empty():
 		last_result = MutationResult.failure(problem)
 		_set_message(problem)
@@ -215,13 +217,15 @@ func _draw_ring() -> void:
 	mesh.clear_surfaces()
 	var center: Vector3 = _use_target if _using else target
 	var radius: float = _used.radius if _using else current.radius
+	var allowed: bool = _using or (has_target and terrain.deformation.get_place_problem(
+			Vector2(center.x, center.z), radius).is_empty())
 	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	for i: int in RING_POINTS + 1:
 		var angle: float = TAU * i / RING_POINTS
 		var point: Vector3 = center + Vector3(cos(angle), 0.0, sin(angle)) * radius
 		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
 		point.y = (surface.height if surface != null else center.y) + 0.03
-		mesh.surface_set_color(VALID_COLOR if has_target or _using else BLOCKED_COLOR)
+		mesh.surface_set_color(VALID_COLOR if allowed else BLOCKED_COLOR)
 		mesh.surface_add_vertex(point)
 	mesh.surface_end()
 

@@ -51,7 +51,7 @@ size = Vector3(0.27, 0.5, 0.07)
 
 [node name="TestVehicle" type="RigidBody3D"]
 collision_layer = 2
-collision_mask = 7
+collision_mask = 15
 script = ExtResource("1_vehicle")
 
 [node name="Collision" type="CollisionShape3D" parent="."]

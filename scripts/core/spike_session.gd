@@ -19,7 +19,11 @@ const FALL_LIMIT_M: float = -10.0
 const EXIT_SPEED: float = 0.5
 ## Distancia al centro del vehículo para subir o mover carga.
 const VEHICLE_REACH_M: float = 2.8
-const TERRAIN_AND_VEHICLE_MASK: int = 3
+## Terreno, vehículo y obstáculos.
+const SOLID_MASK: int = 11
+## Distancia a la que la cámara de cada modo tiene lo que se mira.
+const DRIVING_VIEW_M: float = 6.0
+const WALKING_VIEW_M: float = 2.8
 const QUICK_SLOT: String = "quick"
 
 var mode: Mode = Mode.DRIVING
@@ -144,10 +148,13 @@ func set_mode(value: Mode) -> void:
 	match mode:
 		Mode.DRIVING:
 			_follow_camera.make_current()
+			terrain.set_clear_distance(DRIVING_VIEW_M)
 		Mode.WALKING:
 			player.camera.make_current()
+			terrain.set_clear_distance(WALKING_VIEW_M)
 		Mode.OBSERVING:
 			_observer_camera.make_current()
+			terrain.set_clear_distance(0.0)
 
 
 ## Devuelve false si no es seguro bajar.
@@ -322,6 +329,23 @@ func _update_shovel() -> void:
 	player.show_shovel(selected or not shovel.is_empty(), 0.0 if shovel.is_empty() else fill, color)
 
 
+## Una partida anterior puede tener al vehículo o al personaje donde ahora hay un árbol o
+## una roca. En ese caso se colocan en un sitio libre.
+func leave_obstacles() -> void:
+	var forward: Vector3 = -vehicle.global_basis.z
+	if terrain.obstacles.overlaps_box(_flatten(vehicle.global_position),
+			_flatten(forward).normalized(), Vector2(0.55, 1.4)):
+		respawn_vehicle()
+	if is_on_foot() and terrain.obstacles.find_nearest(_flatten(player.global_position), 0.1) != null:
+		var point: Vector3 = _find_exit_point()
+		if point.is_finite():
+			player.place(point, vehicle.global_rotation.y)
+
+
+func _flatten(point: Vector3) -> Vector2:
+	return Vector2(point.x, point.z)
+
+
 ## Punto libre junto al vehículo, o un vector no finito si no hay ninguno.
 func _find_exit_point() -> Vector3:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
@@ -334,7 +358,7 @@ func _find_exit_point() -> Vector3:
 		point.y = surface.height
 		var query := PhysicsShapeQueryParameters3D.new()
 		query.shape = player.get_shape()
-		query.collision_mask = TERRAIN_AND_VEHICLE_MASK
+		query.collision_mask = SOLID_MASK
 		# Algo elevado: el suelo irregular no debe contar como obstáculo.
 		query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 1.15)
 		if space.intersect_shape(query, 1).is_empty():

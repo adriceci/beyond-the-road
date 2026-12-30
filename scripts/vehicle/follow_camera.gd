@@ -13,6 +13,13 @@ const RECENTER_SPEED: float = 2.5
 ## Por debajo de esta velocidad (m/s) no vuelve, para poder mirar alrededor parado.
 const RECENTER_MIN_SPEED: float = 1.0
 const GROUND_CLEARANCE_M: float = 0.4
+const OBSTACLE_MASK: int = 8
+## Separación con el tronco o la roca que tapa el vehículo.
+const OBSTACLE_MARGIN_M: float = 0.4
+const MIN_DISTANCE_M: float = 2.2
+## Se acerca deprisa para no dejar de ver el vehículo y se aleja despacio.
+const APPROACH_SPEED: float = 14.0
+const RETREAT_SPEED: float = 1.8
 
 @export var target: RigidBody3D
 @export var terrain: TerrainWorld
@@ -24,6 +31,8 @@ var _heading: Vector3 = Vector3.FORWARD
 var _orbit_yaw: float = 0.0
 var _orbit_pitch: float = DEFAULT_PITCH
 var _idle_seconds: float = 0.0
+## Distancia actual al vehículo. Baja cuando algo lo tapa.
+var _distance: float = 0.0
 
 
 func _ready() -> void:
@@ -35,6 +44,7 @@ func snap() -> void:
 	_heading = _get_target_heading()
 	_orbit_yaw = 0.0
 	_orbit_pitch = DEFAULT_PITCH
+	_distance = distance
 	_place()
 
 
@@ -58,6 +68,9 @@ func _process(delta: float) -> void:
 		var weight: float = 1.0 - exp(-RECENTER_SPEED * delta)
 		_orbit_yaw = lerpf(_orbit_yaw, 0.0, weight)
 		_orbit_pitch = lerpf(_orbit_pitch, DEFAULT_PITCH, weight)
+	var free: float = _get_free_distance()
+	var speed: float = APPROACH_SPEED if free < _distance else RETREAT_SPEED
+	_distance = lerpf(_distance, free, 1.0 - exp(-speed * delta))
 	_place()
 
 
@@ -66,10 +79,30 @@ func _get_target_heading() -> Vector3:
 	return flat.normalized() if flat.length() > 0.1 else _heading
 
 
-func _place() -> void:
-	var focus: Vector3 = target.global_position + Vector3.UP * 0.8
+func _get_focus() -> Vector3:
+	return target.global_position + Vector3.UP * 0.8
+
+
+## Dirección del vehículo a la cámara.
+func _get_direction() -> Vector3:
 	var behind: Vector3 = -_heading.rotated(Vector3.UP, _orbit_yaw)
-	var place: Vector3 = focus + (behind * cos(_orbit_pitch) + Vector3.UP * sin(_orbit_pitch)) * distance
+	return behind * cos(_orbit_pitch) + Vector3.UP * sin(_orbit_pitch)
+
+
+## Distancia a la que ningún tronco ni roca tapa el vehículo.
+func _get_free_distance() -> float:
+	var focus: Vector3 = _get_focus()
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(focus, focus + _get_direction() * distance, OBSTACLE_MASK))
+	if hit.is_empty():
+		return distance
+	var point: Vector3 = hit["position"]
+	return maxf(focus.distance_to(point) - OBSTACLE_MARGIN_M, MIN_DISTANCE_M)
+
+
+func _place() -> void:
+	var focus: Vector3 = _get_focus()
+	var place: Vector3 = focus + _get_direction() * _distance
 	# No se mete bajo el suelo en cuestas o junto a montículos.
 	if terrain != null and terrain.service != null:
 		var surface: SurfaceSample = terrain.service.get_surface_sample(place)
