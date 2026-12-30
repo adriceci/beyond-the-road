@@ -202,6 +202,33 @@ func test_vehicle_boarding_rules() -> void:
 	await _finish()
 
 
+## Al bajar, el personaje salta de donde subió a la puerta. Ese salto no debe golpear el
+## vehículo, aunque se haya subido pegado a una esquina.
+func test_boarding_quickly_does_not_push_the_vehicle() -> void:
+	await _start()
+	var vehicle: TestVehicleController = _session.vehicle
+	var start: Vector3 = vehicle.global_position
+	for spot: Vector2 in [Vector2(-0.8, -1.65), Vector2(0.8, -1.65), Vector2(-0.8, 1.65), Vector2(0.8, 1.65),
+			Vector2(0.0, -1.75), Vector2(0.0, 1.75), Vector2(-0.9, 0.0), Vector2(0.9, 0.0)]:
+		_session.set_mode(SpikeSession.Mode.WALKING)
+		var point: Vector3 = vehicle.global_transform * Vector3(spot.x, 0.0, spot.y)
+		point.y = _height(point)
+		_session.player.place(point, 0.0)
+		await _wait(2)
+		var peak: float = 0.0
+		for i: int in 6:
+			if _session.mode == SpikeSession.Mode.WALKING:
+				check(_session.enter_vehicle(), "sube")
+			else:
+				check(_session.exit_vehicle(), "baja")
+			for tick: int in 3:
+				await tree.physics_frame
+				peak = maxf(peak, vehicle.linear_velocity.length())
+		check(peak < 0.3, "desde %s coge %.2f m/s" % [spot, peak])
+	check(vehicle.global_position.distance_to(start) < 0.1, "no se mueve del sitio")
+	await _finish()
+
+
 func test_cargo_changes_vehicle_mass() -> void:
 	await _start()
 	var empty: float = _session.vehicle.mass

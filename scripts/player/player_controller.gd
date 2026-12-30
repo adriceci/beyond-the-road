@@ -54,8 +54,19 @@ func set_active(active: bool) -> void:
 func place(ground: Vector3, yaw: float) -> void:
 	global_position = ground + Vector3.UP * 0.05
 	velocity = Vector3.ZERO
+	_teleport_body()
 	set_view(yaw, -0.45)
 	_model.rotation.y = yaw
+
+
+## Lleva el cuerpo físico a su sitio de golpe. Si no, el motor recorre el salto en un solo
+## paso, a cientos de m/s, y lanza lo que toque, como el vehículo del que se acaba de bajar.
+func _teleport_body() -> void:
+	var body: RID = get_rid()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_KINEMATIC)
+	reset_physics_interpolation()
 
 
 func set_view(yaw: float, pitch: float) -> void:
