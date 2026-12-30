@@ -150,6 +150,8 @@ func _get_detail() -> String:
 	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
 		return "Roca de %.0f kg, rota al %d %%" % [
 			tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)]
+	if tools.current.action == ToolDefinition.Action.BREAK and is_instance_valid(tools.aimed_stone):
+		return "Piedra de %.0f kg" % tools.aimed_stone.get_mass()
 	if tools.current.action == ToolDefinition.Action.EXTRACT and tools.aimed_obstacle != null:
 		var stump: Obstacle = tools.aimed_obstacle
 		if stump.can_dig_out():

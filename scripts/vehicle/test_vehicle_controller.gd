@@ -10,9 +10,9 @@ const GRAVITY: float = 9.8
 ## Parte del deslizamiento que se corrige en cada paso. Con 1 no queda margen frente
 ## a la interacción entre ruedas y suspensión.
 const TIRE_GAIN: float = 0.7
-## Terreno y madera suelta.
-const RAY_MASK: int = 17
-## Adherencia de un neumático sobre un tronco, sin unidad.
+## Terreno, madera suelta y piedras.
+const RAY_MASK: int = 17 | Stone.LAYER
+## Adherencia de un neumático sobre un tronco o una piedra, sin unidad.
 const WOOD_FRICTION: float = 0.6
 ## Rayos por rueda, repartidos a lo largo de su diámetro. Un solo rayo caería en
 ## huecos que una rueda real salva.
@@ -159,7 +159,8 @@ func _find_contact(wheel: VehicleWheel) -> float:
 			wheel.contact_point = point
 			wheel.contact_normal = hit["normal"]
 			wheel.on_wood = hit["collider"] is PhysicsBody3D \
-					and (hit["collider"] as PhysicsBody3D).collision_layer & WOOD_LAYER != 0
+					and (hit["collider"] as PhysicsBody3D).collision_layer & (WOOD_LAYER | Stone.LAYER) != 0
+			wheel.pressed = hit["collider"] as Node3D if wheel.on_wood else null
 	return deepest
 
 

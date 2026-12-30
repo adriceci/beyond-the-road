@@ -782,6 +782,7 @@ deposit={
 3d_physics/layer_4="Obstáculos"
 3d_physics/layer_5="Madera suelta"
 3d_physics/layer_6="Construcciones"
+3d_physics/layer_7="Piedras"
 
 [physics]
 

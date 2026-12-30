@@ -38,6 +38,9 @@ const PARALLEL_CHUNKS: int = 8
 ## Troncos que ya están caídos al empezar, cruzados de lado a lado y encajados en el
 ## suelo: X, Z, largo y radio.
 @export var fallen_trunks: Array[Vector4] = []
+## Piedras pequeñas por el camino de una región. Cada tramo: Z en que empieza, Z en que
+## acaba, cuántas y tamaño de la mayor respecto a una roca.
+@export var stone_stretches: Array[Vector4] = []
 
 var service: TerrainService
 var deformation: DeformationService
@@ -45,6 +48,10 @@ var materials: MaterialService
 var obstacles := ObstacleMap.new()
 ## Troncos caídos. Null si no hay bosque.
 var timber: Timber
+## Piedras pequeñas. Null si no hay bosque.
+var stones: Stones
+## Hunde lo que pisan las ruedas.
+var press: GroundPress
 
 ## Duración de la última actualización de malla y colisión, en ms.
 var last_refresh_ms: float = 0.0
@@ -106,6 +113,7 @@ func _start_build() -> void:
 	service = TerrainService.new(resolution, sample_spacing, palette)
 	deformation = DeformationService.new(service)
 	materials = MaterialService.new(service, deformation)
+	press = GroundPress.new(service, deformation)
 	_grid_mesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
 	_clutter = TerrainClutter.build(resolution)
 	if grass_per_cell > 0 and generator.grass_cover > 0.0:
@@ -180,10 +188,12 @@ func _prepare_chunk(i: int) -> void:
 ## Los troncos que estaban quietos notan que su suelo ha cambiado.
 func _wake_timber() -> void:
 	for id: Vector2i in _dirty_ids:
-		if timber != null and not timber.logs.is_empty():
+		if timber != null and not (timber.logs.is_empty() and stones.stones.is_empty()):
 			for region: Rect2i in _dirty_regions[id]:
 				var from: Vector2 = service.grid_to_world(region.position)
-				timber.wake(Rect2(from, Vector2(region.size) * sample_spacing))
+				var area := Rect2(from, Vector2(region.size) * sample_spacing)
+				timber.wake(area)
+				stones.settle(area)
 
 
 ## Devuelve null si el chunk no está cargado.
@@ -206,6 +216,11 @@ func plant(map: ObstacleMap) -> void:
 	deformation.obstacles = obstacles
 	deformation.timber = timber
 	_drop_trunks()
+	stones = Stones.new()
+	stones.name = "Stones"
+	add_child(stones)
+	stones.setup(service, _forest.log_material)
+	_scatter_stones()
 
 
 ## Deja el bosque como al empezar.
@@ -217,6 +232,13 @@ func reset_forest() -> void:
 	settle_forest()
 	timber.clear()
 	_drop_trunks()
+	_scatter_stones()
+
+
+func _scatter_stones() -> void:
+	stones.clear()
+	if generator is RegionGenerator:
+		stones.scatter(generator, stone_stretches)
 
 
 func _drop_trunks() -> void:
@@ -290,7 +312,22 @@ func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
 				rock.get_rock_mass(), material_id, RUBBLE_MOISTURE, true)
 		if not result.ok:
 			rock.state = Obstacle.State.INTACT
+	if rock.state == Obstacle.State.GONE:
+		# Todo lo arrancado acaba siendo grava: ya está contado en la masa de la roca.
+		for stone: Stone in stones.get_chips(rock):
+			stones.remove(stone)
+	else:
+		stones.chip(rock, point)
 	_forest.refresh_obstacle(rock)
+	return result
+
+
+## Convierte una piedra pequeña en su masa de material suelto.
+func break_stone(stone: Stone, material_id: int) -> MutationResult:
+	var result: MutationResult = deformation.deposit(Vector2(stone.position.x, stone.position.z),
+			stone.radius + RUBBLE_MARGIN_M, stone.get_mass(), material_id, RUBBLE_MOISTURE, true)
+	if result.ok:
+		stones.remove(stone)
 	return result
 
 

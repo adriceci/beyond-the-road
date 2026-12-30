@@ -48,6 +48,7 @@ world_id = "valley-1"
 generator = SubResource("Generator_1")
 forest_generator = SubResource("Forest_1")
 fallen_trunks = Array[Vector4]([Vector4(4, -132.8, 7.6, 0.36), Vector4(-5, -46.8, 4.4, 0.13), Vector4(27, -164.8, 4.4, 0.13)])
+stone_stretches = Array[Vector4]([Vector4(-4, -34, 22, 0.28), Vector4(-48, -80, 44, 0.38), Vector4(-97, -130, 50, 0.42), Vector4(-138, -170, 50, 0.44), Vector4(-184, -212, 46, 0.45), Vector4(-212, -266, 100, 0.46)])
 closed_border = true
 chunk_area = Rect2i(-2, -18, 5, 20)
 

@@ -27,6 +27,9 @@ var _travel: Dictionary[VehicleWheel, float] = {}
 var _slip: Dictionary[VehicleWheel, float] = {}
 var _ready_contacts: Array[WheelContact] = []
 var _ticks: int = 0
+## Piedras y troncos pisados desde la última vez, por su identificador, porque pueden
+## desaparecer antes: metros recorridos encima y último punto.
+var _pressed: Dictionary[int, Array] = {}
 
 
 func _ready() -> void:
@@ -47,12 +50,17 @@ func _physics_process(delta: float) -> void:
 func clear() -> void:
 	_open.clear()
 	_ready_contacts.clear()
+	_pressed.clear()
 
 
 func _accumulate(wheel: VehicleWheel, delta: float) -> void:
 	if wheel.grounded and wheel.on_wood and _open.has(wheel):
 		# La huella acaba donde empieza el tronco.
 		_close(wheel)
+	if wheel.grounded and wheel.on_wood and wheel.load_n > 0.0 and is_instance_valid(wheel.pressed):
+		var id: int = wheel.pressed.get_instance_id()
+		var so_far: float = _pressed[id][0] if _pressed.has(id) else 0.0
+		_pressed[id] = [so_far + wheel.ground_speed * delta, wheel.contact_point]
 	if not wheel.grounded or wheel.surface == null:
 		return
 	var slip_distance: float = wheel.slip.length() * delta
@@ -93,8 +101,21 @@ func _close(wheel: VehicleWheel) -> void:
 	_open.erase(wheel)
 
 
+## Hunde lo que se ha pisado. Cuenta el peso que toca a cada rueda y no los golpes, que
+## cambian mucho de un paso a otro.
+func _press() -> void:
+	var load_n: float = vehicle.mass * TestVehicleController.GRAVITY / vehicle.wheels.size()
+	for id: int in _pressed:
+		var body := instance_from_id(id) as Node3D
+		var total: Array = _pressed[id]
+		if body != null and not body.is_queued_for_deletion() and total[0] > 0.0:
+			terrain.press.press(body, total[1], load_n, total[0])
+	_pressed.clear()
+
+
 ## Aplica ya todo lo acumulado.
 func flush() -> void:
+	_press()
 	for wheel: VehicleWheel in _open.keys():
 		if _open[wheel].passes >= MIN_PASSES:
 			_close(wheel)

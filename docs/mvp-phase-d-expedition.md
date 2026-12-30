@@ -42,6 +42,7 @@ Un valle estrecho entre laderas, con la cabaña abajo y el refugio arriba. Un ca
 | 5. Barro largo | El peor tramo. El desvío es largo y pesado: una vaguada húmeda, una loma empinada y más piedras | Reparar, rodear, o intentarlo con poca carga |
 | 6. Subida final | Cuesta con piedras y tierra blanda | Elegir trazada o allanarla |
 
+- **Piedras pequeñas por todo el camino**, unas 300, menos en el barro y el derrumbe. Hay pocas y menudas a la salida, y más y mayores hacia el refugio. No cierran el paso: sacuden el vehículo y lo frenan, y se hunden al pisarlas. El pico las convierte en grava.
 - **Siempre se puede llegar sin reparar nada**, aunque sea más lento. Así nadie se queda bloqueado.
 - El camino ya no es una recta. El generador actual solo sabe hacer rectas, y esa es la parte nueva más delicada.
 - Los bordes se cierran con laderas y bosque denso, no con un muro invisible a la vista.
@@ -121,7 +122,7 @@ Los bordes se cierran con laderas. Como a pie se podían trepar, arriba hay adem
 
 La región tiene su propio archivo. **La partida actual no se toca ni se sobrescribe**, y se sigue abriendo en la zona de pruebas.
 
-Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8, a la 9 con el dinero y a la 10 con varios encargos a la vez.
+Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8, a la 9 con el dinero a la 10 con varios encargos a la vez y a la 11 con las piedras pequeñas.
 
 ## 5. Coste previsto
 

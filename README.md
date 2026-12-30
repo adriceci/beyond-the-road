@@ -34,6 +34,8 @@ Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre
 
 Al final del camino hay un tronco cruzado que el vehículo no puede pasar. Hay que cortarlo con la motosierra y apartar los trozos, a mano o empujándolos. También se puede abrir un atajo talando árboles.
 
+El camino está sembrado de piedras pequeñas que sacuden y frenan el vehículo. Las piedras y los troncos tumbados se hunden al pasarles por encima, más cuanto más cargado vaya.
+
 No se puede trabajar el suelo a menos de 0,6 m de un árbol, un tocón o una roca, ni debajo de un tronco: el círculo se pone rojo.
 
 Un tocón bajo se saca con la pala, manteniendo el clic unos 4 segundos. Tiene que quedar como mucho un 10 % del árbol; si es más alto, primero hay que rebajarlo con la motosierra.
@@ -61,7 +63,7 @@ A pie:
 | Tab | Ver los contratos aceptados, también al volante |
 | 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
 | 5 | Motosierra: corta un árbol, un tocón o un tronco justo por la línea |
-| 6 | Pico: abre un hueco en la roca donde está el círculo. Al romperse deja grava |
+| 6 | Pico: abre un hueco en la roca donde está el círculo. Lo picado salta como piedras y al romperse queda todo en grava |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también rueda al andar contra su costado |
 | Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |

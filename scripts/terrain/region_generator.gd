@@ -169,6 +169,11 @@ func is_muddy(point: Vector2) -> bool:
 	return _get_mud_at(place.x, place.y).x > DAMP_EDGE
 
 
+## Indica si un punto está cubierto por el derrumbe.
+func is_landslide(point: Vector2) -> bool:
+	return _get_landslide_depth(point) > 0.0
+
+
 ## Calcula el camino y el perfil. Hay que llamarla antes de repartir chunks entre hilos.
 func prepare() -> void:
 	if not _path.is_empty():

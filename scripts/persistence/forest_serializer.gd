@@ -1,7 +1,7 @@
 class_name ForestSerializer
 extends RefCounted
 ## Guarda lo que ha cambiado en el bosque: árboles talados, rocas golpeadas o rotas y
-## troncos sueltos. Lo que sigue intacto no se guarda.
+## troncos sueltos. Lo que sigue intacto no se guarda. Las piedras pequeñas, todas.
 ##
 ## Cada árbol se identifica por su sitio y no por su número, que cambiaría al retocar el
 ## reparto del bosque.
@@ -9,6 +9,7 @@ extends RefCounted
 ## Diferencia máxima entre el sitio guardado y el del árbol.
 const SAME_PLACE_M: float = 0.05
 const MAX_LOGS: int = 5000
+const MAX_STONES: int = 5000
 ## Con golpes muy cortos caben muchos en una roca, pero no más de 900.
 const MAX_HITS: int = 2000
 const MAX_CUTS: int = 500
@@ -30,7 +31,11 @@ static func capture(terrain: TerrainWorld) -> Dictionary:
 				"linear_velocity": wood.linear_velocity, "angular_velocity": wood.angular_velocity,
 				"resting": wood.sleeping or wood.stuck, "stuck": wood.stuck,
 				"cuts": wood.cuts.duplicate()})
-	return {"changed": changed, "logs": logs}
+	var stones: Array[Dictionary] = []
+	if terrain.stones != null:
+		for stone: Stone in terrain.stones.stones:
+			stones.append({"position": stone.position, "size": stone.size, "yaw": stone.yaw, "source": stone.source})
+	return {"changed": changed, "logs": logs, "stones": stones}
 
 
 ## Un diccionario vacío es válido: el bosque está como al principio.
@@ -58,7 +63,7 @@ static func is_valid(state: Variant) -> bool:
 	for entry: Variant in state["logs"]:
 		if not _is_valid_log(entry):
 			return false
-	return true
+	return _are_valid_stones(state.get("stones", []))
 
 
 static func restore(terrain: TerrainWorld, state: Dictionary) -> void:
@@ -85,6 +90,22 @@ static func restore(terrain: TerrainWorld, state: Dictionary) -> void:
 		wood.cuts = entry["cuts"].duplicate()
 		if entry["resting"] and not wood.stuck:
 			wood.rest_here()
+	# Una partida anterior a la versión 11 no las tiene: se quedan las del principio.
+	if state.has("stones"):
+		terrain.stones.clear()
+		for entry: Dictionary in state["stones"]:
+			terrain.stones.add(entry["position"], entry["size"], entry["yaw"], entry["source"])
+
+
+static func _are_valid_stones(stones: Variant) -> bool:
+	if not stones is Array or stones.size() > MAX_STONES:
+		return false
+	for entry: Variant in stones:
+		if not (entry is Dictionary and entry.get("position") is Vector3 and entry["position"].is_finite()
+				and entry.get("size") is float and entry["size"] > 0.01 and entry["size"] < 2.0
+				and entry.get("yaw") is float and is_finite(entry["yaw"]) and entry.get("source") is Vector2):
+			return false
+	return true
 
 
 static func _are_valid_cuts(cuts: Variant) -> bool:

@@ -66,11 +66,19 @@ Los árboles del bosque miden entre 24 y 40 cm de grosor, así que un tronco cru
 
 ### 3.4 Romper rocas
 
-El pico es la herramienta 6. Cada golpe abre un hueco en el punto señalado. Al terminar, la roca desaparece y su masa queda en el sitio como grava suelta. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
+El pico es la herramienta 6. Cada golpe abre un hueco en el punto señalado. Lo arrancado salta alrededor como piedras pequeñas, con su misma masa. Al terminar, la roca y sus piedras se vuelven grava suelta: exactamente la masa que tenía la roca. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
 
 Solo hay 9 rocas en el escenario: ayudan, pero no sustituyen al derrumbe.
 
-### 3.5 Marca de la zona de acción
+### 3.5 Lo que se pisa se hunde
+
+Una piedra pequeña o un tronco tumbado se hunden en el suelo cuando el vehículo les pasa por encima. La tierra que ocupaban se aparta alrededor, sin crear ni perder masa.
+
+- **Más peso, más hondo:** cuenta el vehículo con su carga. También se hunden más en suelo blando que en firme.
+- **No es de golpe:** hacen falta varias pasadas para llegar a su hondura, sobre todo en un tronco.
+- **Las rocas grandes no se hunden.** Siguen cerrando el paso y hay que picarlas o rodearlas.
+
+### 3.6 Marca de la zona de acción
 
 Cada herramienta enseña antes dónde va a actuar, y actúa exactamente ahí. Verde si se puede, rojo si no.
 
@@ -91,11 +99,11 @@ Cada herramienta enseña antes dónde va a actuar, y actúa exactamente ahí. Ve
 
 Tras completar un corte o romper una roca hace falta otro clic, para no empezar sin querer con el tocón.
 
-### 3.6 Trabajar el suelo cerca de un tronco
+### 3.7 Trabajar el suelo cerca de un tronco
 
 No se puede excavar, depositar, nivelar ni compactar debajo de un tronco o un trozo suelto. Primero hay que apartarlo. La pantalla dice por qué, como con los árboles.
 
-### 3.7 Cambios en el escenario
+### 3.8 Cambios en el escenario
 
 - **Atajo posible:** al lado de cada tramo de barro hay una fila de árboles que cierra el paso. Talando dos o tres se abre un camino más corto que el desvío.
 - **Un tronco grande cruzado** al final del camino, después del segundo tramo. Es demasiado grueso para pasarlo y sirve para aprender a despejar.

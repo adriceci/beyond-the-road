@@ -365,6 +365,50 @@ func _solve_wheel(job: WheelJob) -> void:
 	job.checked = _terrain.get_mutation_problem(mutation).is_empty()
 
 
+## Aplasta un rectángulo de suelo depth metros y aparta su tierra alrededor. No cambia la
+## masa total. half es la mitad del ancho (x) y del largo (y), que va según forward.
+func press(center: Vector2, forward: Vector2, half: Vector2, depth: float) -> MutationResult:
+	var spacing: float = _terrain.get_sample_spacing()
+	var mutation := TerrainMutation.new(TerrainMutation.Operation.WHEEL)
+	var rim: Array[TerrainColumn] = []
+	var rim_weights := PackedFloat64Array()
+	var rim_total: float = 0.0
+	var masses: Dictionary[MaterialDefinition, float] = {}
+	var waters: Dictionary[MaterialDefinition, float] = {}
+	for grid: Vector2i in _terrain.get_grids_in_box(center, forward, half + Vector2.ONE * (RIM_WIDTH_M + spacing)):
+		var offset: Vector2 = _terrain.grid_to_world(grid) - center
+		var out := Vector2(absf(offset.dot(forward.orthogonal())), absf(offset.dot(forward)))
+		var inside: float = _get_coverage(out.x, half.x, spacing) * _get_coverage(out.y, half.y, spacing)
+		var distance: float = (out - half).max(Vector2.ZERO).length() - spacing * 0.5
+		var column: TerrainColumn = _terrain.read_column(grid)
+		if column == null or (inside <= 0.0 and (distance <= 0.0 or distance >= RIM_WIDTH_M)):
+			continue
+		mutation.columns.append(column)
+		if inside <= 0.0:
+			rim.append(column)
+			rim_weights.append(sin(PI * distance / RIM_WIDTH_M))
+			rim_total += rim_weights[-1]
+			continue
+		# Puede haber una capa fina encima: se sigue con la de debajo.
+		var left: float = depth * inside
+		while left > 0.0001 and column.get_top() != null:
+			var before: float = column.get_height()
+			var material: MaterialDefinition = column.get_top().material
+			var mass: float = column.get_mass_in_top(left)
+			if mass <= 0.0:
+				break
+			waters[material] = waters.get(material, 0.0) + column.remove_mass(mass)
+			masses[material] = masses.get(material, 0.0) + mass
+			left -= before - column.get_height()
+	if masses.is_empty() or rim_total <= 0.0:
+		return MutationResult.failure("No hay suelo que apartar")
+	for i: int in rim.size():
+		for material: MaterialDefinition in masses:
+			rim[i].add_loose(material, masses[material] * rim_weights[i] / rim_total,
+					clampf(waters[material] / masses[material], 0.0, 1.0))
+	return _terrain.apply_mutation(mutation)
+
+
 ## Desmorona un material suelto donde la pendiente supera la que puede mantener. Empieza
 ## en un círculo y se extiende lo que haga falta. Solo mueve lo suelto: el suelo firme
 ## puede quedar en pared.

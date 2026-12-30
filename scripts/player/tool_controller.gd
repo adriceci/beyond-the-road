@@ -61,6 +61,8 @@ var has_target: bool = false
 ## Árbol o roca elegidos, si la herramienta actúa sobre ellos.
 var aimed_obstacle: Obstacle
 var aimed_log: WoodLog
+## Piedra pequeña elegida con el pico.
+var aimed_stone: Stone
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
 var aimed_normal: Vector3
@@ -81,6 +83,7 @@ var _use_obstacle: Obstacle
 ## El uso en curso es sobre un árbol, un tronco, una roca o un tocón, y no sobre el suelo.
 var _on_object: bool = false
 var _use_log: WoodLog
+var _use_stone: Stone
 var _use_duration: float = 1.0
 ## Parte del uso que ya se ha llevado al mundo.
 var _applied: float = 0.0
@@ -181,6 +184,7 @@ func _start(tool: ToolDefinition) -> void:
 	_use_target = aimed_point if on_object else target
 	_use_obstacle = aimed_obstacle
 	_use_log = aimed_log
+	_use_stone = aimed_stone
 	_use_duration = tool.duration * (LOG_CUT_TIME if tool.action == ToolDefinition.Action.SAW and (aimed_log != null
 			or aimed_obstacle.state == Obstacle.State.STUMP) else 1.0)
 	progress = 0.0
@@ -279,6 +283,9 @@ func _work_object() -> MutationResult:
 		return _succeed() if terrain.timber.dig_stump(_use_obstacle, progress, side) \
 				else MutationResult.failure(NO_TREE_MESSAGE)
 	if _used.action == ToolDefinition.Action.BREAK:
+		if is_instance_valid(_use_stone):
+			# Es pequeña: se rompe entera al terminar el golpe.
+			return _succeed() if progress < 1.0 else terrain.break_stone(_use_stone, RUBBLE_ID)
 		if _use_obstacle == null:
 			return MutationResult.failure(NO_ROCK_MESSAGE)
 		# El volumen del hueco crece con el tiempo.
@@ -358,7 +365,7 @@ func _get_problem(tool: ToolDefinition) -> String:
 			if not _using and aimed_obstacle == null:
 				return NO_TREE_MESSAGE
 		ToolDefinition.Action.BREAK:
-			if not _using and aimed_obstacle == null:
+			if not _using and aimed_obstacle == null and aimed_stone == null:
 				return NO_ROCK_MESSAGE
 	return ""
 
@@ -418,6 +425,7 @@ func _update_target() -> void:
 func _update_object() -> void:
 	aimed_obstacle = null
 	aimed_log = null
+	aimed_stone = null
 	var digging: bool = current.action == ToolDefinition.Action.EXTRACT
 	if terrain.timber == null or not (digging or current.needs_object()):
 		return
@@ -477,6 +485,24 @@ func _aim_at_rock(from: Vector3, forward: Vector3) -> void:
 			aimed_obstacle = rock
 			aimed_point = hit["position"]
 			aimed_normal = hit["normal"]
+	_aim_at_stone(from, forward, best)
+
+
+## Las piedras arrancadas de una roca no se eligen: se vuelven grava al acabar con ella.
+func _aim_at_stone(from: Vector3, forward: Vector3, best: float) -> void:
+	for stone: Stone in terrain.stones.stones:
+		var center: Vector3 = stone.global_position
+		if stone.is_chip() or not _is_near(_flatten(center), stone.radius):
+			continue
+		var near: Vector3 = from + forward * maxf((center - from).dot(forward), 0.0)
+		var miss: float = maxf(near.distance_to(center) - stone.radius, 0.0)
+		var score: float = from.distance_to(center) + miss * MISS_WEIGHT
+		if miss <= OBJECT_SNAP_M and score < best:
+			best = score
+			aimed_stone = stone
+			aimed_obstacle = null
+			aimed_point = center + Vector3.UP * Stone.ABOVE * stone.size
+			aimed_normal = Vector3.UP
 
 
 func _aim_at_wood(from: Vector3, forward: Vector3) -> void:
@@ -567,7 +593,7 @@ func _draw_marker() -> void:
 		_marker.draw_on_ground(center, tool.radius, terrain.service,
 				VALID_COLOR if allowed else BLOCKED_COLOR, eye)
 		return
-	var found: bool = aimed_obstacle != null or is_instance_valid(aimed_log)
+	var found: bool = aimed_obstacle != null or is_instance_valid(aimed_log) or is_instance_valid(aimed_stone)
 	if tool.action == ToolDefinition.Action.BREAK:
 		if found:
 			_marker.draw_circle(aimed_point, aimed_normal, tool.radius, VALID_COLOR, eye)
