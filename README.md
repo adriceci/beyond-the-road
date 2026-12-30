@@ -11,6 +11,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (en desarrollo)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
+- [Audio](docs/audio.md) (diseño aprobado, sin implementar)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
