@@ -45,6 +45,12 @@ func is_at_board(point: Vector3) -> bool:
 
 
 ## «de la cabaña», «del refugio».
+## Sin artículo y con mayúscula, como en un letrero.
+func get_short_name() -> String:
+	var short: String = display_name.substr(display_name.find(" ") + 1)
+	return short.left(1).to_upper() + short.substr(1)
+
+
 func get_name_with_of() -> String:
 	return "d" + display_name if display_name.begins_with("el ") else "de " + display_name
 

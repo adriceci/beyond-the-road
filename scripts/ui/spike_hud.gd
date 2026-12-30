@@ -38,9 +38,7 @@ var _rows: Array[LoadRow] = []
 @onready var _ring: WorkRing = %WorkRing
 @onready var _hint: HBoxContainer = %Hint
 @onready var _contract: VBoxContainer = %Contract
-@onready var _contract_title: Label = %ContractTitle
 @onready var _objective: Label = %Objective
-@onready var _portfolio_key: HBoxContainer = %PortfolioKey
 @onready var _mark: DestinationMark = %DestinationMark
 
 
@@ -50,8 +48,8 @@ func _ready() -> void:
 	_tool_glyph.move_child(glyph, 0)
 	_hint.add_child(HudStyle.make_label("Menú y controles", &"Outlined"))
 	_hint.add_child(InputGlyph.create("pause_menu"))
-	_portfolio_key.add_child(InputGlyph.create("portfolio"))
-	_portfolio_key.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
+	%PortfolioKey.add_child(InputGlyph.create("portfolio"))
+	%PortfolioKey.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
 	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
 	session.ready.connect(_create_rows)
 
@@ -102,42 +100,11 @@ func _update_contract(playing: bool) -> void:
 	if not _contract.visible:
 		return
 	var body: Node3D = session.player if session.is_on_foot() else session.vehicle
-	var target: Vector3 = place.zone.global_position
-	var here: Array[ContractDefinition] = session.get_active_for(place)
-	_portfolio_key.visible = not session.contracts.active.is_empty()
-	_contract_title.text = "Contratos" if here.is_empty() else _get_contract_lines()
-	var parked: bool = place.is_in_zone(session.vehicle.global_position)
-	if here.is_empty() or (parked and _can_hand_over(here)):
-		target = place.board.global_position
-		_objective.text = "Mira el tablón %s" % place.get_name_with_of()
-	elif parked:
-		# Ya se está donde hay que entregar, pero sin nada que entregar.
-		_mark.visible = false
-		_objective.text = "Consigue lo que falta para entregarlo aquí"
-		return
-	elif place.is_in_zone(body.global_position):
-		_objective.text = "Trae el vehículo a la zona marcada"
-	else:
-		var text: String = here[0].objective if session.contracts.active.size() == 1 \
-				else "Ve hasta %s" % place.display_name
-		_objective.text = "%s · %s" % [text, _format_distance(body.global_position, target)]
+	# Primero hay que dejar el vehículo en la zona; después, o para aceptar, ir al tablón.
+	var to_board: bool = session.contracts.active.is_empty() or place.is_in_zone(session.vehicle.global_position)
+	var target: Vector3 = place.board.global_position if to_board else place.zone.global_position
+	_objective.text = "%s · %s" % [place.get_short_name(), _format_distance(body.global_position, target)]
 	_mark.point_to(target, get_viewport().get_camera_3d())
-
-
-## Un encargo por línea, con lo que falta contando lo que ya va en el vehículo.
-func _get_contract_lines() -> String:
-	var lines := PackedStringArray()
-	for contract: ContractDefinition in session.contracts.active:
-		var missing: float = session.contracts.get_missing(contract) - session.get_deliverable(contract)
-		lines.append(contract.title if missing < 0.5 else "%s · Faltan %.0f kg" % [contract.title, missing])
-	return "\n".join(lines)
-
-
-func _can_hand_over(list: Array[ContractDefinition]) -> bool:
-	for contract: ContractDefinition in list:
-		if contract.required_kg <= 0.0 or session.get_deliverable(contract) > 0.0:
-			return true
-	return false
 
 
 ## De lejos se redondea: el número no tiene que bailar.

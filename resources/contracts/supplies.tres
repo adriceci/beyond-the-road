@@ -7,7 +7,6 @@ script = ExtResource("1_contract")
 contract_id = "supplies"
 title = "Suministros"
 description = "Lleva 300 kg de suministros en cajas al refugio. Te las cargamos aquí."
-objective = "Lleva los suministros al refugio"
 destination = "refuge"
 reward = 400
 required_kg = 300.0

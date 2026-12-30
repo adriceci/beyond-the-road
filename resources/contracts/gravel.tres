@@ -7,7 +7,6 @@ script = ExtResource("1_contract")
 contract_id = "gravel"
 title = "Grava para el refugio"
 description = "Entrega 500 kg de grava en el refugio. Vale la de cualquier sitio. La que gastes por el camino no se cobra."
-objective = "Lleva la grava al refugio"
 destination = "refuge"
 reward = 450
 repeatable = true

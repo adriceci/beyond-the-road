@@ -80,7 +80,7 @@ Se aceptan a pie, en el tablón de la cabaña:
 
 Sigue la regla del [HUD](hud.md): solo lo que sirve para decidir.
 
-- **Los encargos en curso, uno por línea, y lo siguiente:** qué hay que hacer y a qué distancia está el destino.
+- **El destino y su distancia**, con la tecla para ver los contratos. Los nombres de los encargos no se muestran: están en el portafolios.
 - **Una marca en el borde de la pantalla** hacia el destino, que desaparece al mirarlo de cerca.
 - El dinero disponible se ve en todo momento, arriba a la derecha. Lo pidió el usuario al probar D5.
 - Sin minimapa: el camino tiene que leerse en el propio terreno.

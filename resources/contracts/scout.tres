@@ -7,6 +7,5 @@ script = ExtResource("1_contract")
 contract_id = "scout"
 title = "Reconocer el camino"
 description = "Nadie ha subido al refugio desde el último temporal. Sube con el vehículo y comprueba si se puede llegar."
-objective = "Llega al refugio"
 destination = "refuge"
 reward = 150

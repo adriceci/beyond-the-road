@@ -26,7 +26,7 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 
 ## Encargos
 
-- **Arriba a la izquierda**, los encargos en curso y lo siguiente que hay que hacer: ir al destino, con su distancia, dejar el vehículo en la zona o mirar el tablón. En los de carga dice cuánto falta, contando lo que ya va en el vehículo. Si no queda nada pendiente, no se ve.
+- **Arriba a la izquierda**, solo el nombre del destino con su distancia y la tecla que abre el portafolios. Lo que falta por entregar se ve en el portafolios. Si no queda nada pendiente, no se ve.
 - **Marca en el borde** hacia el destino: arriba si está delante, a los lados si está a los lados y abajo si está detrás. Desaparece a menos de 40 m si se tiene a la vista.
 - **Tablón:** una hoja clavada por encargo (`contract_board.gd`). Al elegirla se amplía como lista de comprobación, y al aceptarla se arranca. Sigue abierto para aceptar o entregar varios seguidos. Se abre a pie con la tecla de interactuar y detiene el juego. Si el vehículo está más cerca que el tablón, la tecla sirve para subir.
 - **Portafolios** (`portfolio.gd`): se abre y se cierra con Tab, a pie o al volante, y detiene el juego. Enseña las hojas aceptadas; al elegir una, su lista y su progreso. Los puntos de la lista salen de `contract_step.gd`, que mira el estado del juego y no guarda nada.
