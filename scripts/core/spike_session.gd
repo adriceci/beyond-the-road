@@ -31,6 +31,9 @@ const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn
 
 ## Partida guardada de esta escena. Cada mundo tiene la suya.
 @export var save_slot: String = "quick"
+## Encargos, en el orden en que se ofrecen, y sitios donde se aceptan y se terminan.
+@export var contract_list: Array[ContractDefinition] = []
+@export var places: Array[Place] = []
 
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
@@ -40,6 +43,7 @@ var shovel: MaterialInventory
 ## Botón de herramienta que está pulsado, o vacío.
 var _tool_button: StringName = &""
 var saves := SaveGameService.new()
+var contracts := ContractBook.new()
 
 ## Modo al que se vuelve al dejar de observar.
 var _previous_mode: Mode = Mode.DRIVING
@@ -60,6 +64,7 @@ var _opening: bool = false
 @onready var carrier: LogCarrier = $LogCarrier
 @onready var hud: SpikeHud = $Hud
 @onready var menu: PauseMenu = $PauseMenu
+@onready var board: ContractBoard = $ContractBoard
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
@@ -86,6 +91,13 @@ func _ready() -> void:
 	menu.load_requested.connect(open_game.bind(save_slot))
 	menu.reset_requested.connect(respawn_vehicle)
 	menu.quit_requested.connect(quit_game)
+	contracts.contracts = contract_list
+	for place: Place in places:
+		place.settle(terrain.generator)
+	board.visibility_changed.connect(func() -> void: hud.visible = not board.visible)
+	board.accept_requested.connect(accept_contract)
+	board.abandon_requested.connect(abandon_contract)
+	board.complete_requested.connect(complete_contract)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 
@@ -157,7 +169,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mode == Mode.DRIVING:
 			exit_vehicle()
 		elif mode == Mode.WALKING:
-			enter_vehicle()
+			var place: Place = get_near_board()
+			if place != null:
+				board.open(place, self)
+			else:
+				enter_vehicle()
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
 		# Un clic recupera el ratón si se ha soltado al cambiar de ventana.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -252,6 +268,59 @@ func enter_vehicle() -> bool:
 
 func is_near_vehicle() -> bool:
 	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M
+
+
+## Sitio cuyo tablón se puede leer, o null. Si el vehículo está más cerca, tiene preferencia.
+func get_near_board() -> Place:
+	var feet: Vector3 = player.global_position
+	for place: Place in places:
+		if place.is_at_board(feet) and (not is_near_vehicle() or place.get_board_distance(feet)
+				< _flatten(feet).distance_to(_flatten(vehicle.global_position))):
+			return place
+	return null
+
+
+## Adónde hay que ir ahora: a terminar el encargo en curso o a aceptar uno. Null si no
+## queda nada que hacer.
+func get_destination() -> Place:
+	for place: Place in places:
+		if contracts.active != null and place.place_id == contracts.active.destination:
+			return place
+		if contracts.active == null and contracts.get_open() != null and place.gives_contracts:
+			return place
+	return null
+
+
+func accept_contract(contract: ContractDefinition) -> bool:
+	var place: Place = get_near_board()
+	if place == null or not place.gives_contracts or not contracts.accept(contract):
+		return false
+	hud.show_message("Encargo aceptado: %s" % contract.title)
+	return true
+
+
+func abandon_contract() -> bool:
+	var place: Place = get_near_board()
+	if place == null or not place.gives_contracts or not contracts.abandon():
+		return false
+	hud.show_message("Encargo abandonado")
+	return true
+
+
+## El encargo se termina en el tablón de su destino y con el vehículo en la zona.
+func can_complete_contract() -> bool:
+	var place: Place = get_near_board()
+	return place != null and contracts.active != null and place == get_destination() \
+			and place.is_in_zone(vehicle.global_position)
+
+
+func complete_contract() -> bool:
+	if not can_complete_contract():
+		return false
+	var title: String = contracts.active.title
+	contracts.complete()
+	hud.show_message("Encargo terminado: %s" % title)
+	return true
 
 
 ## Pasa hasta TRANSFER_KG entre la mochila y la carga.
@@ -501,17 +570,26 @@ func _update_shovel() -> void:
 	player.show_shovel(selected or not shovel.is_empty(), 0.0 if shovel.is_empty() else fill, color)
 
 
-## Una partida anterior puede tener al vehículo o al personaje donde ahora hay un árbol o
-## una roca. En ese caso se colocan en un sitio libre.
+## Una partida anterior puede tener al vehículo o al personaje donde ahora hay un árbol, una
+## roca o una construcción. En ese caso se colocan en un sitio libre.
 func leave_obstacles() -> void:
 	var forward: Vector3 = -vehicle.global_basis.z
 	if terrain.obstacles.overlaps_box(_flatten(vehicle.global_position),
-			_flatten(forward).normalized(), Vector2(0.55, 1.4)):
+			_flatten(forward).normalized(), Vector2(0.55, 1.4)) \
+			or _is_in_building(vehicle.global_position, 1.4):
 		respawn_vehicle()
-	if is_on_foot() and terrain.obstacles.find_nearest(_flatten(player.global_position), 0.1, true) != null:
+	if is_on_foot() and (_is_in_building(player.global_position, 0.3)
+			or terrain.obstacles.find_nearest(_flatten(player.global_position), 0.1, true) != null):
 		var point: Vector3 = _find_exit_point()
 		if point.is_finite():
 			player.place(point, vehicle.global_rotation.y)
+
+
+func _is_in_building(point: Vector3, margin: float) -> bool:
+	for place: Place in places:
+		if place.is_in_building(point, margin):
+			return true
+	return false
 
 
 func _flatten(point: Vector3) -> Vector2:

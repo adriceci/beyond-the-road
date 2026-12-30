@@ -24,6 +24,12 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 - **Carga** de la mochila y la pala, y la del vehículo si está cerca.
 - **Acciones posibles ahora**, con su tecla. Los clics se dibujan como un ratón con el botón en oscuro.
 
+## Encargos
+
+- **Arriba a la izquierda**, el encargo y lo siguiente que hay que hacer: ir al destino, con su distancia, dejar el vehículo en la zona o mirar el tablón. Si no queda nada pendiente, no se ve.
+- **Marca en el borde** hacia el destino: arriba si está delante, a los lados si está a los lados y abajo si está detrás. Desaparece a menos de 40 m si se tiene a la vista.
+- **Tablón:** se abre a pie con la tecla de interactuar y detiene el juego. Si el vehículo está más cerca que el tablón, la tecla sirve para subir.
+
 ## Menú de pausa
 
 Esc detiene el juego y lo abre. Cargar y salir piden confirmación. F5 y F9 siguen funcionando sin abrirlo.
@@ -43,6 +49,8 @@ Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y 
 | Color de cada material en las barras | `ui_color` en `resources/materials/` |
 | Icono de cada herramienta | `icon` en `resources/tools/` |
 | Herramienta de cada hueco | `tools` en el nodo `Tools` de `scenes/spike/terrain_spike.tscn` |
-| Colocación | `scenes/ui/hud.tscn` y `scenes/ui/pause_menu.tscn` |
+| Colocación | `scenes/ui/hud.tscn`, `scenes/ui/pause_menu.tscn` y `scenes/ui/contract_board.tscn` |
+| Texto y orden de los encargos | `resources/contracts/` y `contract_list` en `scenes/region/valley.tscn` |
+| Cabaña, refugio y tablón | `scenes/places/`; su sitio, en `scenes/region/valley.tscn` |
 
 La letra es Bahnschrift, incluida en Windows. En otros sistemas se usa una parecida.

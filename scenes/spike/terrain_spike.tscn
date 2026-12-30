@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=37 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -25,6 +25,7 @@
 [ext_resource type="Script" path="res://scripts/player/tool_marker.gd" id="33_marker"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="20_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="34_menu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/contract_board.tscn" id="35_board"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="22_forest"]
 
@@ -173,3 +174,5 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 session = NodePath("..")
 
 [node name="PauseMenu" parent="." instance=ExtResource("34_menu")]
+
+[node name="ContractBoard" parent="." instance=ExtResource("35_board")]

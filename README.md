@@ -22,9 +22,11 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 | MVP, fase B | Hierba, bosque y desvíos | Aprobada |
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
-| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: el valle ya se puede recorrer |
+| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: el primer encargo ya se puede jugar |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
+
+Los encargos se aceptan a pie, en el tablón de la cabaña. Para terminar el primero, sube al refugio, deja el vehículo en la zona pintada y mira su tablón.
 
 La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
@@ -65,7 +67,7 @@ A pie:
 | Q | Elegir qué material depositar o volcar |
 | F, G | Dejar material en el vehículo, cogerlo |
 | T | Volcar 100 kg detrás del vehículo |
-| E | Subir al vehículo |
+| E | Subir al vehículo o mirar el tablón, lo que esté más cerca |
 | Esc | Menú de pausa |
 
 Con la mochila llena aún se puede llevar una palada en las manos. Con la pala también llena no se puede excavar hasta depositar.

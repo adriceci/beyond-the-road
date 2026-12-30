@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "gravel"
+title = "Grava para el refugio"
+description = "Entrega 500 kg de grava en el refugio. Vale la de cualquier sitio."
+objective = "Lleva la grava al refugio"
+destination = "refuge"
+available = false

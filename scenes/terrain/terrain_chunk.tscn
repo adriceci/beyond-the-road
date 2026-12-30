@@ -21,6 +21,7 @@ shader = ExtResource("4_grass")
 script = ExtResource("1_chunk")
 
 [node name="Mesh" type="MeshInstance3D" parent="."]
+layers = 3
 material_override = SubResource("Material_1")
 
 [node name="Clutter" type="MultiMeshInstance3D" parent="."]

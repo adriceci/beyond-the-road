@@ -122,6 +122,14 @@ func get_height(point: Vector2) -> float:
 	return height + _get_wall_height(point) + _get_hill_height(point)
 
 
+## En los claros la hierba está pisada, para que se vean el tablón y la zona del vehículo.
+func _get_grass(point: Vector2, lane: float, mud: float, detour_distance: float) -> float:
+	var grass: float = super(point, lane, mud, detour_distance)
+	for clearing: Vector3 in clearings:
+		grass *= smoothstep(clearing.z * 0.6, clearing.z, point.distance_to(Vector2(clearing.x, clearing.y)))
+	return grass
+
+
 ## Recorrido del camino, con las curvas redondeadas.
 func get_road_path() -> PackedVector2Array:
 	prepare()

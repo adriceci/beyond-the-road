@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/action_list.gd" id="4_actions"]
 [ext_resource type="Script" path="res://scripts/ui/wheel_gauge.gd" id="5_gauge"]
 [ext_resource type="Script" path="res://scripts/ui/work_ring.gd" id="6_ring"]
+[ext_resource type="Script" path="res://scripts/ui/destination_mark.gd" id="7_mark"]
 
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -30,6 +31,39 @@ anchor_right = 0.5
 anchor_bottom = 0.5
 mouse_filter = 2
 script = ExtResource("6_ring")
+
+[node name="DestinationMark" type="Control" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("7_mark")
+
+[node name="Contract" type="VBoxContainer" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 40.0
+offset_top = 36.0
+offset_right = 40.0
+offset_bottom = 36.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="ContractTitle" type="Label" parent="Screen/Contract"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Outlined"
+theme_override_font_sizes/font_size = 17
+
+[node name="Objective" type="Label" parent="Screen/Contract"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Outlined"
+theme_override_font_sizes/font_size = 23
 
 [node name="Hint" type="HBoxContainer" parent="Screen"]
 unique_name_in_owner = true

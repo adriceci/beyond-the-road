@@ -1,0 +1,186 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/place.gd" id="1_place"]
+[ext_resource type="PackedScene" path="res://scenes/places/notice_board.tscn" id="2_board"]
+[ext_resource type="Texture2D" path="res://resources/ui/parking_zone.svg" id="3_zone"]
+
+[sub_resource type="BoxMesh" id="Box"]
+
+[sub_resource type="PrismMesh" id="Prism"]
+size = Vector3(1, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="WoodA"]
+albedo_color = Color(0.36, 0.25, 0.16, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="WoodB"]
+albedo_color = Color(0.43, 0.3, 0.19, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Dark"]
+albedo_color = Color(0.2, 0.14, 0.1, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Stone"]
+albedo_color = Color(0.42, 0.41, 0.38, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Roof"]
+albedo_color = Color(0.42, 0.19, 0.13, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Window"]
+albedo_color = Color(0.8, 0.6, 0.34, 1)
+roughness = 0.4
+emission_enabled = true
+emission = Color(1, 0.62, 0.25, 1)
+emission_energy_multiplier = 0.12
+
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(5.4, 5, 4.4)
+
+[node name="Cabin" type="Node3D"]
+script = ExtResource("1_place")
+place_id = "cabin"
+display_name = "la cabaña"
+gives_contracts = true
+footprint = Vector2(5.4, 4.4)
+
+[node name="Building" type="Node3D" parent="."]
+
+[node name="Base" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(5.4, 0, 0, 0, 1.5, 0, 0, 0, 4.4, 0, -0.5, 0)
+material_override = SubResource("Stone")
+mesh = SubResource("Box")
+
+[node name="Logs1" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(5, 0, 0, 0, 0.3, 0, 0, 0, 4, 0, 0.4, 0)
+material_override = SubResource("WoodA")
+mesh = SubResource("Box")
+
+[node name="Logs2" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(4.92, 0, 0, 0, 0.3, 0, 0, 0, 3.92, 0, 0.7, 0)
+material_override = SubResource("WoodB")
+mesh = SubResource("Box")
+
+[node name="Logs3" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(5, 0, 0, 0, 0.3, 0, 0, 0, 4, 0, 1, 0)
+material_override = SubResource("WoodA")
+mesh = SubResource("Box")
+
+[node name="Logs4" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(4.92, 0, 0, 0, 0.3, 0, 0, 0, 3.92, 0, 1.3, 0)
+material_override = SubResource("WoodB")
+mesh = SubResource("Box")
+
+[node name="Logs5" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(5, 0, 0, 0, 0.3, 0, 0, 0, 4, 0, 1.6, 0)
+material_override = SubResource("WoodA")
+mesh = SubResource("Box")
+
+[node name="Logs6" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(4.92, 0, 0, 0, 0.3, 0, 0, 0, 3.92, 0, 1.9, 0)
+material_override = SubResource("WoodB")
+mesh = SubResource("Box")
+
+[node name="Logs7" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(5, 0, 0, 0, 0.3, 0, 0, 0, 4, 0, 2.2, 0)
+material_override = SubResource("WoodA")
+mesh = SubResource("Box")
+
+[node name="Logs8" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(4.92, 0, 0, 0, 0.3, 0, 0, 0, 3.92, 0, 2.5, 0)
+material_override = SubResource("WoodB")
+mesh = SubResource("Box")
+
+[node name="CornerLeftFront" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.24, 0, 0, 0, 2.4, 0, 0, 0, 0.24, -2.5, 1.45, -2)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="CornerLeftBack" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.24, 0, 0, 0, 2.4, 0, 0, 0, 0.24, -2.5, 1.45, 2)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="CornerRightFront" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.24, 0, 0, 0, 2.4, 0, 0, 0, 0.24, 2.5, 1.45, -2)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="CornerRightBack" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.24, 0, 0, 0, 2.4, 0, 0, 0, 0.24, 2.5, 1.45, 2)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="Roof" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0, 0, 6, 0, 1.7, 0, -5.6, 0, 0, 0, 3.45, 0)
+material_override = SubResource("Roof")
+mesh = SubResource("Prism")
+
+[node name="Gable" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0, 0, 6.04, 0, 1.42, 0, -4.7, 0, 0, 0, 3.37, 0)
+material_override = SubResource("WoodA")
+mesh = SubResource("Prism")
+
+[node name="Chimney" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.7, 0, 0, 0, 2.2, 0, 0, 0, 0.7, 1.5, 3.9, 0.9)
+material_override = SubResource("Stone")
+mesh = SubResource("Box")
+
+[node name="ChimneyTop" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.84, 0, 0, 0, 0.14, 0, 0, 0, 0.84, 1.5, 5.03, 0.9)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="DoorFrame" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(1.15, 0, 0, 0, 2.05, 0, 0, 0, 0.12, -0.9, 1.25, -2)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="Door" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.9, 0, 0, 0, 1.9, 0, 0, 0, 0.1, -0.9, 1.2, -2.05)
+material_override = SubResource("WoodB")
+mesh = SubResource("Box")
+
+[node name="WindowFrame" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(1.2, 0, 0, 0, 0.95, 0, 0, 0, 0.12, 1.1, 1.6, -2)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="WindowLeft" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.46, 0, 0, 0, 0.72, 0, 0, 0, 0.06, 0.83, 1.6, -2.05)
+material_override = SubResource("Window")
+mesh = SubResource("Box")
+
+[node name="WindowRight" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.46, 0, 0, 0, 0.72, 0, 0, 0, 0.06, 1.37, 1.6, -2.05)
+material_override = SubResource("Window")
+mesh = SubResource("Box")
+
+[node name="SideFrame" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.12, 0, 0, 0, 0.95, 0, 0, 0, 1.2, 2.5, 1.6, 0)
+material_override = SubResource("Dark")
+mesh = SubResource("Box")
+
+[node name="SideWindow" type="MeshInstance3D" parent="Building"]
+transform = Transform3D(0.06, 0, 0, 0, 0.72, 0, 0, 0, 0.96, 2.55, 1.6, 0)
+material_override = SubResource("Window")
+mesh = SubResource("Box")
+
+[node name="Body" type="StaticBody3D" parent="Building"]
+collision_layer = 40
+collision_mask = 0
+
+[node name="Collision" type="CollisionShape3D" parent="Building/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+shape = SubResource("Shape")
+
+[node name="Board" parent="." instance=ExtResource("2_board")]
+
+[node name="Zone" type="Decal" parent="."]
+size = Vector3(4.5, 3, 8)
+texture_albedo = ExtResource("3_zone")
+upper_fade = 0.1
+lower_fade = 0.1
+cull_mask = 2

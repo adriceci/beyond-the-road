@@ -18,6 +18,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"chunks": chunks,
 		"inventories": inventories,
 		"forest": ForestSerializer.capture(session.terrain),
+		"contracts": session.contracts.to_dictionary(),
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -92,6 +93,8 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 
 	if not ForestSerializer.is_valid(state.get("forest")):
 		return "El bosque guardado no es válido"
+	if not session.contracts.is_valid(state.get("contracts")):
+		return "Los encargos guardados no son válidos"
 
 	return ""
 
@@ -114,6 +117,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	ForestSerializer.restore(terrain, state["forest"])
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
+	session.contracts.restore(state["contracts"])
 	var body: TestVehicleController = session.vehicle
 	body.chassis_mass = vehicle["chassis_mass"]
 	body.set_cargo_mass(session.cargo.get_total_mass())
@@ -123,7 +127,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.leave_obstacles()
 
 
-## Huella del terreno, los inventarios y el bosque, para comparar dos estados.
+## Huella del terreno, los inventarios, el bosque y los encargos, para comparar dos estados.
 static func get_digest(state: Dictionary) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
@@ -133,4 +137,5 @@ static func get_digest(state: Dictionary) -> String:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	context.update(var_to_bytes(state["forest"]))
+	context.update(var_to_bytes(state["contracts"]))
 	return context.finish().hex_encode()

@@ -3,7 +3,7 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-const CURRENT: int = 7
+const CURRENT: int = 8
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -26,6 +26,9 @@ static func migrate(state: Dictionary, version: int) -> String:
 		return "El bosque guardado no es válido"
 	if version < 7 and not _add_half_cuts(state):
 		return "El bosque guardado no es válido"
+	if version < 8:
+		# Versión 8: los encargos. Ninguno aceptado ni hecho.
+		state["contracts"] = {"active": "", "done": PackedStringArray()}
 	return ""
 
 

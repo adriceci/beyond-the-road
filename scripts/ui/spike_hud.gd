@@ -37,6 +37,10 @@ var _rows: Array[LoadRow] = []
 @onready var _gauge: WheelGauge = %WheelGauge
 @onready var _ring: WorkRing = %WorkRing
 @onready var _hint: HBoxContainer = %Hint
+@onready var _contract: VBoxContainer = %Contract
+@onready var _contract_title: Label = %ContractTitle
+@onready var _objective: Label = %Objective
+@onready var _mark: DestinationMark = %DestinationMark
 
 
 func _ready() -> void:
@@ -69,6 +73,7 @@ func _process(delta: float) -> void:
 	_message.visible = _message_left > 0.0
 	_hint_left -= delta
 	_hint.visible = _hint_left > 0.0
+	_update_contract(walking or driving)
 	_update_loads(walking, driving)
 	_actions.show_actions(_get_actions())
 	_drive.visible = driving
@@ -79,6 +84,36 @@ func _process(delta: float) -> void:
 	_detail.visible = false
 	if walking:
 		_update_tool()
+
+
+## Qué hay que hacer ahora y dónde. Observando no se ve: ahí mandan los datos técnicos.
+func _update_contract(playing: bool) -> void:
+	var place: Place = session.get_destination()
+	_contract.visible = playing and place != null
+	_mark.visible = _contract.visible
+	if not _contract.visible:
+		return
+	var body: Node3D = session.player if session.is_on_foot() else session.vehicle
+	var target: Vector3 = place.zone.global_position
+	var active: ContractDefinition = session.contracts.active
+	_contract_title.text = active.title if active != null else "Encargos"
+	if active == null:
+		target = place.board.global_position
+		_objective.text = "Mira el tablón %s" % place.get_name_with_of()
+	elif not place.is_in_zone(body.global_position) and not place.is_in_zone(session.vehicle.global_position):
+		_objective.text = "%s · %s" % [active.objective, _format_distance(body.global_position, target)]
+	elif not place.is_in_zone(session.vehicle.global_position):
+		_objective.text = "Trae el vehículo a la zona marcada"
+	else:
+		target = place.board.global_position
+		_objective.text = "Mira el tablón %s" % place.get_name_with_of()
+	_mark.point_to(target, get_viewport().get_camera_3d())
+
+
+## De lejos se redondea: el número no tiene que bailar.
+func _format_distance(from: Vector3, to: Vector3) -> String:
+	var meters: float = Vector2(from.x, from.z).distance_to(Vector2(to.x, to.z))
+	return "%d m" % (roundi(meters / 10.0) * 10 if meters > 50.0 else roundi(meters))
 
 
 func _update_loads(walking: bool, driving: bool) -> void:
@@ -176,5 +211,8 @@ func _get_actions() -> Array[PackedStringArray]:
 			if session.pack.get_free_capacity() > 0.0:
 				rows.append(PackedStringArray(["Coger del vehículo", "unload_cargo"]))
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
-		rows.append(PackedStringArray(["Subir", "interact"]))
+		if session.get_near_board() == null:
+			rows.append(PackedStringArray(["Subir", "interact"]))
+	if session.get_near_board() != null:
+		rows.append(PackedStringArray(["Mirar el tablón", "interact"]))
 	return rows

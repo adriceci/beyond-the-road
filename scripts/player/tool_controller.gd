@@ -407,10 +407,11 @@ func _update_target() -> void:
 	if not has_target:
 		return
 	target.y = surface.height
-	# No se trabaja debajo del vehículo.
-	var above: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(
-			target + Vector3.UP * 3.0, target + Vector3.UP * 0.02, VEHICLE_MASK))
-	has_target = above.is_empty()
+	# No se trabaja debajo del vehículo ni dentro de una construcción.
+	var above := PhysicsRayQueryParameters3D.create(target + Vector3.UP * 3.0,
+			target + Vector3.UP * 0.02, VEHICLE_MASK | Place.BUILDING_LAYER)
+	above.hit_from_inside = true
+	has_target = space.intersect_ray(above).is_empty()
 
 
 ## Busca lo que se quiere cortar o picar y el punto exacto: el que está bajo el cursor.

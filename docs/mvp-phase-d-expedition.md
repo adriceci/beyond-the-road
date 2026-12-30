@@ -1,7 +1,7 @@
 # MVP, fase D — Primera expedición
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada. Etapas D1, D2 y D3 hechas.  
+**Estado:** Aprobada. Etapas D1 a D4 hechas.  
 **Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
 
 ## 1. Objetivo
@@ -49,6 +49,11 @@ Un valle estrecho entre laderas, con la cabaña abajo y el refugio arriba. Un ca
 ### 3.2 La cabaña y el refugio
 
 Dos construcciones sencillas, solo por fuera. Cada una tiene un tablón de encargos o de entrega y una zona para el vehículo. No se entra en ellas.
+
+- La zona está pintada en el suelo. La de la cabaña es también el punto de salida.
+- Un encargo se termina a pie, en el tablón del refugio y con el vehículo dentro de la zona.
+- No se puede cavar ni depositar dentro de las construcciones.
+- La hierba de los dos claros está pisada, para que se vean el tablón y la zona.
 
 ### 3.3 Los encargos
 
@@ -143,6 +148,8 @@ Medido hoy con el código actual, agrandando la zona de prueba. El PC estaba ocu
 | Cargar una partida | 6,4 s con la ventana parada | 1,8 s con avance |
 
 El suelo sin tocar repite los mismos valores en miles de muestras. Ahora se calculan una vez y se copian; eso es casi todo lo que se gana al cargar.
+
+**Tras D4** ya se juega entero el primer encargo. Los otros dos se ven en el tablón, cerrados: necesitan las cajas, la entrega parcial y el cobro de D5.
 
 ## 6. Etapas
 
