@@ -121,6 +121,104 @@ func test_c09_ground_under_logs_is_protected() -> void:
 	await _close()
 
 
+## C-04 y C-03: los trozos suman lo mismo, y un árbol apoyado baja al volver a cortarlo.
+func test_c04_cutting_keeps_length_and_mass() -> void:
+	await _open()
+	var timber: Timber = _session.terrain.timber
+	var ground: float = _session.terrain.service.get_surface_sample(Vector3(0, 0, 5)).height
+	var whole: WoodLog = timber.add_log(Obstacle.Kind.WIDE_FIR, 1.2, 4.3, true,
+			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, ground + 0.3, 5)))
+	await _wait_until_still(whole)
+	var mass: float = whole.mass
+	for i: int in 8:
+		for wood: WoodLog in timber.logs.duplicate():
+			timber.cut(wood, wood.get_ends()[0])
+	var length: float = 0.0
+	var total: float = 0.0
+	for wood: WoodLog in timber.logs:
+		length += wood.length
+		total += wood.mass
+		check(wood.length <= Timber.MIN_CUT_M and wood.length >= Timber.MIN_PIECE_M,
+				"trozo de %.2f m" % wood.length)
+		check(wood.mass <= LogCarrier.MAX_MASS_KG and not wood.has_branches, "se puede arrastrar")
+	check_near(length, 4.3, 0.001, "longitud total")
+	check_near(total, mass, 0.05, "masa total")
+	await TerrainFixture.wait_ticks(tree, 240)
+	for wood: WoodLog in timber.logs:
+		check(wood.sleeping and wood.position.distance_to(Vector3(0, ground, 5)) < 4.0, "quedan quietos")
+	await _close()
+
+
+func test_c03_a_leaning_tree_comes_down_when_cut() -> void:
+	var world: TerrainWorld = await _spawn_with_tree(Vector2(0, -2.2))
+	var ground: float = world.service.get_surface_sample(Vector3.ZERO).height
+	# Apoyado en el árbol que queda en pie.
+	var tilt: float = -deg_to_rad(40.0)
+	var axis := Vector3(0, cos(tilt), sin(tilt))
+	var wood: WoodLog = world.timber.add_log(Obstacle.Kind.SLIM_FIR, 1.0, 3.6, true,
+			Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, ground + 0.12, 0) + axis * 1.8))
+	await _wait_until_still(wood)
+	var cuts: int = 0
+	while wood.length >= Timber.MIN_CUT_M and cuts < 5:
+		var pieces: Array[WoodLog] = world.timber.cut(wood, wood.get_ends()[0])
+		cuts += 1
+		wood = pieces[1]
+		for piece: WoodLog in pieces:
+			await _wait_until_still(piece)
+	for piece: WoodLog in world.timber.logs:
+		check(piece.position.y < ground + 0.9, "ha bajado: %.2f m" % (piece.position.y - ground))
+	await TerrainFixture.free_nodes(tree, [world])
+
+
+## C-05.
+func test_c05_pieces_can_be_dragged_but_trunks_cannot() -> void:
+	await _open()
+	var timber: Timber = _session.terrain.timber
+	var service: TerrainService = _session.terrain.service
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	var ground: float = service.get_surface_sample(Vector3(0, 0, 6)).height
+	_session.player.place(Vector3(0, ground, 6), 0.0)
+	var lying := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, ground + 0.2, 5))
+	var trunk: WoodLog = timber.add_log(Obstacle.Kind.SLIM_FIR, 1.0, 3.6, true, lying)
+	await _wait_until_still(trunk)
+	check(not _session.carrier.grab(), "un tronco entero no")
+	timber.clear()
+	var piece: WoodLog = timber.add_log(Obstacle.Kind.SLIM_FIR, 1.35, 1.2, false, lying)
+	await _wait_until_still(piece)
+	check(_session.carrier.grab(), "un trozo sí")
+	Input.action_press("move_forward")
+	await TerrainFixture.wait_ticks(tree, 180)
+	Input.action_release("move_forward")
+	var walked: float = 6.0 - _session.player.position.z
+	check(walked > 2.0 and walked < 4.5, "se camina despacio: %.2f m en 3 s" % walked)
+	check(_session.carrier.is_holding() and piece.position.z < _session.player.position.z - 0.4, "lo lleva delante")
+	_session.carrier.release()
+	await _wait_until_still(piece)
+	check(piece.sleeping and piece.position.z < 4.0, "se queda donde se suelta: z = %.2f" % piece.position.z)
+	check(_session.player.speed_factor == 1.0, "vuelve a andar normal")
+	await _close()
+
+
+## El vehículo aparta un trozo suelto sin quedarse parado.
+func test_vehicle_gets_past_loose_pieces() -> void:
+	var world: TerrainWorld = await _spawn_with_tree(Vector2(6, 6))
+	var ground: float = world.service.get_surface_sample(Vector3.ZERO).height
+	for angle: float in [0.0, 0.8]:
+		var wood: WoodLog = world.timber.add_log(Obstacle.Kind.SLIM_FIR, 1.3, 1.2, false, Transform3D(
+				Basis(Vector3.UP, angle) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.2, ground + 0.22, 0)))
+		await _wait_until_still(wood)
+		var vehicle: TestVehicleController = await TerrainFixture.spawn_vehicle(tree, world, Vector2(0, 5))
+		vehicle.throttle = 1.0
+		var ticks: int = 0
+		while ticks < 420 and vehicle.position.z > -4.0:
+			await tree.physics_frame
+			ticks += 1
+		check(vehicle.position.z <= -4.0, "pasa: z = %.2f" % vehicle.position.z)
+		world.timber.clear()
+		await TerrainFixture.free_nodes(tree, [vehicle])
+	await TerrainFixture.free_nodes(tree, [world])
+
+
 func _open() -> void:
 	_session = (load(SPIKE) as PackedScene).instantiate()
 	tree.root.add_child(_session)

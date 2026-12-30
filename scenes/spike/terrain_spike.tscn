@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -20,6 +20,7 @@
 [ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="18_compactor"]
 [ext_resource type="Resource" path="res://resources/tools/rake.tres" id="19_rake"]
 [ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="30_saw"]
+[ext_resource type="Script" path="res://scripts/player/log_carrier.gd" id="31_carrier"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="20_hud"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="22_forest"]
@@ -122,6 +123,11 @@ terrain = NodePath("../Terrain")
 [node name="Ring" type="MeshInstance3D" parent="Tools"]
 material_override = SubResource("RingMaterial_1")
 cast_shadow = 0
+
+[node name="LogCarrier" type="Node" parent="." node_paths=PackedStringArray("player", "terrain")]
+script = ExtResource("31_carrier")
+player = NodePath("../TestPlayer")
+terrain = NodePath("../Terrain")
 
 [node name="FollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target", "terrain")]
 script = ExtResource("11_follow")

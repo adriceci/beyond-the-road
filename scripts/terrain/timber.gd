@@ -16,6 +16,12 @@ const FALL_MARGIN_M: float = 0.2
 const OUTSIDE_PENALTY_M: float = 100.0
 ## Lo que puede deslizarse de lado al caer sin salirse del mundo.
 const EDGE_MARGIN_M: float = 1.0
+## Largo de los trozos que se cortan.
+const PIECE_M: float = 1.2
+## Lo que quede de un tronco debe medir al menos esto. Si no, se corta por la mitad.
+const MIN_PIECE_M: float = 0.5
+## Un trozo más corto ya no se corta.
+const MIN_CUT_M: float = 1.3
 
 var logs: Array[WoodLog] = []
 
@@ -46,6 +52,26 @@ func fell(obstacle: Obstacle, direction: Vector2) -> WoodLog:
 	fallen.angular_velocity = spin
 	fallen.linear_velocity = spin.cross(Vector3.UP * fallen.length * 0.5)
 	return fallen
+
+
+## Separa un trozo del extremo más cercano a point. Devuelve los dos trozos, o una lista
+## vacía si el tronco es demasiado corto.
+func cut(wood: WoodLog, point: Vector3) -> Array[WoodLog]:
+	var pieces: Array[WoodLog] = []
+	if wood.length < MIN_CUT_M:
+		return pieces
+	var piece: float = PIECE_M if wood.length - PIECE_M >= MIN_PIECE_M else wood.length * 0.5
+	var axis: Vector3 = wood.global_basis.y
+	var at_base: bool = (point - wood.global_position).dot(axis) < 0.0
+	var first: float = piece if at_base else wood.length - piece
+	var base: Vector3 = wood.get_ends()[0]
+	logs.erase(wood)
+	remove_child(wood)
+	wood.queue_free()
+	for part: Vector2 in [Vector2(0.0, first), Vector2(first, wood.length - first)]:
+		pieces.append(add_log(wood.kind, wood.tree_scale, part.y, false, Transform3D(
+				wood.basis, base + axis * (part.x + part.y * 0.5))))
+	return pieces
 
 
 ## Dirección cercana a la pedida con más sitio libre para que el árbol llegue al suelo.

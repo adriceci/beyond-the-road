@@ -42,6 +42,7 @@ var _previous_mode: Mode = Mode.DRIVING
 @onready var tools: ToolController = $Tools
 @onready var vehicle_spawn: Marker3D = $VehicleSpawn
 @onready var wheel_deformation: WheelDeformationSystem = $WheelDeformation
+@onready var carrier: LogCarrier = $LogCarrier
 @onready var hud: SpikeHud = $Hud
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
@@ -63,6 +64,7 @@ func _ready() -> void:
 	shovel.changed.connect(_update_shovel)
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
+	carrier.message_changed.connect(hud.show_message)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 
@@ -77,7 +79,9 @@ func _physics_process(_delta: float) -> void:
 			player.move_input = Input.get_vector(
 					"move_left", "move_right", "move_forward", "move_back")
 			player.running = Input.is_action_pressed("run")
-			if Input.is_action_pressed("use_tool"):
+			if carrier.is_holding():
+				pass
+			elif Input.is_action_pressed("use_tool"):
 				tools.start_use()
 			elif Input.is_action_pressed("deposit"):
 				tools.start_deposit()
@@ -121,6 +125,8 @@ func _handle_walking_input(event: InputEvent) -> void:
 		select_next_material()
 	elif event.is_action_pressed("dump_cargo"):
 		dump_cargo()
+	elif event.is_action_pressed("drag_log") and not tools.is_using():
+		carrier.toggle()
 	for i: int in tools.tools.size():
 		if event.is_action_pressed("tool_%d" % (i + 1)):
 			tools.select(i)
@@ -131,6 +137,7 @@ func set_mode(value: Mode) -> void:
 	if value == Mode.OBSERVING and mode != Mode.OBSERVING:
 		_previous_mode = mode
 	mode = value
+	carrier.release()
 	vehicle.throttle = 0.0
 	vehicle.steering = 0.0
 	vehicle.brake = 0.0 if mode == Mode.DRIVING else 1.0

@@ -21,7 +21,10 @@ const RING_POINTS: int = 32
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
-const NO_TREE_MESSAGE: String = "Apunta a un árbol"
+const NO_TREE_MESSAGE: String = "Apunta a un árbol o a un tronco caído"
+const SHORT_LOG_MESSAGE: String = "Este trozo ya es pequeño. Pulsa X para arrastrarlo"
+## Tiempo de cortar un tronco caído respecto a talar un árbol.
+const LOG_CUT_TIME: float = 0.5
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -55,6 +58,7 @@ var _use_target: Vector3
 var _used: ToolDefinition
 var _use_obstacle: Obstacle
 var _use_log: WoodLog
+var _use_duration: float = 1.0
 var _message: String = ""
 
 @onready var _ring: MeshInstance3D = $Ring
@@ -112,6 +116,7 @@ func _start(tool: ToolDefinition) -> void:
 	_use_target = aimed_point if tool.needs_object() else target
 	_use_obstacle = aimed_obstacle
 	_use_log = aimed_log
+	_use_duration = tool.duration * (LOG_CUT_TIME if aimed_log != null and tool.needs_object() else 1.0)
 	progress = 0.0
 	player.using_tool = true
 
@@ -125,7 +130,7 @@ func _physics_process(delta: float) -> void:
 	if not _using:
 		_update_object()
 	if _using:
-		progress += delta / _used.duration
+		progress += delta / _use_duration
 		if progress >= 1.0:
 			_finish_use()
 	_draw_ring()
@@ -170,12 +175,21 @@ func _execute(center: Vector2) -> MutationResult:
 			return terrain.deformation.level(center, _used.radius, _used.strength)
 
 
-## Usa la herramienta sobre el árbol elegido al empezar.
+## Usa la herramienta sobre el árbol o el tronco elegidos al empezar.
 func _work_object() -> MutationResult:
+	if is_instance_valid(_use_log):
+		if terrain.timber.cut(_use_log, _use_target).is_empty():
+			return MutationResult.failure(SHORT_LOG_MESSAGE)
+		return _succeed()
 	if _use_obstacle == null or _use_obstacle.state != Obstacle.State.INTACT:
 		return MutationResult.failure(NO_TREE_MESSAGE)
 	var feet := Vector2(player.global_position.x, player.global_position.z)
 	terrain.timber.fell(_use_obstacle, _use_obstacle.position - feet)
+	return _succeed()
+
+
+## Resultado de una acción que no cambia el suelo.
+func _succeed() -> MutationResult:
 	var result := MutationResult.new()
 	result.ok = true
 	return result
@@ -191,7 +205,9 @@ func _get_problem(tool: ToolDefinition) -> String:
 			if get_deposit_material() == 0:
 				return "No llevas material"
 		ToolDefinition.Action.SAW:
-			if aimed_obstacle == null:
+			if not _using and is_instance_valid(aimed_log):
+				return SHORT_LOG_MESSAGE if aimed_log.length < Timber.MIN_CUT_M else ""
+			if not _using and aimed_obstacle == null:
 				return NO_TREE_MESSAGE
 	return ""
 
@@ -266,7 +282,17 @@ func _update_object() -> void:
 		point = hit["position"]
 		reach = 0.3
 	var place := Vector2(point.x, point.z)
-	aimed_obstacle = _find_obstacle(place, reach)
+	if not hit.is_empty() and reach < OBJECT_SNAP_M and hit["collider"] is WoodLog:
+		aimed_log = hit["collider"]
+	else:
+		aimed_obstacle = _find_obstacle(place, reach)
+		var near: float = reach if aimed_obstacle == null \
+				else aimed_obstacle.position.distance_to(place) - aimed_obstacle.radius
+		aimed_log = terrain.timber.find_nearest(place, near)
+	if aimed_log != null:
+		aimed_obstacle = null
+		var ends: PackedVector3Array = aimed_log.get_ends()
+		aimed_point = Geometry3D.get_closest_point_to_segment(point, ends[0], ends[1])
 	if aimed_obstacle != null:
 		aimed_point = Vector3(aimed_obstacle.position.x, 0.0, aimed_obstacle.position.y)
 		aimed_point.y = terrain.service.get_surface_sample(aimed_point).height

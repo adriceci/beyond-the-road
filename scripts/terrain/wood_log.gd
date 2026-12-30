@@ -19,6 +19,8 @@ var length: float
 var radius: float
 ## Conserva las ramas hasta el primer corte.
 var has_branches: bool
+## Lo lleva el personaje, que decide su movimiento.
+var held: bool = false
 
 var _moving: float = 0.0
 var _resting: float = 0.0
@@ -64,7 +66,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if sleeping or freeze:
+	if sleeping or held:
 		return
 	_moving += delta
 	var strain: float = maxf(_moving - FREE_SECONDS, 0.0)

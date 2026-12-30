@@ -19,6 +19,8 @@ var move_input: Vector2 = Vector2.ZERO
 var running: bool = false
 ## Mientras usa una herramienta no camina.
 var using_tool: bool = false
+## Parte de la velocidad normal, menor que 1 al arrastrar algo. Entonces no se corre.
+var speed_factor: float = 1.0
 var state: State = State.INACTIVE
 var terrain: TerrainService
 
@@ -91,7 +93,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	var input: Vector2 = Vector2.ZERO if using_tool else move_input.limit_length()
 	var direction: Vector3 = _yaw.global_basis * Vector3(input.x, 0.0, input.y)
-	var target: Vector3 = direction * (run_speed if running else walk_speed)
+	var target: Vector3 = direction * (run_speed if running and speed_factor >= 1.0 else walk_speed * speed_factor)
 	var horizontal: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(horizontal.x, velocity.y, horizontal.z)
 	if not is_on_floor():

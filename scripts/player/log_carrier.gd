@@ -1,0 +1,95 @@
+class_name LogCarrier
+extends Node
+## Arrastra a mano un trozo de tronco. El trozo sigue siendo un cuerpo físico: puede
+## chocar y engancharse.
+
+signal message_changed(text: String)
+
+## Más peso que esto no se puede arrastrar.
+const MAX_MASS_KG: float = 110.0
+## Distancia del personaje a la superficie del tronco para agarrarlo.
+const GRAB_REACH_M: float = 1.4
+## Separación entre el personaje y el extremo más cercano.
+const GAP_M: float = 0.5
+## Altura a la que se lleva sobre el suelo.
+const LIFT_M: float = 0.12
+const PULL: float = 8.0
+const MAX_SPEED: float = 3.0
+## Si se queda más atrás que esto, se suelta.
+const LOST_M: float = 1.6
+## Parte de la velocidad normal a la que se camina arrastrando.
+const WALK_FACTOR: float = 0.55
+
+@export var player: PlayerController
+@export var terrain: TerrainWorld
+
+## Null si no se arrastra nada.
+var held: WoodLog
+
+
+func _ready() -> void:
+	process_physics_priority = 20
+
+
+func toggle() -> void:
+	if is_holding():
+		release()
+	else:
+		grab()
+
+
+func is_holding() -> bool:
+	return is_instance_valid(held)
+
+
+## Agarra el tronco más cercano. Devuelve false si no hay o pesa demasiado.
+func grab() -> bool:
+	var feet := Vector2(player.global_position.x, player.global_position.z)
+	var found: WoodLog = null if terrain.timber == null \
+			else terrain.timber.find_nearest(feet, GRAB_REACH_M)
+	if found == null:
+		message_changed.emit("No hay ningún tronco al alcance")
+		return false
+	if found.mass > MAX_MASS_KG:
+		message_changed.emit("Pesa demasiado. Córtalo con la motosierra")
+		return false
+	held = found
+	held.held = true
+	held.gravity_scale = 0.0
+	held.add_collision_exception_with(player)
+	held.wake()
+	player.speed_factor = WALK_FACTOR
+	return true
+
+
+func release() -> void:
+	player.speed_factor = 1.0
+	if is_holding():
+		held.held = false
+		held.gravity_scale = 1.0
+		held.linear_velocity = held.linear_velocity.limit_length(0.5)
+		held.remove_collision_exception_with(player)
+		held.wake()
+	held = null
+
+
+func _physics_process(_delta: float) -> void:
+	if not is_holding():
+		if player.speed_factor != 1.0:
+			release()
+		return
+	var forward: Vector3 = Basis(Vector3.UP, player.get_view_yaw()) * Vector3.FORWARD
+	var target: Vector3 = player.global_position + forward * (GAP_M + held.length * 0.5)
+	var surface: SurfaceSample = terrain.service.get_surface_sample(target)
+	if surface == null or held.global_position.distance_to(target) > LOST_M + held.length * 0.5:
+		release()
+		message_changed.emit("Se te ha escapado el tronco")
+		return
+	target.y = surface.height + held.radius + LIFT_M
+	held.sleeping = false
+	held.linear_velocity = ((target - held.global_position) * PULL).limit_length(MAX_SPEED)
+	# El eje no tiene sentido: se gira hacia el extremo que menos cueste.
+	var axis: Vector3 = held.global_basis.y
+	if axis.dot(forward) < 0.0:
+		axis = -axis
+	held.angular_velocity = (axis.cross(forward) * PULL).limit_length(MAX_SPEED)
