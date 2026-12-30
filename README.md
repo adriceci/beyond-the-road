@@ -6,6 +6,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Especificación del spike](docs/technical-spike-01.md)
 - [Informe de salida del spike](docs/spike-01-report.md)
 - [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
+- [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md), en desarrollo
 - [Dirección visual](docs/art-direction.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
