@@ -21,16 +21,23 @@ func test_d06_first_contract() -> void:
 	check(_texts().has("Mirar el tablón"), "acción a la vista: %s" % _texts())
 	await _tap("interact")
 	check(_session.board.visible and tree.paused, "se abre y detiene el juego")
-	check(_buttons() == PackedStringArray(["Aceptar", "Aceptar", "Aceptar", "Cerrar"]), "%s" % _buttons())
+	check(_sheets() == PackedStringArray(["scout", "supplies", "gravel"]), "tres hojas: %s" % _sheets())
+	await _look(_scout)
+	check(_buttons() == PackedStringArray(["Aceptar", "Volver al tablón"]), "%s" % _buttons())
+	await _tap("interact")
+	check(_session.board.visible and _session.board.opened == null, "la tecla vuelve primero al tablón")
+	await _look(_scout)
 	await _press(0)
-	check(_session.board.visible and _buttons()[0] == "Abandonar", "sigue abierto, con el encargo en curso")
+	check(_session.board.visible and _sheets() == PackedStringArray(["supplies", "gravel"]), "arrancada: %s" % _sheets())
 	check(_session.contracts.active == ([_scout] as Array[ContractDefinition]), "aceptado")
 	await _tap("interact")
 	check(_objective().begins_with("Llega al refugio · "), _objective())
 	check(not _session.collect_payment(_scout), "no se cobra en la cabaña")
 	await _stand_at_board(_refuge)
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Cerrar"]), "sin el vehículo no se termina: %s" % _buttons())
+	await _look(_scout)
+	check(_buttons() == PackedStringArray(["Volver al tablón"]), "sin el vehículo no se termina: %s" % _buttons())
+	await _tap("interact")
 	await _tap("interact")
 	check(not _session.board.visible and not tree.paused, "la misma tecla lo cierra")
 	check(not _session.abandon_contract(_scout), "no se abandona en el refugio")
@@ -38,7 +45,8 @@ func test_d06_first_contract() -> void:
 	await _wait(30)
 	check(_objective() == "Mira el tablón del refugio", _objective())
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Terminar y cobrar 150 €", "Cerrar"]), "%s" % _buttons())
+	await _look(_scout)
+	check(_buttons() == PackedStringArray(["Terminar y cobrar 150 €", "Volver al tablón"]), "%s" % _buttons())
 	_check_money("0 €", "en el tablón")
 	await _press(0)
 	_check_money("150 €", "en el tablón, al cobrar")
@@ -66,17 +74,20 @@ func test_supplies_from_start_to_end() -> void:
 	var empty_mass: float = _session.vehicle.mass
 	_session.cargo.add(2, 250.0, 0.1)
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Aceptar", "Aceptar", "Cerrar"]) and not _session.accept_contract(contract), "no caben")
+	await _look(contract)
+	check(_buttons() == PackedStringArray(["Volver al tablón"]) and not _session.accept_contract(contract), "no caben")
 	_session.board.close()
 	_session.cargo.remove(2, 50.0)
 	_session.vehicle.reset_to(Vector3(0.0, 0.5, -8.0), 0.0)
 	await _wait(5)
 	await _tap("interact")
-	check(_buttons().size() == 3, "sin el vehículo en la zona no se cargan")
+	await _look(contract)
+	check(_buttons().size() == 1, "sin el vehículo en la zona no se cargan")
 	_session.board.close()
 	_park(_cabin)
 	await _tap("interact")
-	await _press(1)
+	await _look(contract)
+	await _press(0)
 	check(_session.contracts.active == ([contract] as Array[ContractDefinition]), "aceptado")
 	await _tap("interact")
 	check_near(_session.cargo.get_mass(100), 300.0, 1e-6, "cajas")
@@ -85,7 +96,8 @@ func test_supplies_from_start_to_end() -> void:
 	await _stand_at_board(_refuge)
 	await _wait(20)
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Entregar 300 kg y cobrar 400 €", "Cerrar"]), "%s" % _buttons())
+	await _look(contract)
+	check(_buttons() == PackedStringArray(["Entregar 300 kg y cobrar 400 €", "Volver al tablón"]), "%s" % _buttons())
 	await _press(0)
 	await _tap("interact")
 	check(_session.contracts.money == 400 and _session.cargo.get_mass(100) == 0.0, "entregadas y cobradas")
@@ -135,18 +147,22 @@ func test_d07_partial_delivery() -> void:
 	await _wait(20)
 	check((_session.hud.get_node("%ContractTitle") as Label).text.ends_with("Faltan 300 kg"), "la pantalla lo dice")
 	await _tap("interact")
+	await _look(_gravel)
 	check(_buttons() == PackedStringArray(["Entregar 200 kg y volver a por más", "Entregar 200 kg y cobrar ya 180 €",
-			"Cerrar"]), "%s" % _buttons())
+			"Volver al tablón"]), "%s" % _buttons())
 	await _press(0)
 	check(_session.contracts.active.size() == 1 and _session.contracts.money == 0, "sigue en curso")
 	check_near(_session.contracts.get_delivered(_gravel), 200.0, 1e-9, "entregado")
 	check_near(_session.cargo.get_mass(1), 100.0, 1e-9, "la tierra no se entrega")
 	check_near(_session.terrain.materials.get_total_mass(), total, 1e-3, "masa total")
 	var state: Dictionary = WorldSnapshot.capture(_session)
-	check(_buttons() == PackedStringArray(["Cobrar ya 180 €", "Cerrar"]), "%s" % _buttons())
+	await _look(_gravel)
+	check(_buttons() == PackedStringArray(["Cobrar ya 180 €", "Volver al tablón"]), "%s" % _buttons())
+	await _tap("interact")
 	await _tap("interact")
 	check(_objective().begins_with("Consigue lo que falta") and not _shown("%DestinationMark"), _objective())
 	await _tap("interact")
+	await _look(_gravel)
 	await _press(0)
 	check(_session.contracts.money == 180 and _session.contracts.active.is_empty(), "cobrado en parte")
 	await _tap("interact")
@@ -156,7 +172,8 @@ func test_d07_partial_delivery() -> void:
 	_session.cargo.add(2, 400.0, 0.1)
 	await _stand_at_board(_refuge)
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Entregar 300 kg y cobrar 450 €", "Cerrar"]), "%s" % _buttons())
+	await _look(_gravel)
+	check(_buttons() == PackedStringArray(["Entregar 300 kg y cobrar 450 €", "Volver al tablón"]), "%s" % _buttons())
 	await _press(0)
 	await _tap("interact")
 	check(_session.contracts.money == 450, "entero")
@@ -170,11 +187,13 @@ func test_several_contracts_together() -> void:
 	await _open_at_board()
 	await _tap("interact")
 	for i: int in 3:
-		# Con el teclado: siempre queda marcado el siguiente que se puede aceptar.
-		check((_session.get_viewport().gui_get_focus_owner() as Button).text == "Aceptar", "marcado el %d" % i)
-		(_session.get_viewport().gui_get_focus_owner() as Button).pressed.emit()
-		await _wait(3)
-	check((_session.get_viewport().gui_get_focus_owner() as Button).text == "Cerrar", "nunca queda marcado abandonar")
+		# Con el teclado: siempre queda marcada la siguiente hoja y, al ampliarla, aceptar.
+		_get_marked().pressed.emit()
+		await _wait(8)
+		check(_get_marked().text == "Aceptar", "marcado el %d" % i)
+		_get_marked().pressed.emit()
+		await _wait(45)
+	check(_sheets().is_empty() and _get_marked().text == "Cerrar", "tablón vacío")
 	check(_session.contracts.active.size() == 3, "tres en curso")
 	await _tap("interact")
 	_session.cargo.add(2, 200.0, 0.1)
@@ -186,13 +205,13 @@ func test_several_contracts_together() -> void:
 	await _stand_at_board(_refuge)
 	await _wait(20)
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Terminar y cobrar 150 €", "Entregar 300 kg y cobrar 400 €",
-			"Entregar 200 kg y volver a por más", "Entregar 200 kg y cobrar ya 180 €",
-			"Completar los 2 y cobrar 550 €", "Cerrar"]), "%s" % _buttons())
-	await _press(4)
+	check(_sheets().size() == 3, "las tres hojas")
+	check(_buttons() == PackedStringArray(["Completar los 2 y cobrar 550 €", "Cerrar"]), "%s" % _buttons())
+	await _press(0)
 	check(_session.contracts.money == 550, "los dos completos se cobran juntos")
 	check(_session.contracts.active == ([_gravel] as Array[ContractDefinition]), "el de grava sigue")
 	check_near(_session.cargo.get_mass(2), 200.0, 1e-9, "y su grava no se ha tocado")
+	await _look(_gravel)
 	await _press(1)
 	check(_session.contracts.money == 730 and _session.cargo.is_empty(), "cobrada su parte")
 	await _tap("interact")
@@ -208,9 +227,10 @@ func test_leaving_a_half_delivered_contract() -> void:
 	_session.contracts.deliver(_gravel, 100.0)
 	_session.cargo.add(2, 50.0, 0.1)
 	check(not _session.abandon_contract(_gravel), "no se pierde")
-	await _tap("interact")
-	check(_buttons()[2] == "Dejarlo aquí y cobrar 90 €", "%s" % _buttons())
-	await _press(2)
+	await _tap("portfolio")
+	await _look(_gravel)
+	check(_buttons() == PackedStringArray(["Dejarlo aquí y cobrar 90 €"]), "%s" % _buttons())
+	await _press(0)
 	check(_session.contracts.money == 90 and _session.cargo.get_mass(2) == 50.0, "cobrado")
 	await _close()
 
@@ -222,9 +242,63 @@ func test_abandon_and_accept_again() -> void:
 	await _stand_at_board(_cabin)
 	check(_session.accept_contract(_scout), "aceptar")
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Abandonar", "Aceptar", "Aceptar", "Cerrar"]), "%s" % _buttons())
+	check(_sheets() == PackedStringArray(["supplies", "gravel"]), "ya no está en el tablón")
+	await _tap("portfolio")
+	check(_session.portfolio.visible and not _session.board.visible, "el portafolios sustituye al tablón")
+	await _look(_scout)
+	check(_buttons() == PackedStringArray(["Devolver al tablón"]), "%s" % _buttons())
 	await _press(0)
-	check(_session.contracts.active.is_empty() and _buttons()[0] == "Aceptar", "se puede volver a aceptar")
+	check(_session.contracts.active.is_empty() and _sheets().is_empty(), "devuelto")
+	await _tap("portfolio")
+	await _tap("interact")
+	check(_sheets().size() == 3, "vuelve a estar en el tablón")
+	await _close()
+
+
+## La lista de comprobación sigue lo que pasa en el juego.
+func test_checklist_follows_the_game() -> void:
+	await _open_at_board()
+	check(_steps(_supplies) == [true, true, false, false], "antes de aceptar: %s" % [_steps(_supplies)])
+	_session.cargo.add(2, 300.0, 0.1)
+	check(_steps(_supplies) == [true, false, false, false], "sin sitio")
+	_session.cargo.remove(2, 300.0)
+	_session.accept_contract(_gravel)
+	_session.accept_contract(_scout)
+	check(_steps(_gravel) == [false, false, false], "recién aceptado")
+	check_near(ContractStep.get_progress(_scout, _session), 0.0, 0.02, "sin moverse")
+	_session.cargo.add(2, 500.0, 0.1)
+	check(_steps(_gravel) == [true, false, false], "cargado")
+	_park(_refuge)
+	await _wait(5)
+	check(_steps(_gravel) == [true, true, false], "en el refugio")
+	check(ContractStep.get_progress(_scout, _session) == 1.0, "camino hecho")
+	_session.contracts.deliver(_gravel, 125.0)
+	check_near(ContractStep.get_progress(_gravel, _session), 0.25, 1e-6, "entregado un cuarto")
+	await _close()
+
+
+## Se abre y se cierra con la misma tecla, a pie y al volante, y no cambia nada.
+func test_portfolio_key() -> void:
+	await _open()
+	await _tap("portfolio")
+	check(_session.portfolio.visible and tree.paused and _sheets().is_empty(), "vacío")
+	await _tap("portfolio")
+	check(not _session.portfolio.visible and not tree.paused, "se cierra")
+	await _tap("interact")
+	await _stand_at_board(_cabin)
+	_session.accept_contract(_scout)
+	_session.accept_contract(_gravel)
+	await _stand(_cabin.zone.global_position + Vector3(0.0, 0.0, -12.0), Vector3.FORWARD)
+	await _tap("portfolio")
+	check(_sheets() == PackedStringArray(["scout", "gravel"]), "los aceptados: %s" % _sheets())
+	await _look(_gravel)
+	check(_session.portfolio.opened == _gravel and _buttons().is_empty(), "lejos del tablón solo se mira")
+	await _tap("pause_menu")
+	check(not _session.portfolio.visible and not _session.menu.visible, "Esc solo cierra el portafolios")
+	_session.menu.open(false)
+	await _tap("portfolio")
+	check(not _session.portfolio.visible and _session.menu.visible, "con el menú abierto no hace nada")
+	_session.menu.close()
 	await _close()
 
 
@@ -380,20 +454,56 @@ func _shown(path: String) -> bool:
 	return (_session.hud.get_node(path) as Control).visible
 
 
+## Hojas que se pueden elegir en lo que esté abierto.
+func _sheets() -> PackedStringArray:
+	var result := PackedStringArray()
+	for sheet: Node in _get_screen().find_children("*", "Button", true, false):
+		if sheet is OrderSheet:
+			result.append((sheet as OrderSheet).contract.contract_id)
+	return result
+
+
+func _look(contract: ContractDefinition) -> void:
+	(_get_screen().find_child(contract.contract_id, true, false) as OrderSheet).pressed.emit()
+	await _wait(8)
+
+
+func _get_screen() -> CanvasLayer:
+	return _session.portfolio if _session.portfolio.visible else _session.board
+
+
+func _get_marked() -> Button:
+	return _session.get_viewport().gui_get_focus_owner()
+
+
+func _steps(contract: ContractDefinition) -> Array[bool]:
+	var result: Array[bool] = []
+	for step: ContractStep in ContractStep.list(contract, _session):
+		result.append(step.done)
+	return result
+
+
 func _buttons() -> PackedStringArray:
 	var result := PackedStringArray()
-	for button: Button in _get_board_buttons():
+	for button: Button in _get_buttons():
 		result.append(button.text)
 	return result
 
 
+## Espera también a que la hoja termine de arrancarse.
 func _press(index: int) -> void:
-	(_get_board_buttons()[index] as Button).pressed.emit()
-	await _wait(3)
+	_get_buttons()[index].pressed.emit()
+	await _wait(45)
 
 
-func _get_board_buttons() -> Array[Node]:
-	return _session.board.find_children("*", "Button", true, false)
+## Los de la hoja ampliada o, si no hay ninguna, los del pie del tablón.
+func _get_buttons() -> Array[Button]:
+	var detail: OrderDetail = _get_screen().get_node("%Detail")
+	if detail.visible:
+		return detail.buttons
+	var result: Array[Button] = []
+	result.assign(_session.board.get_node("%Answers").get_children())
+	return result
 
 
 func _tap(action: String) -> void:

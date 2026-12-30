@@ -67,6 +67,7 @@ var _opening: bool = false
 @onready var hud: SpikeHud = $Hud
 @onready var menu: PauseMenu = $PauseMenu
 @onready var board: ContractBoard = $ContractBoard
+@onready var portfolio: Portfolio = $Portfolio
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
@@ -89,7 +90,9 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	carrier.message_changed.connect(hud.show_message)
-	menu.visibility_changed.connect(func() -> void: hud.visible = not menu.visible)
+	for screen: CanvasLayer in [menu, board, portfolio]:
+		screen.visibility_changed.connect(func() -> void:
+			hud.visible = not (menu.visible or board.visible or portfolio.visible))
 	menu.save_requested.connect(save_in_background.bind(save_slot))
 	menu.load_requested.connect(open_game.bind(save_slot))
 	menu.reset_requested.connect(respawn_vehicle)
@@ -97,9 +100,9 @@ func _ready() -> void:
 	contracts.contracts = contract_list
 	for place: Place in places:
 		place.settle(terrain.generator)
-	board.visibility_changed.connect(func() -> void: hud.visible = not board.visible)
 	board.accept_requested.connect(accept_contract)
-	board.abandon_requested.connect(abandon_contract)
+	portfolio.abandon_requested.connect(abandon_contract)
+	portfolio.collect_requested.connect(collect_payment)
 	board.deliver_requested.connect(deliver)
 	board.collect_requested.connect(collect_payment)
 	board.complete_all_requested.connect(complete_all)
@@ -189,6 +192,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_walking_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_tool"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("jump"):
+		player.jump()
 	elif event.is_action_pressed("load_cargo"):
 		load_vehicle()
 	elif event.is_action_pressed("unload_cargo"):
@@ -298,6 +303,13 @@ func get_destination() -> Place:
 	return best
 
 
+func find_place(id: String) -> Place:
+	for place: Place in places:
+		if place.place_id == id:
+			return place
+	return null
+
+
 ## Encargos en curso que se entregan en ese sitio.
 func get_active_for(place: Place) -> Array[ContractDefinition]:
 	return contracts.active.filter(func(contract: ContractDefinition) -> bool:
@@ -315,7 +327,7 @@ func accept_contract(contract: ContractDefinition) -> bool:
 		return false
 	if contract.provided:
 		cargo.add(contract.material_id, contract.required_kg, 0.0)
-	hud.show_message("Encargo aceptado: %s" % contract.title)
+	hud.show_message("Contrato aceptado: %s" % contract.title)
 	return true
 
 
@@ -338,7 +350,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 		return false
 	if contract.provided:
 		cargo.remove(contract.material_id, minf(contract.required_kg, cargo.get_mass(contract.material_id)))
-	hud.show_message("Encargo abandonado: %s" % contract.title)
+	hud.show_message("Contrato devuelto: %s" % contract.title)
 	return true
 
 
@@ -404,7 +416,7 @@ func complete_all() -> bool:
 		collect_payment(contract)
 	if ready_now.is_empty():
 		return false
-	hud.show_message("%d encargos terminados: cobras %d €" % [ready_now.size(), contracts.money - before])
+	hud.show_message("%d contratos terminados: cobras %d €" % [ready_now.size(), contracts.money - before])
 	return true
 
 

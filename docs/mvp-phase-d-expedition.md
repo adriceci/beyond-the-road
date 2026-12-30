@@ -70,6 +70,8 @@ Se aceptan a pie, en el tablón de la cabaña:
 - **La grava puede salir de cualquier sitio:** del derrumbe o de una roca rota. El juego mira lo que se entrega, no de dónde viene.
 - **Se pueden llevar varios a la vez**, en cualquier orden, y completarlos juntos. Lo pidió el usuario al probar D5; antes iban de uno en uno. Por eso el orden de la tabla es solo una sugerencia.
 - El de grava se puede repetir después de cobrarlo.
+- **El tablón muestra una hoja de pedido clavada por contrato.** Al elegir una se amplía, con sus puntos como lista de comprobación, y al aceptarla se arranca: queda la tira de papel bajo la chincheta.
+- **Con Tab se abre el portafolios**, con las hojas aceptadas. Al elegir una se ve su lista y su progreso. Los contratos se devuelven desde ahí, junto al tablón de la cabaña.
 - Un encargo se puede abandonar en la cabaña. No tiene penalización ni límite de tiempo. Las cajas se devuelven, y si ya se había entregado algo, se cobra esa parte.
 - Las cajas se cargan al aceptar: el vehículo tiene que estar en la zona y con 300 kg libres.
 - Solo cuenta lo que lleva el vehículo, no la mochila.
@@ -119,7 +121,7 @@ Los bordes se cierran con laderas. Como a pie se podían trepar, arriba hay adem
 
 La región tiene su propio archivo. **La partida actual no se toca ni se sobrescribe**, y se sigue abriendo en la zona de pruebas.
 
-Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8.
+Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8, a la 9 con el dinero y a la 10 con varios encargos a la vez.
 
 ## 5. Coste previsto
 

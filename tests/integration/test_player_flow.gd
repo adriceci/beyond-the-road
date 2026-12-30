@@ -7,6 +7,73 @@ const SCENE: PackedScene = preload("res://scenes/spike/terrain_spike.tscn")
 var _session: SpikeSession
 
 
+## El tronco del camino no se pasa andando, pero sí saltando.
+func test_jump_over_a_trunk() -> void:
+	await _start()
+	await _tap("interact")
+	var trunk: Vector4 = _session.terrain.fallen_trunks[0]
+	for jumping: bool in [false, true]:
+		var from := Vector3(trunk.x, 0.0, trunk.y + 2.2)
+		from.y = _height(from)
+		_session.player.place(from, 0.0)
+		await _wait(20)
+		Input.action_press("move_forward")
+		var top: float = 0.0
+		for i: int in 130:
+			if jumping and i == 12:
+				await _tap("jump")
+			await _wait(1)
+			top = maxf(top, _session.player.global_position.y - from.y)
+		Input.action_release("move_forward")
+		await _wait(20)
+		var passed: bool = _session.player.global_position.z < trunk.y - 0.5
+		check(passed == jumping, "%s: z %.2f, sube %.2f m" % ["saltando" if jumping else "andando",
+				_session.player.global_position.z - trunk.y, top])
+	check(_session.player.is_on_floor(), "termina en el suelo")
+	await _finish()
+
+
+## Saltando contra el límite no se sale del mundo.
+func test_jumping_does_not_leave_the_world() -> void:
+	await _start()
+	await _tap("interact")
+	var bounds: Rect2 = _session.terrain._get_bounds()
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var from: Vector2 = bounds.get_center() + way * (bounds.size * 0.5 - Vector2.ONE * 2.5)
+		_session.player.place(Vector3(from.x, _height(Vector3(from.x, 0.0, from.y)), from.y), atan2(-way.x, -way.y))
+		await _wait(5)
+		Input.action_press("move_forward")
+		for i: int in 120:
+			_session.player.jump()
+			await _wait(1)
+		Input.action_release("move_forward")
+		await _wait(70)
+		var at: Vector3 = _session.player.global_position
+		check(bounds.has_point(Vector2(at.x, at.z)) and _session.player.is_on_floor(), "%s: %s" % [way, at])
+	await _finish()
+
+
+## Un solo salto cada vez, y ninguno al volante, donde la misma tecla frena.
+func test_jump_only_from_the_ground() -> void:
+	await _start()
+	check(not _session.player.jump(), "al volante no")
+	await _tap("interact")
+	await _wait(20)
+	var ground: float = _session.player.global_position.y
+	check(_session.player.jump(), "en el suelo sí")
+	var top: float = 0.0
+	for i: int in 70:
+		await _wait(1)
+		if i == 10:
+			check(not _session.player.jump(), "en el aire no")
+		top = maxf(top, _session.player.global_position.y - ground)
+	check(top > 0.95 and top < 1.25, "sube %.2f m" % top)
+	check_near(_session.player.global_position.y, ground, 0.05, "vuelve al suelo")
+	_session.player.speed_factor = 0.5
+	check(not _session.player.jump(), "arrastrando un tronco no")
+	await _finish()
+
+
 func test_dig_carry_fill_and_compact() -> void:
 	await _start()
 	var total: float = _session.terrain.materials.get_total_mass()

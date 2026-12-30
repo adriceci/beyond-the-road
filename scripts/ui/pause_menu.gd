@@ -19,6 +19,7 @@ static var driving_controls: Array[PackedStringArray] = [
 static var walking_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Moverse", "move_forward", "move_left", "move_back", "move_right"]),
 	PackedStringArray(["Correr", "run"]),
+	PackedStringArray(["Saltar", "jump"]),
 	PackedStringArray(["Herramienta", "1 a 9", "next_tool"]),
 	PackedStringArray(["Usar", "use_tool"]),
 	PackedStringArray(["Depositar", "deposit"]),
@@ -27,7 +28,10 @@ static var walking_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Volcar carga", "dump_cargo"]),
 	PackedStringArray(["Arrastrar tronco", "drag_log"]),
 ]
-static var game_controls: Array[PackedStringArray] = [PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"])]
+static var game_controls: Array[PackedStringArray] = [
+	PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"]),
+	PackedStringArray(["Ver contratos", "portfolio"]),
+]
 static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
 const ROW_HEIGHT: float = 42.0
 

@@ -1,7 +1,26 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/contract_board.gd" id="1_board"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://scripts/ui/order_detail.gd" id="3_detail"]
+[ext_resource type="Script" path="res://scripts/ui/wood_panel.gd" id="4_wood"]
+
+[sub_resource type="StyleBoxFlat" id="Wood"]
+bg_color = Color(0.44, 0.31, 0.2, 1)
+border_width_left = 16
+border_width_top = 16
+border_width_right = 16
+border_width_bottom = 16
+border_color = Color(0.23, 0.155, 0.105, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="Bar"]
+content_margin_left = 24.0
+content_margin_right = 8.0
+bg_color = Color(0.11, 0.094, 0.078, 0.82)
 
 [node name="ContractBoard" type="CanvasLayer"]
 process_mode = 3
@@ -26,49 +45,76 @@ anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.11, 0.094, 0.078, 0.4)
 
-[node name="Panel" type="PanelContainer" parent="Screen"]
-custom_minimum_size = Vector2(760, 0)
+[node name="Surface" type="Panel" parent="Screen"]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-grow_horizontal = 2
-grow_vertical = 2
+offset_left = -620.0
+offset_top = -330.0
+offset_right = 620.0
+offset_bottom = 330.0
+theme_override_styles/panel = SubResource("Wood")
+script = ExtResource("4_wood")
 
-[node name="Margin" type="MarginContainer" parent="Screen/Panel"]
-layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 22
-
-[node name="Content" type="VBoxContainer" parent="Screen/Panel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="Title" type="Label" parent="Screen/Panel/Margin/Content"]
+[node name="Title" type="Label" parent="Screen/Surface"]
 unique_name_in_owner = true
-layout_mode = 2
+layout_mode = 0
+offset_left = 48.0
+offset_top = 34.0
+offset_right = 1190.0
+offset_bottom = 94.0
 theme_type_variation = &"Title"
 
-[node name="Rows" type="VBoxContainer" parent="Screen/Panel/Margin/Content"]
+[node name="Sheets" type="Control" parent="Screen/Surface"]
 unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 18
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
-[node name="Notice" type="Label" parent="Screen/Panel/Margin/Content"]
-unique_name_in_owner = true
-visible = false
+[node name="Bar" type="PanelContainer" parent="Screen/Surface"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -84.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("Bar")
+
+[node name="Row" type="HBoxContainer" parent="Screen/Surface/Bar"]
 layout_mode = 2
-theme_type_variation = &"Strong"
+
+[node name="Notice" type="Label" parent="Screen/Surface/Bar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 autowrap_mode = 3
 
-[node name="Line" type="HSeparator" parent="Screen/Panel/Margin/Content"]
-layout_mode = 2
-
-[node name="Answers" type="VBoxContainer" parent="Screen/Panel/Margin/Content"]
+[node name="Answers" type="HBoxContainer" parent="Screen/Surface/Bar/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+
+[node name="DetailShade" type="ColorRect" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.11, 0.094, 0.078, 0.55)
+
+[node name="Detail" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(660, 0)
+layout_mode = 0
+script = ExtResource("3_detail")

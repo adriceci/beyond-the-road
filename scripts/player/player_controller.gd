@@ -12,6 +12,8 @@ const TURN_SPEED: float = 12.0
 
 @export_range(0.5, 10.0, 0.1, "suffix:m/s") var walk_speed: float = 2.2
 @export_range(0.5, 15.0, 0.1, "suffix:m/s") var run_speed: float = 4.5
+## Lo que suben los pies. Un tronco caído del camino mide unos 0,75 m.
+@export_range(0.1, 3.0, 0.05, "suffix:m") var jump_height: float = 1.15
 @export_range(1.0, 60.0, 1.0, "suffix:m/s²") var acceleration: float = 14.0
 
 ## Dirección deseada respecto a la cámara (x: derecha, y: atrás), de longitud 0 a 1.
@@ -57,6 +59,14 @@ func place(ground: Vector3, yaw: float) -> void:
 	_teleport_body()
 	set_view(yaw, -0.45)
 	_model.rotation.y = yaw
+
+
+## Devuelve false si no puede: en el aire, trabajando o arrastrando un tronco.
+func jump() -> bool:
+	if state == State.INACTIVE or using_tool or speed_factor < 1.0 or not is_on_floor():
+		return false
+	velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
+	return true
 
 
 ## Lleva el cuerpo físico a su sitio de golpe. Si no, el motor recorre el salto en un solo

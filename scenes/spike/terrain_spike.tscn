@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3]
+[gd_scene load_steps=38 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -26,6 +26,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="20_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="34_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/contract_board.tscn" id="35_board"]
+[ext_resource type="PackedScene" path="res://scenes/ui/portfolio.tscn" id="36_portfolio"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="22_forest"]
 
@@ -104,6 +105,7 @@ palette = ExtResource("7_palette")
 generator = SubResource("Generator_1")
 forest_generator = SubResource("Forest_1")
 fallen_trunks = Array[Vector4]([Vector4(-0.5, -18.2, 8.4, 0.36)])
+closed_border = true
 sample_spacing = 0.125
 chunk_ids = Array[Vector2i]([Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)])
 
@@ -176,3 +178,6 @@ session = NodePath("..")
 [node name="PauseMenu" parent="." instance=ExtResource("34_menu")]
 
 [node name="ContractBoard" parent="." instance=ExtResource("35_board")]
+
+[node name="Portfolio" parent="." node_paths=PackedStringArray("session") instance=ExtResource("36_portfolio")]
+session = NodePath("..")

@@ -40,6 +40,7 @@ var _rows: Array[LoadRow] = []
 @onready var _contract: VBoxContainer = %Contract
 @onready var _contract_title: Label = %ContractTitle
 @onready var _objective: Label = %Objective
+@onready var _portfolio_key: HBoxContainer = %PortfolioKey
 @onready var _mark: DestinationMark = %DestinationMark
 
 
@@ -49,6 +50,8 @@ func _ready() -> void:
 	_tool_glyph.move_child(glyph, 0)
 	_hint.add_child(HudStyle.make_label("Menú y controles", &"Outlined"))
 	_hint.add_child(InputGlyph.create("pause_menu"))
+	_portfolio_key.add_child(InputGlyph.create("portfolio"))
+	_portfolio_key.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
 	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
 	session.ready.connect(_create_rows)
 
@@ -101,7 +104,8 @@ func _update_contract(playing: bool) -> void:
 	var body: Node3D = session.player if session.is_on_foot() else session.vehicle
 	var target: Vector3 = place.zone.global_position
 	var here: Array[ContractDefinition] = session.get_active_for(place)
-	_contract_title.text = "Encargos" if here.is_empty() else _get_contract_lines()
+	_portfolio_key.visible = not session.contracts.active.is_empty()
+	_contract_title.text = "Contratos" if here.is_empty() else _get_contract_lines()
 	var parked: bool = place.is_in_zone(session.vehicle.global_position)
 	if here.is_empty() or (parked and _can_hand_over(here)):
 		target = place.board.global_position

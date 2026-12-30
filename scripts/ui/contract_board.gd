@@ -1,32 +1,38 @@
 class_name ContractBoard
 extends CanvasLayer
-## Tablón de encargos. Detiene el juego mientras se lee y avisa a la sesión de lo que se
-## elige; no cambia los encargos por su cuenta. Sigue abierto después de cada elección, para
-## aceptar o entregar varios seguidos.
+## Tablón de encargos: cada uno es una hoja clavada. Al elegir una se amplía, y al aceptarla
+## se arranca. Detiene el juego mientras se lee y avisa a la sesión de lo que se elige; no
+## cambia los encargos por su cuenta.
 
 signal accept_requested(contract: ContractDefinition)
-signal abandon_requested(contract: ContractDefinition)
 signal deliver_requested(contract: ContractDefinition)
 signal collect_requested(contract: ContractDefinition)
 signal complete_all_requested
 
-const STATE_NAMES: Dictionary[ContractBook.State, String] = {
-	ContractBook.State.OPEN: "Disponible",
-	ContractBook.State.ACTIVE: "En curso",
-	ContractBook.State.DONE: "Hecho",
-}
-const ACTION_FONT_SIZE: int = 20
+const ZOOM_SECONDS: float = 0.16
+const LAYOUT_FRAMES: int = 3
+const TEAR_SECONDS: float = 0.42
+const SHEET_TOP: float = 128.0
+const MAX_SPACING: float = 380.0
+## Cada hoja cuelga un poco torcida, siempre igual.
+const TILTS: Array[float] = [-0.045, 0.03, -0.02, 0.05]
+
+## Hoja ampliada, o null.
+var opened: ContractDefinition
 
 var _place: Place
 var _session: SpikeSession
-## Botón marcado al empezar. Nunca es el de abandonar, para que pulsar Intro varias veces
-## no deshaga lo que se acaba de aceptar.
-var _default: Button
+## Una hoja se está arrancando: hasta que acabe no se atiende nada más.
+var _tearing: bool = false
+var _tween: Tween
 
+@onready var _surface: Control = %Surface
 @onready var _title: Label = %Title
-@onready var _rows: VBoxContainer = %Rows
+@onready var _sheets: Control = %Sheets
 @onready var _notice: Label = %Notice
-@onready var _answers: VBoxContainer = %Answers
+@onready var _answers: HBoxContainer = %Answers
+@onready var _shade: ColorRect = %DetailShade
+@onready var _detail: OrderDetail = %Detail
 
 
 func _ready() -> void:
@@ -41,13 +47,12 @@ func _exit_tree() -> void:
 func open(place: Place, session: SpikeSession) -> void:
 	_place = place
 	_session = session
-	_title.text = "Encargos %s" % place.get_name_with_of() if place.gives_contracts \
+	_title.text = "Contratos %s" % place.get_name_with_of() if place.gives_contracts \
 			else "Entregas en %s" % place.display_name
-	_refresh("")
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_default.grab_focus()
+	_show_board("")
 
 
 func close() -> void:
@@ -56,156 +61,193 @@ func close() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func is_busy() -> bool:
+	return _tearing
+
+
+## Amplía una hoja del tablón.
+func open_sheet(contract: ContractDefinition) -> void:
+	if _tearing:
+		return
+	opened = contract
+	_fill_detail()
+	_shade.visible = true
+	_detail.torn = false
+	_detail.visible = true
+	_detail.modulate.a = 0.0
+	# Hacen falta unos fotogramas para saber cuánto ocupa el texto.
+	for i: int in LAYOUT_FRAMES:
+		await get_tree().process_frame
+	if opened != contract or _tearing:
+		return
+	var sheet: Control = _sheets.get_node(contract.contract_id)
+	var place: Vector2 = _get_detail_place()
+	_detail.pivot_offset = _detail.size * 0.5
+	_detail.position = sheet.get_global_transform() * (sheet.size * 0.5) - _detail.pivot_offset
+	_detail.rotation = sheet.rotation
+	_detail.scale = Vector2.ONE * sheet.size.y / _detail.size.y
+	_detail.modulate.a = 1.0
+	_restart_tween().set_parallel()
+	_tween.tween_property(_detail, "position", place, ZOOM_SECONDS)
+	_tween.tween_property(_detail, "rotation", 0.0, ZOOM_SECONDS)
+	_tween.tween_property(_detail, "scale", Vector2.ONE, ZOOM_SECONDS)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
-		close()
-		get_viewport().set_input_as_handled()
-
-
-## notice es el resultado de la última elección.
-func _refresh(notice: String) -> void:
-	HudStyle.clear(_rows)
-	HudStyle.clear(_answers)
-	_default = null
-	_notice.text = notice
-	_notice.visible = not notice.is_empty()
-	var book: ContractBook = _session.contracts
-	if _place.gives_contracts:
-		for contract: ContractDefinition in book.contracts:
-			_add_offer(contract, book.get_state(contract))
+	if not visible or not (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
+		return
+	get_viewport().set_input_as_handled()
+	if _tearing:
+		return
+	if opened != null:
+		_show_board("")
 	else:
-		_add_deliveries()
-	var last: Button = _add_button(_answers, "Cerrar", close)
-	if _default == null:
-		_default = last
+		close()
 
 
-func _add_offer(contract: ContractDefinition, state: ContractBook.State) -> void:
-	var book: ContractBook = _session.contracts
-	var box: VBoxContainer = _add_contract(contract, state)
-	if state == ContractBook.State.OPEN:
-		var problem: String = _session.get_accept_problem(contract)
-		if problem.is_empty():
-			_prefer(_add_action(box, "Aceptar", accept_requested.emit.bind(contract)))
-		else:
-			_add_text(box, problem)
-	elif state == ContractBook.State.ACTIVE and book.get_delivered(contract) > 0.0:
-		_add_action(box, "Dejarlo aquí y cobrar %d €" % book.get_payment(contract),
-				collect_requested.emit.bind(contract))
-	elif state == ContractBook.State.ACTIVE:
-		_add_action(box, "Abandonar", abandon_requested.emit.bind(contract))
+## Vuelve a clavar las hojas. notice es el resultado de la última elección.
+func _show_board(notice: String) -> void:
+	opened = null
+	_tearing = false
+	_shade.visible = false
+	_detail.visible = false
+	HudStyle.clear(_sheets)
+	HudStyle.clear(_answers)
+	var list: Array[ContractDefinition] = _session.contracts.contracts if _place.gives_contracts \
+			else _session.get_active_for(_place)
+	if notice.is_empty():
+		notice = _get_hint(list)
+	_notice.text = notice
+	for i: int in list.size():
+		_pin(list[i], i, list.size())
+	if not _place.gives_contracts:
+		_add_complete_all()
+	_add_answer("Cerrar", close)
+	for item: Node in _sheets.get_children() + _answers.get_children():
+		if item is Button:
+			(item as Button).grab_focus()
+			break
 
 
-func _add_deliveries() -> void:
-	var here: Array[ContractDefinition] = _session.get_active_for(_place)
-	var parked: bool = _place.is_in_zone(_session.vehicle.global_position)
-	if here.is_empty():
-		_add_text(_rows, "No tienes ningún encargo para este sitio. Se aceptan en la cabaña.")
-	elif not parked:
-		_add_text(_rows, "Deja el vehículo en la zona marcada para entregar.")
-	for contract: ContractDefinition in here:
-		var box: VBoxContainer = _add_contract(contract, ContractBook.State.ACTIVE)
-		if parked:
-			_add_delivery(box, contract, _session.get_deliverable(contract))
+func _get_hint(list: Array[ContractDefinition]) -> String:
+	if _place.gives_contracts:
+		return "Elige una hoja para verla de cerca."
+	if list.is_empty():
+		return "No llevas ningún contrato para este sitio. Se aceptan en la cabaña."
+	if not _place.is_in_zone(_session.vehicle.global_position):
+		return "Deja el vehículo en la zona marcada para entregar."
+	return "Elige una hoja para entregar."
+
+
+## De las hojas que ya se han arrancado solo queda la tira de arriba.
+func _pin(contract: ContractDefinition, index: int, count: int) -> void:
+	var item: Control
+	if _place.gives_contracts and _session.contracts.get_state(contract) != ContractBook.State.OPEN:
+		item = TornScrap.new()
+	else:
+		var sheet: OrderSheet = OrderSheet.create_pinned(contract)
+		sheet.pressed.connect(open_sheet.bind(contract))
+		item = sheet
+	var spacing: float = minf(MAX_SPACING, _surface.size.x / count)
+	_hang(item, Vector2(_surface.size.x * 0.5 + (index - (count - 1) * 0.5) * spacing - item.size.x * 0.5, SHEET_TOP),
+			TILTS[index % TILTS.size()])
+
+
+func _hang(item: Control, at: Vector2, tilt: float) -> void:
+	item.position = at
+	item.rotation = tilt
+	_sheets.add_child(item)
+
+
+func _add_complete_all() -> void:
 	var ready_now: Array[ContractDefinition] = _session.get_completable()
-	if ready_now.size() > 1:
-		var total: int = 0
-		for contract: ContractDefinition in ready_now:
-			total += contract.reward
-		_default = _add_button(_answers, "Completar los %d y cobrar %d €" % [ready_now.size(), total],
-				_act.bind(complete_all_requested.emit))
+	if ready_now.size() < 2:
+		return
+	var total: int = 0
+	for contract: ContractDefinition in ready_now:
+		total += contract.reward
+	_add_answer("Completar los %d y cobrar %d €" % [ready_now.size(), total], func() -> void:
+		complete_all_requested.emit()
+		_show_board.call_deferred(_session.hud.get_message()))
+
+
+func _add_answer(text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(action)
+	button.mouse_entered.connect(button.grab_focus)
+	_answers.add_child(button)
+
+
+func _fill_detail() -> void:
+	_detail.fill(opened, _session)
+	if _place.gives_contracts:
+		var problem: String = _session.get_accept_problem(opened)
+		if problem.is_empty():
+			_detail.add_action("Aceptar", _accept)
+		else:
+			_detail.add_text(problem)
+	elif not _place.is_in_zone(_session.vehicle.global_position):
+		_detail.add_text("Deja el vehículo en la zona marcada para entregar.")
+	else:
+		_add_delivery(_session.get_deliverable(opened))
+	_detail.add_action("Volver al tablón", _show_board.bind("").call_deferred)
+	_detail.buttons[0].grab_focus.call_deferred()
 
 
 ## Lo que se puede hacer con lo que lleva el vehículo. Si no llega, se elige entre cobrar
 ## una parte o seguir.
-func _add_delivery(box: VBoxContainer, contract: ContractDefinition, carried: float) -> void:
+func _add_delivery(carried: float) -> void:
 	var book: ContractBook = _session.contracts
-	var collect: Callable = collect_requested.emit.bind(contract)
-	if contract.required_kg <= 0.0:
-		_prefer(_add_action(box, "Terminar y cobrar %d €" % contract.reward, collect))
-		return
-	var missing: float = book.get_missing(contract) - carried
-	var lines := PackedStringArray(["El vehículo trae %.0f kg." % carried])
-	if book.get_delivered(contract) > 0.0:
-		lines.append("Ya habías entregado %.0f kg." % book.get_delivered(contract))
-	if missing > ContractBook.MIN_MISSING_KG:
-		lines.append("Faltarán %.0f kg de %.0f." % [ceilf(missing), contract.required_kg])
-	_add_text(box, " ".join(lines))
-	if missing <= ContractBook.MIN_MISSING_KG:
-		_prefer(_add_action(box, "Entregar %.0f kg y cobrar %d €" % [carried, contract.reward], collect))
+	var collect: Callable = _deliver.bind(collect_requested)
+	if opened.required_kg <= 0.0:
+		_detail.add_action("Terminar y cobrar %d €" % opened.reward, collect)
+	elif book.get_missing(opened) - carried <= ContractBook.MIN_MISSING_KG:
+		_detail.add_action("Entregar %.0f kg y cobrar %d €" % [carried, opened.reward], collect)
 	elif carried > 0.0:
-		_prefer(_add_action(box, "Entregar %.0f kg y volver a por más" % carried,
-				deliver_requested.emit.bind(contract)))
-		_add_action(box, "Entregar %.0f kg y cobrar ya %d €" % [
-				carried, book.get_payment(contract, carried)], collect)
-	elif book.get_delivered(contract) > 0.0:
-		_add_action(box, "Cobrar ya %d €" % book.get_payment(contract), collect)
+		_detail.add_action("Entregar %.0f kg y volver a por más" % carried, _deliver.bind(deliver_requested))
+		_detail.add_action("Entregar %.0f kg y cobrar ya %d €" % [carried, book.get_payment(opened, carried)], collect)
+	elif book.get_delivered(opened) > 0.0:
+		_detail.add_action("Cobrar ya %d €" % book.get_payment(opened), collect)
+	else:
+		_detail.add_text("El vehículo no trae nada para este contrato.")
 
 
-func _add_contract(contract: ContractDefinition, state: ContractBook.State) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.name = contract.contract_id
-	box.add_theme_constant_override("separation", 4)
-	var line := HBoxContainer.new()
-	var title: Label = HudStyle.make_label(contract.title, &"Heading")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(title)
-	line.add_child(HudStyle.make_label("%s · %d €" % [STATE_NAMES[state], contract.reward]))
-	box.add_child(line)
-	_add_text(box, contract.description)
-	# Lo que ya no se puede hacer queda en segundo plano.
-	if state == ContractBook.State.DONE:
-		box.modulate.a = 0.55
-	_rows.add_child(box)
-	return box
+func _accept() -> void:
+	if _tearing:
+		return
+	accept_requested.emit(opened)
+	if not _session.contracts.active.has(opened):
+		_show_board.call_deferred(_session.hud.get_message())
+		return
+	# Un tirón corto y la hoja sale del tablón. Debajo queda la tira de la chincheta.
+	_tearing = true
+	var sheet: Control = _sheets.get_node(opened.contract_id)
+	sheet.visible = false
+	_hang(TornScrap.new(), sheet.position, sheet.rotation)
+	_detail.torn = true
+	var place: Vector2 = _get_detail_place()
+	_restart_tween()
+	_detail.scale = Vector2.ONE
+	_tween.tween_property(_detail, "position", place + Vector2(0.0, 34.0), TEAR_SECONDS * 0.3)
+	_tween.parallel().tween_property(_detail, "rotation", 0.07, TEAR_SECONDS * 0.3)
+	_tween.tween_property(_detail, "position", place + Vector2(260.0, 1000.0), TEAR_SECONDS * 0.7) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tween.parallel().tween_property(_detail, "rotation", 0.4, TEAR_SECONDS * 0.7)
+	_tween.tween_callback(func() -> void: _show_board(_session.hud.get_message()))
 
 
-func _add_text(parent: Control, text: String) -> void:
-	var label: Label = HudStyle.make_label(text)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(label)
+func _deliver(request: Signal) -> void:
+	request.emit(opened)
+	_show_board.call_deferred(_session.hud.get_message())
 
 
-## Botón de un encargo: con fondo propio, para que se vea a cuál pertenece.
-func _add_action(parent: Control, text: String, action: Callable) -> Button:
-	var button: Button = _add_button(parent, text, _act.bind(action))
-	button.add_theme_font_size_override("font_size", ACTION_FONT_SIZE)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(HudStyle.LIGHT, 0.13)
-	for state: StringName in [&"normal", &"hover", &"focus", &"pressed"]:
-		var style: StyleBoxFlat = back.duplicate() if state == &"normal" \
-				else button.get_theme_stylebox(state).duplicate()
-		style.set_corner_radius_all(6)
-		style.content_margin_left = 16.0
-		style.content_margin_right = 16.0
-		style.content_margin_top = 7.0
-		style.content_margin_bottom = 7.0
-		button.add_theme_stylebox_override(state, style)
-	return button
+func _get_detail_place() -> Vector2:
+	return ((_detail.get_parent() as Control).size - _detail.size) * 0.5
 
 
-func _prefer(button: Button) -> void:
-	if _default == null:
-		_default = button
-
-
-func _add_button(parent: Control, text: String, action: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.pressed.connect(action)
-	button.mouse_entered.connect(button.grab_focus)
-	parent.add_child(button)
-	return button
-
-
-func _act(action: Callable) -> void:
-	action.call()
-	# Al terminar este aviso, porque el botón que lo ha enviado se va a quitar.
-	_show_result.call_deferred()
-
-
-func _show_result() -> void:
-	if visible:
-		_refresh(_session.hud.get_message())
-		_default.grab_focus()
+func _restart_tween() -> Tween:
+	if _tween != null:
+		_tween.kill()
+	_tween = create_tween()
+	return _tween
