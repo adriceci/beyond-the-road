@@ -48,10 +48,20 @@ theme_override_constants/margin_bottom = 22
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="Title" type="Label" parent="Screen/Panel/Margin/Content"]
+[node name="Top" type="HBoxContainer" parent="Screen/Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="Screen/Panel/Margin/Content/Top"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"Title"
+
+[node name="Money" type="Label" parent="Screen/Panel/Margin/Content/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
 
 [node name="Rows" type="VBoxContainer" parent="Screen/Panel/Margin/Content"]
 unique_name_in_owner = true

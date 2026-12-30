@@ -1,12 +1,14 @@
-[gd_resource type="Resource" script_class="MaterialPalette" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="MaterialPalette" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/materials/material_palette.gd" id="1_palette"]
 [ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="2_def"]
 [ext_resource type="Resource" path="res://resources/materials/earth.tres" id="3_earth"]
 [ext_resource type="Resource" path="res://resources/materials/rock.tres" id="4_rock"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="5_gravel"]
+[ext_resource type="Resource" path="res://resources/materials/supplies.tres" id="6_supplies"]
 
 [resource]
 script = ExtResource("1_palette")
 rock = ExtResource("4_rock")
 materials = Array[ExtResource("2_def")]([ExtResource("3_earth"), ExtResource("5_gravel")])
+goods = Array[ExtResource("2_def")]([ExtResource("6_supplies")])

@@ -5,7 +5,8 @@ extends CanvasLayer
 
 signal accept_requested(contract: ContractDefinition)
 signal abandon_requested
-signal complete_requested
+signal deliver_requested
+signal collect_requested
 
 const STATE_NAMES: Dictionary[ContractBook.State, String] = {
 	ContractBook.State.LOCKED: "Después",
@@ -15,6 +16,7 @@ const STATE_NAMES: Dictionary[ContractBook.State, String] = {
 }
 
 @onready var _title: Label = %Title
+@onready var _money: Label = %Money
 @onready var _rows: VBoxContainer = %Rows
 @onready var _answers: VBoxContainer = %Answers
 
@@ -34,18 +36,25 @@ func open(place: Place, session: SpikeSession) -> void:
 	HudStyle.clear(_answers)
 	_title.text = "Encargos %s" % place.get_name_with_of() if place.gives_contracts \
 			else "Entregas en %s" % place.display_name
+	_money.text = "Tienes %d €" % book.money
 	if place.gives_contracts:
 		for contract: ContractDefinition in book.contracts:
 			_add_contract(contract, book.get_state(contract))
 		var next: ContractDefinition = book.get_open()
 		if next != null:
-			_add_answer("Aceptar «%s»" % next.title, accept_requested.emit.bind(next))
+			var problem: String = session.get_accept_problem(next)
+			if problem.is_empty():
+				_add_answer("Aceptar «%s»" % next.title, accept_requested.emit.bind(next))
+			else:
+				_add_text(problem)
+		elif book.active != null and book.delivered_kg > 0.0:
+			_add_answer("Dejarlo aquí y cobrar %d €" % book.get_payment(), collect_requested.emit)
 		elif book.active != null:
 			_add_answer("Abandonar «%s»" % book.active.title, abandon_requested.emit)
 	elif book.active != null and session.get_destination() == place:
 		_add_contract(book.active, ContractBook.State.ACTIVE)
-		if session.can_complete_contract():
-			_add_answer("Terminar «%s»" % book.active.title, complete_requested.emit)
+		if session.can_deliver():
+			_add_delivery(book, session.get_deliverable())
 		else:
 			_add_text("Deja el vehículo en la zona marcada para terminarlo.")
 	else:
@@ -76,7 +85,7 @@ func _add_contract(contract: ContractDefinition, state: ContractBook.State) -> v
 	var title: Label = HudStyle.make_label(contract.title, &"Heading")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
-	line.add_child(HudStyle.make_label(STATE_NAMES[state] if contract.available else "Todavía no disponible"))
+	line.add_child(HudStyle.make_label("%s · %d €" % [STATE_NAMES[state], contract.reward]))
 	box.add_child(line)
 	var text: Label = HudStyle.make_label(contract.description)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -85,6 +94,29 @@ func _add_contract(contract: ContractDefinition, state: ContractBook.State) -> v
 	if state == ContractBook.State.LOCKED or state == ContractBook.State.DONE:
 		box.modulate.a = 0.55
 	_rows.add_child(box)
+
+
+## Lo que se puede hacer con lo que lleva el vehículo. Si no llega, se elige entre cobrar
+## una parte o seguir.
+func _add_delivery(book: ContractBook, carried: float) -> void:
+	var contract: ContractDefinition = book.active
+	if contract.required_kg <= 0.0:
+		_add_answer("Terminar y cobrar %d €" % contract.reward, collect_requested.emit)
+		return
+	var missing: float = book.get_missing() - carried
+	var lines := PackedStringArray(["El vehículo trae %.0f kg." % carried])
+	if book.delivered_kg > 0.0:
+		lines.append("Ya habías entregado %.0f kg." % book.delivered_kg)
+	if missing > ContractBook.MIN_MISSING_KG:
+		lines.append("Faltarán %.0f kg de %.0f." % [ceilf(missing), contract.required_kg])
+	_add_text(" ".join(lines))
+	if missing <= ContractBook.MIN_MISSING_KG:
+		_add_answer("Entregar %.0f kg y cobrar %d €" % [carried, contract.reward], collect_requested.emit)
+	elif carried > 0.0:
+		_add_answer("Entregar %.0f kg y volver a por más" % carried, deliver_requested.emit)
+		_add_answer("Entregar %.0f kg y cobrar ya %d €" % [carried, book.get_payment(carried)], collect_requested.emit)
+	elif book.delivered_kg > 0.0:
+		_add_answer("Cobrar ya %d €" % book.get_payment(), collect_requested.emit)
 
 
 func _add_text(text: String) -> void:

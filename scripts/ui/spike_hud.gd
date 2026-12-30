@@ -97,6 +97,11 @@ func _update_contract(playing: bool) -> void:
 	var target: Vector3 = place.zone.global_position
 	var active: ContractDefinition = session.contracts.active
 	_contract_title.text = active.title if active != null else "Encargos"
+	if active != null and active.required_kg > 0.0:
+		# Se cuenta lo que ya va en el vehículo: es lo que hace falta saber antes de subir.
+		var missing: float = session.contracts.get_missing() - session.get_deliverable()
+		if missing >= 0.5:
+			_contract_title.text += " · Faltan %.0f kg" % missing
 	if active == null:
 		target = place.board.global_position
 		_objective.text = "Mira el tablón %s" % place.get_name_with_of()
@@ -207,7 +212,7 @@ func _get_actions() -> Array[PackedStringArray]:
 	if session.is_near_vehicle():
 		if session.cargo.get_free_capacity() > 0.0 and not (session.shovel.is_empty() and session.pack.is_empty()):
 			rows.append(PackedStringArray(["Dejar en el vehículo", "load_cargo"]))
-		if not session.cargo.is_empty():
+		if session.has_loose_cargo():
 			if session.pack.get_free_capacity() > 0.0:
 				rows.append(PackedStringArray(["Coger del vehículo", "unload_cargo"]))
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))

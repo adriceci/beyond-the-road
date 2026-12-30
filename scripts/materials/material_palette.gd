@@ -6,18 +6,28 @@ extends Resource
 @export var rock: MaterialDefinition
 ## Materiales que forman capas.
 @export var materials: Array[MaterialDefinition] = []
+## Mercancía en cajas. Se transporta en el vehículo, pero nunca forma parte del suelo.
+@export var goods: Array[MaterialDefinition] = []
 
 
 ## Devuelve null si el identificador no existe. El 0 es la roca.
 func find(material_id: int) -> MaterialDefinition:
 	if material_id == 0:
 		return rock
-	for definition: MaterialDefinition in materials:
+	for definition: MaterialDefinition in materials + goods:
 		if definition.material_id == material_id:
 			return definition
 	return null
 
 
+func is_goods(material_id: int) -> bool:
+	for definition: MaterialDefinition in goods:
+		if definition.material_id == material_id:
+			return true
+	return false
+
+
+## Solo los que pueden formar parte del suelo.
 func get_by_id() -> Dictionary[int, MaterialDefinition]:
 	var result: Dictionary[int, MaterialDefinition] = {}
 	for definition: MaterialDefinition in materials:

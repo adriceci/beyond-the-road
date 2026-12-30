@@ -1,7 +1,7 @@
 # MVP, fase D — Primera expedición
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada. Etapas D1 a D4 hechas.  
+**Estado:** Aprobada. Etapas D1 a D5 hechas.  
 **Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
 
 ## 1. Objetivo
@@ -69,7 +69,9 @@ Se aceptan a pie, en el tablón de la cabaña, de uno en uno y en este orden:
 - **Las cajas son carga normal:** pesan, ocupan sitio y se ven en el vehículo. No se pueden echar al suelo ni gastar, así que no se pierden.
 - **La grava puede salir de cualquier sitio:** del derrumbe o de una roca rota. El juego mira lo que se entrega, no de dónde viene.
 - Al terminar los tres, el de grava se puede repetir.
-- Un encargo se puede abandonar en la cabaña. No tiene penalización ni límite de tiempo.
+- Un encargo se puede abandonar en la cabaña. No tiene penalización ni límite de tiempo. Las cajas se devuelven, y si ya se había entregado algo, se cobra esa parte.
+- Las cajas se cargan al aceptar: el vehículo tiene que estar en la zona y con 300 kg libres.
+- Solo cuenta lo que lleva el vehículo, no la mochila.
 
 ### 3.4 Lo que se ve en pantalla
 
@@ -149,7 +151,7 @@ Medido hoy con el código actual, agrandando la zona de prueba. El PC estaba ocu
 
 El suelo sin tocar repite los mismos valores en miles de muestras. Ahora se calculan una vez y se copian; eso es casi todo lo que se gana al cargar.
 
-**Tras D4** ya se juega entero el primer encargo. Los otros dos se ven en el tablón, cerrados: necesitan las cajas, la entrega parcial y el cobro de D5.
+**Tras D5** se juegan los tres encargos. Se cobran 150, 400 y 450 €: son valores de prueba, porque el dinero todavía no se gasta.
 
 ## 6. Etapas
 

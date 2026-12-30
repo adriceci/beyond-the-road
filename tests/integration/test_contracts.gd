@@ -1,5 +1,5 @@
 extends TestCase
-## Fase D, etapa D4: la cabaña, el refugio y los encargos, jugados con el teclado.
+## Fase D, etapas D4 y D5: la cabaña, el refugio y los encargos, jugados con el teclado.
 
 const SCENE: PackedScene = preload("res://scenes/region/valley.tscn")
 
@@ -24,7 +24,7 @@ func test_d06_first_contract() -> void:
 	check(not _session.board.visible and not tree.paused, "al aceptar se vuelve al juego")
 	check(_session.contracts.active == _session.contracts.contracts[0], "aceptado")
 	check(_objective().begins_with("Llega al refugio · "), _objective())
-	check(not _session.complete_contract(), "no se termina en la cabaña")
+	check(not _session.collect_payment(), "no se cobra en la cabaña")
 	await _stand_at_board(_refuge)
 	await _tap("interact")
 	check(_buttons() == PackedStringArray(["Cerrar"]), "sin el vehículo no se termina: %s" % _buttons())
@@ -35,13 +35,136 @@ func test_d06_first_contract() -> void:
 	await _wait(30)
 	check(_objective() == "Mira el tablón del refugio", _objective())
 	await _tap("interact")
-	check(_buttons() == PackedStringArray(["Terminar «Reconocer el camino»", "Cerrar"]), "%s" % _buttons())
+	check(_buttons() == PackedStringArray(["Terminar y cobrar 150 €", "Cerrar"]), "%s" % _buttons())
 	_press(0)
 	await _wait(3)
 	check(_session.contracts.get_state(_session.contracts.contracts[0]) == ContractBook.State.DONE, "hecho")
-	check(not _session.complete_contract(), "no se cumple dos veces")
+	check(_session.contracts.money == 150 and not _session.collect_payment() and _session.contracts.money == 150,
+			"se cobra una vez")
+	check(_session.get_destination() == _cabin, "toca volver a por el siguiente")
+	await _close()
+
+
+## Las cajas se cargan al aceptar, pesan y se entregan enteras.
+func test_supplies_from_start_to_end() -> void:
+	await _open_at(1)
+	var contract: ContractDefinition = _session.contracts.contracts[1]
+	var empty_mass: float = _session.vehicle.mass
+	_session.cargo.add(2, 250.0, 0.1)
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Cerrar"]) and not _session.accept_contract(contract), "no caben")
+	_session.board.close()
+	_session.cargo.remove(2, 50.0)
+	_session.vehicle.reset_to(Vector3(0.0, 0.5, -8.0), 0.0)
+	await _wait(5)
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Cerrar"]), "sin el vehículo en la zona no se cargan")
+	_session.board.close()
+	_park(_cabin)
+	await _tap("interact")
+	_press(0)
+	await _wait(3)
+	check(_session.contracts.active == contract, "aceptado")
+	check_near(_session.cargo.get_mass(100), 300.0, 1e-6, "cajas")
+	check_near(_session.vehicle.mass, empty_mass + 500.0, 1e-3, "pesan")
+	_park(_refuge)
+	await _stand_at_board(_refuge)
+	await _wait(20)
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Entregar 300 kg y cobrar 400 €", "Cerrar"]), "%s" % _buttons())
+	_press(0)
+	await _wait(3)
+	check(_session.contracts.money == 400 and _session.cargo.get_mass(100) == 0.0, "entregadas y cobradas")
+	check_near(_session.cargo.get_mass(2), 200.0, 1e-6, "la grava se queda en el vehículo")
+	await _close()
+
+
+func test_abandoned_supplies_are_returned() -> void:
+	await _open_at(1)
+	check(_session.accept_contract(_session.contracts.contracts[1]), "aceptar")
+	check(_session.abandon_contract() and _session.cargo.is_empty(), "se devuelven")
+	check(_session.contracts.money == 0 and _session.accept_contract(_session.contracts.contracts[1]), "y se puede repetir")
+	await _close()
+
+
+## D-08: las cajas no se pueden coger, volcar, depositar ni perder.
+func test_d08_crates_stay_in_the_vehicle() -> void:
+	await _open_at(1)
+	_session.accept_contract(_session.contracts.contracts[1])
+	var side: Vector3 = _session.vehicle.global_position + Vector3(-1.6, 0.0, 0.0)
+	await _stand(side, Vector3.RIGHT)
+	check(_session.is_near_vehicle() and _session.get_carried_materials().is_empty(), "no se pueden elegir")
+	check(_texts() == PackedStringArray(["Subir"]), "ni se ofrece: %s" % _texts())
+	for action: String in ["next_material", "unload_cargo", "dump_cargo"]:
+		await _tap(action)
+	_session.tools.material_id = 100
+	for action: String in ["unload_cargo", "dump_cargo"]:
+		await _tap(action)
+	check(not _session.terrain.materials.deposit(Vector2(3, 3), 0.8, 50.0, 100, _session.cargo).ok, "no son suelo")
+	_session.respawn_vehicle()
+	check_near(_session.cargo.get_mass(100), 300.0, 1e-9, "siguen todas")
+	_session.cargo.add(2, 100.0, 0.1)
+	check(_session.dump_cargo() and _session.cargo.get_mass(2) == 0.0, "la grava sí se vuelca")
+	check_near(_session.cargo.get_mass(100), 300.0, 1e-9, "y las cajas no")
+	await _close()
+
+
+## D-07: por partes, a través del tablón, sin que cambie la masa total.
+func test_d07_partial_delivery() -> void:
+	await _open_at(2)
+	_session.accept_contract(_session.contracts.contracts[2])
+	_session.cargo.add(2, 200.0, 0.1)
+	_session.cargo.add(1, 100.0, 0.1)
+	var total: float = _session.terrain.materials.get_total_mass()
+	_park(_refuge)
+	await _stand_at_board(_refuge)
+	await _wait(20)
+	check((_session.hud.get_node("%ContractTitle") as Label).text.ends_with("Faltan 300 kg"), "la pantalla lo dice")
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Entregar 200 kg y volver a por más", "Entregar 200 kg y cobrar ya 180 €",
+			"Cerrar"]), "%s" % _buttons())
+	_press(0)
+	await _wait(3)
+	check(_session.contracts.active != null and _session.contracts.money == 0, "sigue en curso")
+	check_near(_session.contracts.delivered_kg, 200.0, 1e-9, "entregado")
+	check_near(_session.cargo.get_mass(1), 100.0, 1e-9, "la tierra no se entrega")
+	check_near(_session.terrain.materials.get_total_mass(), total, 1e-3, "masa total")
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Cobrar ya 180 €", "Cerrar"]), "%s" % _buttons())
+	_press(0)
+	await _wait(3)
+	check(_session.contracts.money == 180 and _session.contracts.active == null, "cobrado en parte")
+	# Desde el mismo punto, pero volviendo a por más.
+	check(WorldSnapshot.restore(_session, state).is_empty(), "D-09: se recupera la entrega a medias")
+	_session.cargo.remove(1, 100.0)
+	_session.cargo.add(2, 400.0, 0.1)
+	await _stand_at_board(_refuge)
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Entregar 300 kg y cobrar 450 €", "Cerrar"]), "%s" % _buttons())
+	_press(0)
+	await _wait(3)
+	check(_session.contracts.money == 450, "entero")
+	check_near(_session.cargo.get_mass(2), 100.0, 1e-9, "lo que sobra no se entrega")
 	check(_session.get_destination() == null and not _shown("%Contract") and not _shown("%DestinationMark"),
-			"sin nada pendiente, la pantalla queda libre")
+			"con todo hecho, la pantalla queda libre")
+	await _stand_at_board(_cabin)
+	check(_session.contracts.get_open() == _session.contracts.contracts[2], "el de grava se puede repetir")
+	await _close()
+
+
+## En la cabaña se cobra lo entregado, pero no lo que lleve el vehículo.
+func test_leaving_a_half_delivered_contract() -> void:
+	await _open_at(2)
+	_session.accept_contract(_session.contracts.contracts[2])
+	_session.contracts.deliver(100.0)
+	_session.cargo.add(2, 50.0, 0.1)
+	check(not _session.abandon_contract(), "no se pierde")
+	await _tap("interact")
+	check(_buttons() == PackedStringArray(["Dejarlo aquí y cobrar 90 €", "Cerrar"]), "%s" % _buttons())
+	_press(0)
+	await _wait(3)
+	check(_session.contracts.money == 90 and _session.cargo.get_mass(2) == 50.0, "cobrado")
 	await _close()
 
 
@@ -74,7 +197,13 @@ func test_d09_save_keeps_contracts() -> void:
 	old.erase("contracts")
 	check(SaveVersionMigrator.migrate(old, 7).is_empty(), "se actualiza")
 	check(WorldSnapshot.restore(_session, old).is_empty() and _session.contracts.active == null, "empieza sin ninguno")
-	state["contracts"] = {"active": "otro", "done": PackedStringArray()}
+	# En la 8 el primero se terminaba sin cobrar.
+	old = WorldSnapshot.capture(_session)
+	old["contracts"] = {"active": "", "done": PackedStringArray(["scout"])}
+	old["inventories"].erase("delivered")
+	check(SaveVersionMigrator.migrate(old, 8).is_empty() and WorldSnapshot.restore(_session, old).is_empty(), "versión 8")
+	check(_session.contracts.money == 150, "se paga lo que se debía")
+	state["contracts"]["active"] = "otro"
 	check(not WorldSnapshot.restore(_session, state).is_empty(), "un encargo desconocido no se carga")
 	await _close()
 
@@ -155,6 +284,18 @@ func test_testing_ground_has_no_contracts() -> void:
 	await _wait(10)
 	check(_session.get_destination() == null and not _shown("%Contract"), "la zona de pruebas sigue igual")
 	await _close()
+
+
+## Con los primeros encargos hechos, a pie ante el tablón de la cabaña.
+func _open_at(done: int) -> void:
+	await _open()
+	for i: int in done:
+		_session.contracts.accept(_session.contracts.contracts[i])
+		_session.contracts.delivered_kg = _session.contracts.active.required_kg
+		_session.contracts.collect()
+	_session.contracts.money = 0
+	await _tap("interact")
+	await _stand_at_board(_cabin)
 
 
 func _stand_at_board(place: Place) -> void:

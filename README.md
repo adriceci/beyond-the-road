@@ -22,11 +22,11 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 | MVP, fase B | Hierba, bosque y desvíos | Aprobada |
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
-| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: el primer encargo ya se puede jugar |
+| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: los tres encargos ya se pueden jugar |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
-Los encargos se aceptan a pie, en el tablón de la cabaña. Para terminar el primero, sube al refugio, deja el vehículo en la zona pintada y mira su tablón.
+Los encargos se aceptan a pie, en el tablón de la cabaña. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
 
 La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 

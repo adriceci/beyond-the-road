@@ -38,6 +38,8 @@ const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
 var cargo: MaterialInventory
+## Lo entregado en los encargos. Así ningún kilo desaparece de las cuentas.
+var delivered: MaterialInventory
 ## Palada que se lleva en las manos.
 var shovel: MaterialInventory
 ## Botón de herramienta que está pulsado, o vacío.
@@ -80,6 +82,7 @@ func _ready() -> void:
 	cargo.changed.connect(_update_cargo)
 	shovel = terrain.materials.create_inventory("shovel",
 			tools.find_tool(ToolDefinition.Action.EXTRACT).mass_per_use)
+	delivered = terrain.materials.create_inventory("delivered", INF)
 	tools.inventory = pack
 	tools.shovel = shovel
 	shovel.changed.connect(_update_shovel)
@@ -97,7 +100,8 @@ func _ready() -> void:
 	board.visibility_changed.connect(func() -> void: hud.visible = not board.visible)
 	board.accept_requested.connect(accept_contract)
 	board.abandon_requested.connect(abandon_contract)
-	board.complete_requested.connect(complete_contract)
+	board.deliver_requested.connect(deliver)
+	board.collect_requested.connect(collect_payment)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 
@@ -280,46 +284,91 @@ func get_near_board() -> Place:
 	return null
 
 
-## Adónde hay que ir ahora: a terminar el encargo en curso o a aceptar uno. Null si no
-## queda nada que hacer.
+## Adónde hay que ir ahora: a terminar el encargo en curso o a aceptar uno nuevo. Null si
+## no queda nada que hacer. Los que se repiten no se recuerdan.
 func get_destination() -> Place:
 	for place: Place in places:
 		if contracts.active != null and place.place_id == contracts.active.destination:
 			return place
-		if contracts.active == null and contracts.get_open() != null and place.gives_contracts:
+		if contracts.active == null and place.gives_contracts and contracts.get_open() != null \
+				and not contracts.is_done(contracts.get_open()):
 			return place
 	return null
 
 
 func accept_contract(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	if place == null or not place.gives_contracts or not contracts.accept(contract):
+	if place == null or not place.gives_contracts or not get_accept_problem(contract).is_empty() \
+			or not contracts.accept(contract):
 		return false
+	if contract.provided:
+		cargo.add(contract.material_id, contract.required_kg, 0.0)
 	hud.show_message("Encargo aceptado: %s" % contract.title)
 	return true
 
 
+## Lo que impide cargar lo que da el encargo, o una cadena vacía.
+func get_accept_problem(contract: ContractDefinition) -> String:
+	var place: Place = get_near_board()
+	if not contract.provided or place == null:
+		return ""
+	if not place.is_in_zone(vehicle.global_position):
+		return "Trae el vehículo a la zona marcada para cargar las cajas."
+	if not cargo.can_add(contract.required_kg):
+		return "Haz sitio en el vehículo: hacen falta %.0f kg libres." % contract.required_kg
+	return ""
+
+
+## Lo que se recibió al aceptar se devuelve.
 func abandon_contract() -> bool:
 	var place: Place = get_near_board()
+	var contract: ContractDefinition = contracts.active
 	if place == null or not place.gives_contracts or not contracts.abandon():
 		return false
+	if contract.provided:
+		cargo.remove(contract.material_id, cargo.get_mass(contract.material_id))
 	hud.show_message("Encargo abandonado")
 	return true
 
 
-## El encargo se termina en el tablón de su destino y con el vehículo en la zona.
-func can_complete_contract() -> bool:
+## Se entrega en el tablón del destino y con el vehículo en la zona.
+func can_deliver() -> bool:
 	var place: Place = get_near_board()
 	return place != null and contracts.active != null and place == get_destination() \
 			and place.is_in_zone(vehicle.global_position)
 
 
-func complete_contract() -> bool:
-	if not can_complete_contract():
+## Lo que el vehículo puede entregar ahora: como mucho, lo que falta.
+func get_deliverable() -> float:
+	if contracts.active == null:
+		return 0.0
+	return minf(cargo.get_mass(contracts.active.material_id), contracts.get_missing())
+
+
+## Entrega lo que lleve el vehículo y deja el encargo en curso.
+func deliver() -> bool:
+	var mass: float = get_deliverable()
+	if not can_deliver() or mass <= 0.0 \
+			or not terrain.materials.transfer(cargo, delivered, contracts.active.material_id, mass):
 		return false
-	var title: String = contracts.active.title
-	contracts.complete()
-	hud.show_message("Encargo terminado: %s" % title)
+	contracts.deliver(mass)
+	hud.show_message("Entregados %.0f kg. Faltan %.0f kg" % [mass, contracts.get_missing()])
+	return true
+
+
+## Entrega lo que se lleve, cobra la parte que corresponda y termina el encargo. En la
+## cabaña solo se cobra lo que ya se había entregado.
+func collect_payment() -> bool:
+	var place: Place = get_near_board()
+	if place == null or not (can_deliver() or (place.gives_contracts and contracts.delivered_kg > 0.0)):
+		return false
+	if can_deliver():
+		deliver()
+	var title: String = contracts.active.title if contracts.active != null else ""
+	var payment: int = contracts.collect()
+	if payment < 0:
+		return false
+	hud.show_message("%s: cobras %d €" % [title, payment])
 	return true
 
 
@@ -355,8 +404,8 @@ func dump_cargo() -> bool:
 	if not is_near_vehicle():
 		hud.show_message("Acércate al vehículo para volcar la carga")
 		return false
-	if cargo.is_empty():
-		hud.show_message("El vehículo no lleva carga")
+	if not has_loose_cargo():
+		hud.show_message("El vehículo no lleva material para volcar")
 		return false
 	var id: int = _pick_material(cargo)
 	var chosen: int = tools.material_id
@@ -395,7 +444,7 @@ func get_carried_materials() -> Array[int]:
 	if is_near_vehicle():
 		sources.append(cargo)
 	for source: MaterialInventory in sources:
-		for id: int in source.get_material_ids():
+		for id: int in _get_loose_materials(source):
 			if not ids.has(id):
 				ids.append(id)
 	ids.sort()
@@ -414,11 +463,23 @@ func get_material_name(material_id: int) -> String:
 	return terrain.palette.find(material_id).display_name.to_lower()
 
 
-## Material que se saca de un inventario: el elegido o, si no hay, el primero.
-func _pick_material(from: MaterialInventory) -> int:
+## El vehículo lleva algo que se puede volcar o coger. Las cajas no cuentan.
+func has_loose_cargo() -> bool:
+	return not _get_loose_materials(cargo).is_empty()
+
+
+## Todo menos las cajas, que solo se cargan y se entregan en los tablones.
+func _get_loose_materials(from: MaterialInventory) -> Array[int]:
 	var ids: Array[int] = from.get_material_ids()
+	return ids.filter(func(id: int) -> bool: return not terrain.palette.is_goods(id))
+
+
+## Material que se saca de un inventario: el elegido o, si no hay, el primero. 0 si no
+## queda ninguno.
+func _pick_material(from: MaterialInventory) -> int:
+	var ids: Array[int] = _get_loose_materials(from)
 	if ids.is_empty() or ids.has(tools.material_id):
-		return tools.material_id
+		return 0 if ids.is_empty() else tools.material_id
 	return ids[0]
 
 
