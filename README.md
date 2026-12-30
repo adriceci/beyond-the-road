@@ -14,7 +14,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | Etapa | Contenido | Estado |
 |---|---|---|
 | Spike 01 | Terreno deformable, vehículo, herramientas y guardado | Aprobado |
-| MVP, fase A | Grava, capas de materiales y aspecto del suelo | Terminada, pendiente de evaluación |
+| MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 
 La escena muestra un terreno de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 

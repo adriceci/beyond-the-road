@@ -1,7 +1,7 @@
 # MVP, fase A — Informe
 
 **Fecha:** 30-12-2026  
-**Estado:** Terminada. Falta la evaluación manual (A-15 y A-16).  
+**Estado:** Aprobada tras la evaluación manual  
 **Relacionado con:** [especificación](mvp-phase-a-materials.md), [ADR-0007](decisions/ADR-0007-material-layers.md)
 
 ## Resultado
@@ -70,7 +70,7 @@ Los datos por chunk superan los 1,40 MB previstos porque se guardan más valores
 | A-12 | Cumplida |
 | A-13 | Cumplida. La imagen antes y después de cargar difiere en 135 de 147 200 píxeles comparados |
 | A-14 | Cumplida en la mediana |
-| A-15, A-16 | **Pendientes de evaluación manual** |
+| A-15, A-16 | Cumplidas: evaluación manual positiva |
 
 ## Cambios respecto a la especificación
 

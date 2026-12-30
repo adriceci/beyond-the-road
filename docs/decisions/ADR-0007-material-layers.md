@@ -1,6 +1,6 @@
 # ADR-0007 — Capas de materiales
 
-**Estado:** Propuesta, pendiente de la evaluación manual de la [fase A](../mvp-phase-a-materials.md)  
+**Estado:** Aceptada tras la evaluación manual de la [fase A](../mvp-phase-a-materials.md)  
 **Fecha:** 30-12-2026  
 **Amplía:** [ADR-0002](ADR-0002-material-unit.md)
 
