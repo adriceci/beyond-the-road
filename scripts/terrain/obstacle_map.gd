@@ -13,6 +13,7 @@ var _cells: Dictionary[Vector2i, Array] = {}
 
 
 func add(obstacle: Obstacle) -> void:
+	obstacle.index = obstacles.size()
 	obstacles.append(obstacle)
 	var cell: Vector2i = _get_cell(obstacle.position)
 	if not _cells.has(cell):
@@ -21,8 +22,8 @@ func add(obstacle: Obstacle) -> void:
 
 
 ## Obstáculo cuya superficie está más cerca del punto, o null si no hay ninguno a menos
-## de reach metros.
-func find_nearest(point: Vector2, reach: float) -> Obstacle:
+## de reach metros. Con only_intact no cuentan los tocones.
+func find_nearest(point: Vector2, reach: float, only_intact: bool = false) -> Obstacle:
 	var best: Obstacle = null
 	var best_distance: float = reach
 	# Un obstáculo nunca es más ancho que una celda.
@@ -32,6 +33,9 @@ func find_nearest(point: Vector2, reach: float) -> Obstacle:
 	for z: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			for obstacle: Obstacle in _cells.get(Vector2i(x, z), []):
+				if obstacle.state == Obstacle.State.GONE \
+						or (only_intact and obstacle.state != Obstacle.State.INTACT):
+					continue
 				var distance: float = obstacle.position.distance_to(point) - obstacle.radius
 				if distance < best_distance:
 					best_distance = distance
@@ -44,6 +48,8 @@ func get_work_problem(center: Vector2, radius: float) -> String:
 	var near: Obstacle = find_nearest(center, radius + PROTECTED_M)
 	if near == null:
 		return ""
+	if near.state == Obstacle.State.STUMP:
+		return "Demasiado cerca de un tocón"
 	return "Demasiado cerca de un árbol" if near.is_tree() else "Demasiado cerca de una roca"
 
 
@@ -52,6 +58,8 @@ func get_work_problem(center: Vector2, radius: float) -> String:
 func overlaps_box(center: Vector2, forward: Vector2, half_size: Vector2) -> bool:
 	var side := Vector2(-forward.y, forward.x)
 	for obstacle: Obstacle in obstacles:
+		if obstacle.state != Obstacle.State.INTACT:
+			continue
 		var offset: Vector2 = obstacle.position - center
 		var outside := Vector2(maxf(absf(offset.dot(side)) - half_size.x, 0.0),
 				maxf(absf(offset.dot(forward)) - half_size.y, 0.0))

@@ -3,12 +3,17 @@ shader_type spatial;
 
 // Distancia de la cámara a lo que se mira: las ramas que quedan en medio se despejan.
 uniform float clear_distance = 0.0;
+// De 0 a 1, un tono fijo para lo que se mueve. Negativo: depende del sitio.
+uniform float fixed_shade = -1.0;
 
 varying flat vec3 tint;
 
 void vertex() {
 	vec2 place = MODEL_MATRIX[3].xz;
 	float shade = fract(sin(dot(place, vec2(12.99, 78.23))) * 437.5);
+	if (fixed_shade >= 0.0) {
+		shade = fixed_shade;
+	}
 	tint = COLOR.rgb * COLOR.rgb * mix(0.85, 1.2, shade);
 }
 

@@ -21,6 +21,8 @@ var service: TerrainService
 var deformation: DeformationService
 var materials: MaterialService
 var obstacles := ObstacleMap.new()
+## Troncos caídos. Null si no hay bosque.
+var timber: Timber
 
 ## Duración de la última actualización de malla y colisión, en ms.
 var last_refresh_ms: float = 0.0
@@ -56,13 +58,7 @@ func _ready() -> void:
 	for data: TerrainChunkData in generated:
 		_load_chunk(data, grid_mesh, clutter, grass)
 	if forest_generator != null:
-		obstacles = forest_maps[0]
-		_forest = Forest.new()
-		_forest.name = "Forest"
-		add_child(_forest)
-		_forest.setup(obstacles)
-		settle_forest()
-		deformation.obstacles = obstacles
+		plant(forest_maps[0])
 	refresh()
 
 
@@ -81,6 +77,10 @@ func refresh() -> void:
 	last_refresh_ids = regions.keys()
 	for id: Vector2i in regions:
 		_chunks[id].refresh(service, service.get_chunk_data(id), regions[id])
+		if timber != null and not timber.logs.is_empty():
+			for region: Rect2i in regions[id]:
+				var from: Vector2 = service.grid_to_world(region.position)
+				timber.wake(Rect2(from, Vector2(region.size) * sample_spacing))
 	last_refresh_ms = (Time.get_ticks_usec() - start) / 1000.0
 	refresh_count += 1
 
@@ -88,6 +88,22 @@ func refresh() -> void:
 ## Devuelve null si el chunk no está cargado.
 func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
 	return _chunks.get(chunk_id)
+
+
+## Pone los árboles y las rocas de un mapa.
+func plant(map: ObstacleMap) -> void:
+	obstacles = map
+	_forest = Forest.new()
+	_forest.name = "Forest"
+	add_child(_forest)
+	_forest.setup(obstacles)
+	settle_forest()
+	timber = Timber.new()
+	timber.name = "Timber"
+	add_child(timber)
+	timber.setup(service, _forest, obstacles)
+	deformation.obstacles = obstacles
+	deformation.timber = timber
 
 
 ## Ajusta la altura de árboles y rocas al terreno cargado.

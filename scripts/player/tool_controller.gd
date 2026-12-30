@@ -11,10 +11,17 @@ const MAX_DISTANCE_M: float = 2.5
 const AIM_RAY_LENGTH: float = 30.0
 const TERRAIN_MASK: int = 1
 const VEHICLE_MASK: int = 2
+## Árboles, rocas y madera suelta.
+const OBJECT_MASK: int = 24
+## Alcance hasta un árbol, un tronco o una roca.
+const OBJECT_REACH_M: float = 2.2
+## Si no se apunta a ninguno, se elige el que esté así de cerca del punto señalado.
+const OBJECT_SNAP_M: float = 0.8
 const RING_POINTS: int = 32
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
+const NO_TREE_MESSAGE: String = "Apunta a un árbol"
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -30,6 +37,11 @@ var current: ToolDefinition
 ## Centro de la zona elegida. Solo es válido si has_target.
 var target: Vector3
 var has_target: bool = false
+## Árbol o roca elegidos, si la herramienta actúa sobre ellos.
+var aimed_obstacle: Obstacle
+var aimed_log: WoodLog
+## Punto donde se cortaría.
+var aimed_point: Vector3
 ## Avance del uso en curso, de 0 a 1.
 var progress: float = 0.0
 var last_result: MutationResult
@@ -41,6 +53,8 @@ var _using: bool = false
 var _use_target: Vector3
 ## Herramienta del uso en curso. El botón derecho deposita sin cambiar la elegida.
 var _used: ToolDefinition
+var _use_obstacle: Obstacle
+var _use_log: WoodLog
 var _message: String = ""
 
 @onready var _ring: MeshInstance3D = $Ring
@@ -84,10 +98,10 @@ func start_deposit() -> void:
 
 
 func _start(tool: ToolDefinition) -> void:
-	if not _active or _using or not has_target:
+	if not _active or _using or not (has_target or tool.needs_object()):
 		return
 	var problem: String = _get_problem(tool)
-	if problem.is_empty():
+	if problem.is_empty() and not tool.needs_object():
 		problem = terrain.deformation.get_place_problem(Vector2(target.x, target.z), tool.radius)
 	if not problem.is_empty():
 		last_result = MutationResult.failure(problem)
@@ -95,7 +109,9 @@ func _start(tool: ToolDefinition) -> void:
 		return
 	_used = tool
 	_using = true
-	_use_target = target
+	_use_target = aimed_point if tool.needs_object() else target
+	_use_obstacle = aimed_obstacle
+	_use_log = aimed_log
 	progress = 0.0
 	player.using_tool = true
 
@@ -106,6 +122,8 @@ func is_using() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_update_target()
+	if not _using:
+		_update_object()
 	if _using:
 		progress += delta / _used.duration
 		if progress >= 1.0:
@@ -127,6 +145,8 @@ func _finish_use() -> void:
 
 
 func _execute(center: Vector2) -> MutationResult:
+	if _used.needs_object():
+		return _work_object()
 	# La carga pudo cambiar durante el uso.
 	var problem: String = _get_problem(_used)
 	if not problem.is_empty():
@@ -150,6 +170,17 @@ func _execute(center: Vector2) -> MutationResult:
 			return terrain.deformation.level(center, _used.radius, _used.strength)
 
 
+## Usa la herramienta sobre el árbol elegido al empezar.
+func _work_object() -> MutationResult:
+	if _use_obstacle == null or _use_obstacle.state != Obstacle.State.INTACT:
+		return MutationResult.failure(NO_TREE_MESSAGE)
+	var feet := Vector2(player.global_position.x, player.global_position.z)
+	terrain.timber.fell(_use_obstacle, _use_obstacle.position - feet)
+	var result := MutationResult.new()
+	result.ok = true
+	return result
+
+
 ## Motivo por el que no se puede usar la herramienta, o una cadena vacía.
 func _get_problem(tool: ToolDefinition) -> String:
 	match tool.action:
@@ -159,6 +190,9 @@ func _get_problem(tool: ToolDefinition) -> String:
 		ToolDefinition.Action.DEPOSIT:
 			if get_deposit_material() == 0:
 				return "No llevas material"
+		ToolDefinition.Action.SAW:
+			if aimed_obstacle == null:
+				return NO_TREE_MESSAGE
 	return ""
 
 
@@ -212,12 +246,45 @@ func _update_target() -> void:
 	has_target = above.is_empty()
 
 
+## Busca lo que se quiere cortar: lo que está en el centro de la pantalla o, si no hay
+## nada, lo más cercano al punto del suelo señalado.
+func _update_object() -> void:
+	aimed_obstacle = null
+	aimed_log = null
+	if not current.needs_object() or terrain.timber == null:
+		return
+	var feet: Vector3 = player.global_position
+	var from: Vector3 = player.camera.global_position
+	var forward: Vector3 = -player.camera.global_basis.z
+	# Desde la altura del personaje: lo que queda entre él y la cámara no cuenta.
+	from += forward * maxf((feet - from).dot(forward), 0.0)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, from + forward * AIM_RAY_LENGTH, OBJECT_MASK))
+	var point: Vector3 = target
+	var reach: float = OBJECT_SNAP_M
+	if not hit.is_empty() and Vector2(hit["position"].x - feet.x, hit["position"].z - feet.z).length() <= OBJECT_REACH_M:
+		point = hit["position"]
+		reach = 0.3
+	var place := Vector2(point.x, point.z)
+	aimed_obstacle = _find_obstacle(place, reach)
+	if aimed_obstacle != null:
+		aimed_point = Vector3(aimed_obstacle.position.x, 0.0, aimed_obstacle.position.y)
+		aimed_point.y = terrain.service.get_surface_sample(aimed_point).height
+
+
+func _find_obstacle(place: Vector2, reach: float) -> Obstacle:
+	var found: Obstacle = terrain.obstacles.find_nearest(place, reach, true)
+	return found if found != null and found.is_tree() else null
+
+
 func _draw_ring() -> void:
 	var mesh: ImmediateMesh = _ring.mesh
 	mesh.clear_surfaces()
-	var center: Vector3 = _use_target if _using else target
+	var on_object: bool = current.needs_object()
+	var found: bool = aimed_obstacle != null or aimed_log != null
+	var center: Vector3 = _use_target if _using else (aimed_point if on_object and found else target)
 	var radius: float = _used.radius if _using else current.radius
-	var allowed: bool = _using or (has_target and terrain.deformation.get_place_problem(
+	var allowed: bool = _using or (on_object and found) or (not on_object and has_target and terrain.deformation.get_place_problem(
 			Vector2(center.x, center.z), radius).is_empty())
 	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	for i: int in RING_POINTS + 1:

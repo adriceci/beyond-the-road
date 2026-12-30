@@ -6,7 +6,7 @@ const MESSAGE_SECONDS: float = 3.0
 
 const HELP: Dictionary[int, String] = {
 	SpikeSession.Mode.DRIVING: "W/S acelerar y frenar · A/D girar · Ratón mirar · Espacio freno · E bajar · R recolocar · C observar · F5 guardar · F9 cargar",
-	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-4 herramienta · Clic usar · Clic derecho depositar · Q material · F dejar en el vehículo · G coger · T volcar · E subir · C observar · F5 guardar · F9 cargar",
+	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-5 herramienta · Clic usar · Clic derecho depositar · Q material · F dejar en el vehículo · G coger · T volcar · E subir · C observar · F5 guardar · F9 cargar",
 	SpikeSession.Mode.OBSERVING: "Clic excavar · Mayús+clic depositar · Botón derecho girar · Botón central desplazar · Rueda zoom · C volver",
 }
 

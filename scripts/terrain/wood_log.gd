@@ -1,0 +1,107 @@
+class_name WoodLog
+extends RigidBody3D
+## Árbol caído o trozo de tronco. Su eje es el Y local y el origen está en el centro.
+
+## Densidad de la madera verde, en kg/m³.
+const DENSITY: float = 700.0
+## Por debajo de estas velocidades durante REST_SECONDS se da por parado.
+const REST_SPEED: float = 0.12
+const REST_SPIN: float = 0.25
+const REST_SECONDS: float = 0.3
+## Tiempo en movimiento tras el que se frena cada vez más, para que no quede rodando ni
+## balanceándose entre otros árboles.
+const FREE_SECONDS: float = 2.5
+
+var kind: Obstacle.Kind
+## Tamaño del árbol del que procede.
+var tree_scale: float
+var length: float
+var radius: float
+## Conserva las ramas hasta el primer corte.
+var has_branches: bool
+
+var _moving: float = 0.0
+var _resting: float = 0.0
+
+
+static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: float,
+		branches: bool, material: Material) -> WoodLog:
+	var result := WoodLog.new()
+	result.kind = from_kind
+	result.tree_scale = from_scale
+	result.length = log_length
+	result.radius = ForestGenerator.TRUNK_RADIUS_M * from_scale
+	result.has_branches = branches
+	result.mass = get_mass_for(result.radius, log_length)
+	result.collision_layer = TestVehicleController.WOOD_LAYER
+	# Terreno, vehículo, personaje, obstáculos y otros troncos.
+	result.collision_mask = 31
+	var surface := PhysicsMaterial.new()
+	surface.friction = 0.8
+	result.physics_material_override = surface
+	result.continuous_cd = true
+	var node := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = result.radius
+	shape.height = log_length
+	node.shape = shape
+	result.add_child(node)
+	var model := MeshInstance3D.new()
+	model.mesh = ForestMeshes.build_log(from_kind, log_length / from_scale, branches)
+	model.scale = Vector3.ONE * from_scale
+	model.position.y = -log_length * 0.5
+	model.material_override = material
+	result.add_child(model)
+	return result
+
+
+static func get_mass_for(log_radius: float, log_length: float) -> float:
+	return PI * log_radius * log_radius * log_length * DENSITY
+
+
+func _ready() -> void:
+	sleeping_state_changed.connect(_on_sleeping_changed)
+
+
+func _physics_process(delta: float) -> void:
+	if sleeping or freeze:
+		return
+	_moving += delta
+	var strain: float = maxf(_moving - FREE_SECONDS, 0.0)
+	linear_damp = 0.1 + strain * 4.0
+	# Un trozo sin ramas rodaría con cualquier pendiente.
+	angular_damp = (0.8 if has_branches else 4.0) + strain * 6.0
+	# Cuanto más tarda, menos quieto hace falta que esté.
+	var patience: float = 1.0 + strain * 1.5
+	var slow: bool = linear_velocity.length() < REST_SPEED * patience \
+			and angular_velocity.length() < REST_SPIN * patience
+	# Al empezar a caer también va despacio, pero cada vez más deprisa.
+	_resting = _resting + delta if slow and _moving > 0.5 else 0.0
+	if _resting >= REST_SECONDS:
+		sleeping = true
+
+
+## Deja que la física vuelva a moverlo, por ejemplo si cambia lo que lo sostiene.
+func wake() -> void:
+	_moving = 0.0
+	_resting = 0.0
+	sleeping = false
+
+
+## Extremos del tronco en el mundo: primero el de la base.
+func get_ends() -> PackedVector3Array:
+	var half: Vector3 = global_basis.y * length * 0.5
+	return PackedVector3Array([global_position - half, global_position + half])
+
+
+## Distancia en planta de un punto (X, Z) a la superficie del tronco. Negativa debajo.
+func get_flat_distance(point: Vector2) -> float:
+	var ends: PackedVector3Array = get_ends()
+	return point.distance_to(Geometry2D.get_closest_point_to_segment(point,
+			Vector2(ends[0].x, ends[0].z), Vector2(ends[1].x, ends[1].z))) - radius
+
+
+func _on_sleeping_changed() -> void:
+	if not sleeping:
+		_moving = 0.0
+		_resting = 0.0

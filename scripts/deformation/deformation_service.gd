@@ -40,6 +40,8 @@ const GRASS_WEAR_DIGGING: float = 8.0
 
 ## Árboles y rocas junto a los que no se puede trabajar. Puede ser null.
 var obstacles: ObstacleMap
+## Troncos sueltos bajo los que no se puede trabajar. Puede ser null.
+var timber: Timber
 
 var _terrain: TerrainService
 
@@ -431,6 +433,8 @@ func _load_slump(grid: Vector2i, material: MaterialDefinition,
 	if obstacles != null and obstacles.find_nearest(
 			_terrain.grid_to_world(grid), ObstacleMap.PROTECTED_M) != null:
 		heights[grid] = NAN
+	elif timber != null and timber.find_nearest(_terrain.grid_to_world(grid), 0.05) != null:
+		heights[grid] = NAN
 
 
 ## moved es el cambio de grosor suelto de cada muestra, en metros.
@@ -578,6 +582,8 @@ func _validate(center: Vector2, radius: float, amount: float) -> String:
 
 ## Motivo por el que no se puede trabajar en una zona, o una cadena vacía.
 func get_place_problem(center: Vector2, radius: float) -> String:
+	if timber != null and timber.find_nearest(center, radius) != null:
+		return "Aparta antes el tronco"
 	return "" if obstacles == null else obstacles.get_work_problem(center, radius)
 
 

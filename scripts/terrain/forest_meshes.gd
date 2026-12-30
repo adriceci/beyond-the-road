@@ -4,6 +4,7 @@ extends RefCounted
 
 const SIDES: int = 7
 const BARK := Color(0.33, 0.23, 0.15)
+const CUT_WOOD := Color(0.72, 0.56, 0.36)
 const STONE := Color(0.47, 0.45, 0.41)
 ## Copas de cada abeto: altura de la base, radio y alto de cada cono, y color.
 const SLIM: Array = [[1.5, 1.0, 1.7, Color(0.17, 0.28, 0.16)], [2.6, 0.78, 1.6, Color(0.2, 0.32, 0.18)],
@@ -18,10 +19,33 @@ static func build(kind: Obstacle.Kind) -> ArrayMesh:
 		_add_rock(tool)
 	else:
 		_add_cone(tool, -Forest.BURIED_M, ForestGenerator.TRUNK_RADIUS_M, 3.4, BARK, 0.0)
-		var cones: Array = SLIM if kind == Obstacle.Kind.SLIM_FIR else WIDE
-		for i: int in cones.size():
-			_add_cone(tool, cones[i][0], cones[i][1], cones[i][2], cones[i][3], 0.4 * i)
+		_add_branches(tool, kind, 0.0)
 	return tool.commit()
+
+
+## Tronco cortado que empieza en el origen y sube length, en metros de un árbol de tamaño 1.
+static func build_log(kind: Obstacle.Kind, length: float, branches: bool) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var radius: float = ForestGenerator.TRUNK_RADIUS_M
+	var top := Vector3.UP * length
+	for i: int in SIDES:
+		var a := Vector3(cos(i * TAU / SIDES), 0.0, sin(i * TAU / SIDES)) * radius
+		var b := Vector3(cos((i + 1) * TAU / SIDES), 0.0, sin((i + 1) * TAU / SIDES)) * radius
+		_add_face(tool, a + top, a, b, BARK)
+		_add_face(tool, a + top, b, b + top, BARK)
+		_add_face(tool, top, a + top, b + top, CUT_WOOD)
+		_add_face(tool, Vector3.ZERO, b, a, CUT_WOOD)
+	if branches:
+		_add_branches(tool, kind, Forest.STUMP_HEIGHT_M)
+	return tool.commit()
+
+
+## Copa del árbol, bajada una altura.
+static func _add_branches(tool: SurfaceTool, kind: Obstacle.Kind, lower: float) -> void:
+	var cones: Array = SLIM if kind == Obstacle.Kind.SLIM_FIR else WIDE
+	for i: int in cones.size():
+		_add_cone(tool, cones[i][0] - lower, cones[i][1], cones[i][2], cones[i][3], 0.4 * i)
 
 
 static func get_rock_points() -> PackedVector3Array:

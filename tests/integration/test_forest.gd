@@ -18,13 +18,9 @@ static func _obstacle(kind: Obstacle.Kind, point: Vector2) -> Obstacle:
 func _spawn_with(obstacle: Obstacle) -> TerrainWorld:
 	var world: TerrainWorld = await TerrainFixture.spawn_world(
 			tree, TerrainFixture.flat_generator(), 129, 0.125)
-	world.obstacles = ObstacleMap.new()
-	world.obstacles.add(obstacle)
-	world.deformation.obstacles = world.obstacles
-	var forest := Forest.new()
-	world.add_child(forest)
-	forest.setup(world.obstacles)
-	forest.settle(world.service, world.generator.soil_depth)
+	var map := ObstacleMap.new()
+	map.add(obstacle)
+	world.plant(map)
 	await TerrainFixture.wait_ticks(tree, 2)
 	return world
 

@@ -28,6 +28,7 @@ var terrain: TerrainService
 @onready var _model: Node3D = $Model
 @onready var _shovel: Node3D = $Model/Shovel
 @onready var _shovel_load: MeshInstance3D = $Model/Shovel/Load
+@onready var _saw: Node3D = $Model/Saw
 @onready var _collision: CollisionShape3D = $Collision
 
 
@@ -70,6 +71,10 @@ func show_shovel(held: bool, fill: float, color: Color) -> void:
 	var load_material: StandardMaterial3D = _shovel_load.mesh.surface_get_material(0)
 	load_material.albedo_color = color
 	_shovel_load.scale = Vector3.ONE * maxf(pow(fill, 1.0 / 3.0), 0.01)
+
+
+func show_saw(held: bool) -> void:
+	_saw.visible = held
 
 
 func get_shape() -> Shape3D:

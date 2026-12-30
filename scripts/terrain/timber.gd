@@ -1,0 +1,125 @@
+class_name Timber
+extends Node3D
+## Tala los árboles y lleva la cuenta de los troncos caídos. Los troncos son cuerpos
+## físicos; los árboles en pie y los tocones son de Forest.
+
+## Largo del tronco de un árbol de tamaño 1, por encima del tocón.
+const TREE_LENGTH_M: float = 3.6
+## Empujón con el que empieza a caer, en rad/s.
+const FALL_SPIN: float = 0.6
+## Cuánto se puede desviar la caída para encontrar un hueco, y en pasos de cuánto. Solo
+## se desvía más si caería fuera del mundo.
+const MAX_TURN_DEGREES: int = 60
+const TURN_STEP_DEGREES: int = 10
+## Hueco que hace falta a cada lado del tronco al caer.
+const FALL_MARGIN_M: float = 0.2
+const OUTSIDE_PENALTY_M: float = 100.0
+## Lo que puede deslizarse de lado al caer sin salirse del mundo.
+const EDGE_MARGIN_M: float = 1.0
+
+var logs: Array[WoodLog] = []
+
+var _terrain: TerrainService
+var _forest: Forest
+var _map: ObstacleMap
+
+
+func setup(terrain: TerrainService, forest: Forest, map: ObstacleMap) -> void:
+	_terrain = terrain
+	_forest = forest
+	_map = map
+
+
+## Corta un árbol en pie, que cae más o menos hacia direction (X, Z). Null si no es un
+## árbol en pie.
+func fell(obstacle: Obstacle, direction: Vector2) -> WoodLog:
+	if not obstacle.is_standing_tree():
+		return null
+	obstacle.state = Obstacle.State.STUMP
+	_forest.refresh_obstacle(obstacle)
+	var foot: Vector3 = _forest.get_ground(obstacle) + Vector3.UP * (Forest.STUMP_HEIGHT_M + 0.01)
+	var length: float = TREE_LENGTH_M * obstacle.scale
+	var fallen: WoodLog = add_log(obstacle.kind, obstacle.scale, length, true,
+			Transform3D(Basis(Vector3.UP, obstacle.yaw), foot + Vector3.UP * length * 0.5))
+	var way: Vector2 = find_fall_direction(obstacle, direction)
+	var spin: Vector3 = Vector3.UP.cross(Vector3(way.x, 0.0, way.y)) * FALL_SPIN
+	fallen.angular_velocity = spin
+	fallen.linear_velocity = spin.cross(Vector3.UP * fallen.length * 0.5)
+	return fallen
+
+
+## Dirección cercana a la pedida con más sitio libre para que el árbol llegue al suelo.
+func find_fall_direction(obstacle: Obstacle, wanted: Vector2) -> Vector2:
+	var straight: Vector2 = wanted.normalized() if wanted.length() > 0.01 else Vector2.UP
+	var best: Vector2 = straight
+	var best_room: float = -INF
+	for step: int in range(0, 181, TURN_STEP_DEGREES):
+		if step > MAX_TURN_DEGREES and best_room >= 0.0:
+			break
+		for sign: int in [1, -1]:
+			var way: Vector2 = straight.rotated(deg_to_rad(step * sign))
+			var room: float = _get_room(obstacle, way)
+			if room > best_room + 0.05:
+				best_room = room
+				best = way
+	return best
+
+
+## Distancia libre en una dirección, hasta el largo del árbol.
+func _get_room(obstacle: Obstacle, way: Vector2) -> float:
+	var room: float = TREE_LENGTH_M * obstacle.scale + 0.3
+	for other: Obstacle in _map.obstacles:
+		if other == obstacle or other.state != Obstacle.State.INTACT:
+			continue
+		var offset: Vector2 = other.position - obstacle.position
+		var along: float = offset.dot(way)
+		if along > 0.0 and along < room \
+				and absf(offset.dot(way.orthogonal())) < other.radius + obstacle.radius + FALL_MARGIN_M:
+			room = along
+	# Fuera del mundo no hay suelo: es peor que quedar apoyado en otro árbol.
+	var tip: Vector2 = obstacle.position + way * (TREE_LENGTH_M * obstacle.scale + 0.3)
+	for side: float in [-EDGE_MARGIN_M, EDGE_MARGIN_M]:
+		var corner: Vector2 = tip + way.orthogonal() * side
+		if _terrain.get_surface_sample(Vector3(corner.x, 0.0, corner.y)) == null:
+			return room - OUTSIDE_PENALTY_M
+	return room
+
+
+## Tronco cuya superficie está más cerca de un punto (X, Z), o null si no hay ninguno a
+## menos de reach metros.
+func find_nearest(point: Vector2, reach: float) -> WoodLog:
+	var best: WoodLog = null
+	var best_distance: float = reach
+	for wood: WoodLog in logs:
+		var distance: float = wood.get_flat_distance(point)
+		if distance < best_distance:
+			best_distance = distance
+			best = wood
+	return best
+
+
+## Vuelve a mover los troncos que tocan una zona (X, Z) del suelo que ha cambiado.
+func wake(area: Rect2) -> void:
+	for wood: WoodLog in logs:
+		var ends: PackedVector3Array = wood.get_ends()
+		var box := Rect2(Vector2(ends[0].x, ends[0].z), Vector2.ZERO).expand(
+				Vector2(ends[1].x, ends[1].z)).grow(wood.radius)
+		if wood.sleeping and box.intersects(area):
+			wood.wake()
+
+
+func clear() -> void:
+	for wood: WoodLog in logs:
+		wood.queue_free()
+		remove_child(wood)
+	logs.clear()
+
+
+## place lleva el centro del tronco y su eje, que es el Y.
+func add_log(kind: Obstacle.Kind, tree_scale: float, length: float, branches: bool,
+		place: Transform3D) -> WoodLog:
+	var wood: WoodLog = WoodLog.create(kind, tree_scale, length, branches, _forest.log_material)
+	wood.transform = place
+	add_child(wood)
+	logs.append(wood)
+	return wood

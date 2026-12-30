@@ -2,7 +2,7 @@ class_name ToolDefinition
 extends Resource
 ## Herramienta que usa el personaje. Los valores son de prueba.
 
-enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL }
+enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW }
 
 @export var tool_id: String = ""
 @export var display_name: String = ""
@@ -15,3 +15,8 @@ enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL }
 @export_range(0.0, 200.0, 0.5, "suffix:kg") var mass_per_use: float = 0.0
 ## Intensidad por uso, de 0 a 1. Solo para compactar y nivelar.
 @export_range(0.0, 1.0, 0.05) var strength: float = 0.0
+
+
+## Indica si actúa sobre un árbol, un tronco o una roca en vez de sobre el suelo.
+func needs_object() -> bool:
+	return action == Action.SAW

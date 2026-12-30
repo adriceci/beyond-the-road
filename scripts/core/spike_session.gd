@@ -326,6 +326,7 @@ func _update_shovel() -> void:
 	var color := Color.WHITE
 	for id: int in shovel.get_material_ids():
 		color = terrain.palette.find(id).get_visible_color(shovel.get_moisture(id))
+	player.show_saw(tools.current.action == ToolDefinition.Action.SAW)
 	player.show_shovel(selected or not shovel.is_empty(), 0.0 if shovel.is_empty() else fill, color)
 
 
@@ -336,7 +337,7 @@ func leave_obstacles() -> void:
 	if terrain.obstacles.overlaps_box(_flatten(vehicle.global_position),
 			_flatten(forward).normalized(), Vector2(0.55, 1.4)):
 		respawn_vehicle()
-	if is_on_foot() and terrain.obstacles.find_nearest(_flatten(player.global_position), 0.1) != null:
+	if is_on_foot() and terrain.obstacles.find_nearest(_flatten(player.global_position), 0.1, true) != null:
 		var point: Vector3 = _find_exit_point()
 		if point.is_finite():
 			player.place(point, vehicle.global_rotation.y)

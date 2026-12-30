@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=32 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -19,6 +19,7 @@
 [ext_resource type="Resource" path="res://resources/tools/shovel_fill.tres" id="17_fill"]
 [ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="18_compactor"]
 [ext_resource type="Resource" path="res://resources/tools/rake.tres" id="19_rake"]
+[ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="30_saw"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="20_hud"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="22_forest"]
@@ -114,7 +115,7 @@ terrain = NodePath("../Terrain")
 
 [node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("player", "terrain")]
 script = ExtResource("14_tools")
-tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake")])
+tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("30_saw")])
 player = NodePath("../TestPlayer")
 terrain = NodePath("../Terrain")
 
