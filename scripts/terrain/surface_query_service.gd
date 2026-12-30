@@ -42,6 +42,12 @@ func sample(data: TerrainChunkData, local: Vector2) -> SurfaceSample:
 	result.material = _palette.find(data.material_ids[nearest])
 	result.moisture = _bilinear(data.moisture, i00, i10, i01, i11, f)
 	result.compaction = _bilinear(data.compaction, i00, i10, i01, i11, f)
+	if result.material != null:
+		var loose: float = lerpf(
+				lerpf(data.loose_mass[i00], data.loose_mass[i10], f.x),
+				lerpf(data.loose_mass[i01], data.loose_mass[i11], f.x), f.y)
+		var area: float = data.sample_spacing * data.sample_spacing
+		result.loose_depth = loose / (area * result.material.loose_density)
 	return result
 
 

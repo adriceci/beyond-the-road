@@ -19,7 +19,7 @@ func test_ut001_index_out_of_bounds() -> void:
 func test_ut002_world_round_trip() -> void:
 	for spacing: float in [0.5, 0.25, 0.125]:
 		var data := TerrainChunkData.new(Vector2i(-2, 3), 17, spacing)
-		var service := TerrainService.new(data.get_size(), MaterialPalette.new())
+		var service := TerrainService.new(17, spacing, MaterialPalette.new())
 		for i: int in data.heights.size():
 			var coords: Vector2i = data.get_sample_coords(i)
 			var local: Vector2 = data.sample_to_local(coords)
@@ -30,7 +30,7 @@ func test_ut002_world_round_trip() -> void:
 
 
 func test_ut002_chunk_ownership() -> void:
-	var service := TerrainService.new(32.0, MaterialPalette.new())
+	var service := TerrainService.new(129, 0.25, MaterialPalette.new())
 	check(service.world_to_chunk(Vector3.ZERO) == Vector2i.ZERO, "centro")
 	check(service.world_to_chunk(Vector3(15.99, 0, -16)) == Vector2i.ZERO, "interior")
 	check(service.world_to_chunk(Vector3(16, 0, 0)) == Vector2i(1, 0), "límite: chunk mayor")

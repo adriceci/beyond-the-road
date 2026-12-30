@@ -1,5 +1,5 @@
 extends TestCase
-## Línea base fijada en el README.
+## Línea base fijada en el README y carga de la escena principal.
 
 
 func test_engine_version() -> void:
@@ -16,16 +16,15 @@ func test_physics_backend() -> void:
 
 func test_main_scene() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
-	var scene: Node = (load(path) as PackedScene).instantiate()
-	tree.root.add_child(scene)
-	await tree.physics_frame
-	await tree.physics_frame
-	var terrain: TerrainWorld = scene.get_node("Terrain") as TerrainWorld
-	check(terrain.get_chunk(Vector2i.ZERO) != null, "hay un chunk cargado")
-	check_near(terrain.service.get_chunk_data(Vector2i.ZERO).get_size(), 32.0, 1e-4, "lado del chunk")
-	# En el centro de la pantalla siempre hay terreno.
-	var inspector: TerrainInspector = scene.get_node("TerrainInspector") as TerrainInspector
-	inspector.inspect(scene.get_viewport().get_visible_rect().size * 0.5)
-	check(inspector.label.text.contains("Material: Barro"), "inspector: %s" % inspector.label.text)
-	scene.queue_free()
+	var session: SpikeSession = (load(path) as PackedScene).instantiate()
+	tree.root.add_child(session)
+	await TerrainFixture.wait_ticks(tree, 60)
+	for wheel: VehicleWheel in session.vehicle.wheels:
+		check(wheel.grounded, "%s toca el suelo" % wheel.name)
+	session.set_mode(SpikeSession.Mode.OBSERVING)
 	await tree.process_frame
+	# En el centro de la pantalla siempre hay terreno.
+	var inspector: TerrainInspector = session.get_node("TerrainInspector") as TerrainInspector
+	inspector.inspect(session.get_viewport().get_visible_rect().size * 0.5)
+	check(inspector.label.text.contains("Material: Tierra"), "inspector: %s" % inspector.label.text)
+	await TerrainFixture.free_nodes(tree, [session])

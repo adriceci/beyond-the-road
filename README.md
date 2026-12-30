@@ -4,7 +4,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 
 - [Diseño del juego (GDD)](docs/GDD.md)
 - [Especificación del spike](docs/technical-spike-01.md)
-- [ADR-0001: representación del terreno](docs/decisions/ADR-0001-terrain-representation.md)
+- [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
 
@@ -12,18 +12,30 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 |---|---|---|
 | 0 | Proyecto y documentación | Hecha |
 | 1 | Terreno estático | Hecha |
-| 2 | Mutación de terreno | Pendiente |
+| 2 | Mutación de terreno | Hecha |
 | 3 | Material y conservación | Pendiente |
 | 4 | Deformación por rueda | Pendiente |
 | 5 | Personaje y herramientas | Pendiente |
 | 6 | Guardado y carga | Pendiente |
 | 7 | Chunks y medición | Pendiente |
 
-La escena muestra un chunk de terreno de 32 × 32 m con una franja de barro. Todavía no se puede deformar ni hay vehículo.
+La escena muestra un terreno de 32 × 32 m con una franja de barro y un vehículo de prueba.
 
 | Control | Acción |
 |---|---|
-| Mover el ratón | Ver altura, pendiente y material del punto |
+| W, S | Acelerar, frenar y marcha atrás |
+| A, D | Girar |
+| Espacio | Freno |
+| R | Devolver el vehículo al inicio |
+| C | Cambiar entre conducir y observar |
+
+En modo de observación:
+
+| Control | Acción |
+|---|---|
+| Mover el ratón | Ver los datos del punto |
+| Clic | Excavar |
+| Mayús + clic | Depositar |
 | Botón derecho y arrastrar | Girar la cámara |
 | Botón central y arrastrar | Desplazar la cámara |
 | Rueda | Acercar o alejar |
@@ -54,7 +66,7 @@ Desde esta carpeta, cambiando `godot` por la ruta del ejecutable que termina en 
 
 ```powershell
 godot --headless --path . --import
-godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
 ```
 
 Para repetir las mediciones de rendimiento:

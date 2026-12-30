@@ -1,23 +1,27 @@
 class_name TerrainCollisionBuilder
 extends RefCounted
-## Convierte los datos canónicos de un chunk en su colisión. Es el único lugar que
-## conoce el tipo de forma usado (ver ADR-0001).
+## Mantiene la colisión de un chunk a partir de sus datos canónicos. Es el único
+## lugar que conoce el tipo de forma usado (ver ADR-0001).
+
+var _shape: HeightMapShape3D
+## Alturas divididas por la separación. La forma separa sus muestras 1 unidad, así
+## que se escala el nodo; la escala debe ser uniforme y afecta también a la altura.
+var _scaled_heights: PackedFloat32Array
 
 
-## Actualiza la forma del nodo, creándola si todavía no existe.
-static func apply(data: TerrainChunkData, target: CollisionShape3D) -> void:
-	var shape: HeightMapShape3D = target.shape as HeightMapShape3D
-	if shape == null:
-		shape = HeightMapShape3D.new()
-	if shape.map_width != data.resolution or shape.map_depth != data.resolution:
-		shape.map_width = data.resolution
-		shape.map_depth = data.resolution
+func _init(target: CollisionShape3D, resolution: int, spacing: float) -> void:
+	_scaled_heights.resize(resolution * resolution)
+	_shape = HeightMapShape3D.new()
+	_shape.map_width = resolution
+	_shape.map_depth = resolution
+	target.shape = _shape
+	target.scale = Vector3.ONE * spacing
 
-	# La forma separa sus muestras 1 unidad, así que se escala el nodo. La escala
-	# debe ser uniforme y afecta también a la altura: por eso se compensa.
-	var scaled_heights: PackedFloat32Array = data.heights.duplicate()
-	for i: int in scaled_heights.size():
-		scaled_heights[i] /= data.sample_spacing
-	shape.map_data = scaled_heights
-	target.scale = Vector3.ONE * data.sample_spacing
-	target.shape = shape
+
+## region está en muestras locales y debe quedar dentro del chunk.
+func update(data: TerrainChunkData, region: Rect2i) -> void:
+	for z: int in range(region.position.y, region.end.y):
+		for x: int in range(region.position.x, region.end.x):
+			var index: int = z * data.resolution + x
+			_scaled_heights[index] = data.heights[index] / data.sample_spacing
+	_shape.map_data = _scaled_heights

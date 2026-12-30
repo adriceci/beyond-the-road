@@ -1,0 +1,231 @@
+class_name TestVehicleController
+extends RigidBody3D
+## Vehículo de prueba: cuerpo rígido con cuatro ruedas simuladas con rayos. Se usa
+## en lugar de VehicleBody3D porque hacen falta la carga y el deslizamiento de
+## cada rueda para deformar el terreno (ver ADR-0005).
+##
+## El frente es -Z. Los mandos se fijan desde fuera con throttle, steering y brake.
+
+const GRAVITY: float = 9.8
+## Parte del deslizamiento que se corrige en cada paso. Con 1 no queda margen frente
+## a la interacción entre ruedas y suspensión.
+const TIRE_GAIN: float = 0.7
+const RAY_MASK: int = 1
+
+@export_group("Masa")
+@export_range(300.0, 5000.0, 10.0, "suffix:kg") var chassis_mass: float = 1100.0
+@export var center_of_mass_offset: Vector3 = Vector3(0.0, 0.1, 0.0)
+
+@export_group("Motor y frenos")
+@export_range(0.0, 50000.0, 100.0, "suffix:N") var max_drive_force: float = 9000.0
+@export_range(0.0, 300.0, 1.0, "suffix:kW") var max_power_kw: float = 60.0
+@export_range(1.0, 60.0, 0.5, "suffix:m/s") var max_speed: float = 18.0
+@export_range(0.0, 10000.0, 50.0, "suffix:N·m") var brake_torque: float = 1500.0
+@export_range(0.0, 60.0, 1.0, "suffix:°") var max_steering_degrees: float = 32.0
+
+@export_group("Ruedas")
+@export_range(0.1, 1.0, 0.01, "suffix:m") var wheel_radius: float = 0.36
+@export_range(0.05, 1.0, 0.01, "suffix:m") var tire_width: float = 0.25
+@export_range(0.05, 1.0, 0.01, "suffix:m") var contact_length: float = 0.25
+@export_range(0.1, 20.0, 0.1, "suffix:kg·m²") var wheel_inertia: float = 1.6
+
+@export_group("Suspensión")
+@export_range(0.05, 1.0, 0.01, "suffix:m") var suspension_travel: float = 0.3
+@export_range(1000.0, 200000.0, 500.0, "suffix:N/m") var spring_stiffness: float = 30000.0
+@export_range(0.0, 20000.0, 100.0, "suffix:N·s/m") var damping: float = 3000.0
+
+## De -1 (marcha atrás) a 1. Si se opone al movimiento, frena.
+var throttle: float = 0.0
+## De -1 (izquierda) a 1 (derecha).
+var steering: float = 0.0
+## De 0 a 1.
+var brake: float = 0.0
+
+var terrain: TerrainService
+var wheels: Array[VehicleWheel] = []
+
+var _cargo_mass: float = 0.0
+
+
+func _ready() -> void:
+	can_sleep = false
+	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = center_of_mass_offset
+	for child: Node in $Wheels.get_children():
+		wheels.append(child as VehicleWheel)
+	set_cargo_mass(_cargo_mass)
+
+
+func set_cargo_mass(value: float) -> void:
+	_cargo_mass = value
+	mass = chassis_mass + value
+
+
+func get_forward_speed() -> float:
+	return linear_velocity.dot(-global_basis.z)
+
+
+## Fuerza total de los neumáticos disponible sobre el suelo actual, en N.
+func get_available_grip() -> float:
+	var total: float = 0.0
+	for wheel: VehicleWheel in wheels:
+		if wheel.grounded and wheel.surface != null:
+			total += wheel.load_n * wheel.surface.get_friction()
+	return total
+
+
+## Coloca el vehículo parado y derecho.
+func reset_to(position_on_ground: Vector3, yaw: float) -> void:
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), position_on_ground + Vector3.UP * 0.75)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	for wheel: VehicleWheel in wheels:
+		wheel.spin_speed = 0.0
+		wheel.compression = 0.0
+	reset_physics_interpolation()
+
+
+func _physics_process(delta: float) -> void:
+	var speed: float = get_forward_speed()
+	var opposes: bool = throttle * speed < 0.0 and absf(speed) > 0.5
+	var brake_command: float = maxf(brake, absf(throttle)) if opposes else brake
+	# Freno de estacionamiento automático: sin mandos y casi parado, no rueda.
+	if absf(throttle) < 0.01 and absf(speed) < 0.3:
+		brake_command = 1.0
+	var drive_force: float = 0.0
+	if not opposes:
+		var limit: float = minf(max_drive_force, max_power_kw * 1000.0 / maxf(absf(speed), 1.0))
+		drive_force = throttle * limit
+	var steer_angle: float = -steering * deg_to_rad(max_steering_degrees) \
+			/ (1.0 + absf(speed) * 0.08)
+	for wheel: VehicleWheel in wheels:
+		wheel.rotation.y = steer_angle if wheel.steers else 0.0
+		_update_wheel(wheel, drive_force / wheels.size(), brake_command, delta)
+
+
+func _update_wheel(wheel: VehicleWheel, drive_force: float, brake_command: float,
+		delta: float) -> void:
+	var up: Vector3 = global_basis.y
+	var origin: Vector3 = wheel.global_position
+	var reach: float = suspension_travel + wheel_radius
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - up * reach, RAY_MASK, [get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	wheel.grounded = not hit.is_empty()
+	wheel.load_n = 0.0
+	wheel.slip = Vector2.ZERO
+	wheel.surface = null
+	if wheel.grounded:
+		_update_contact(wheel, hit, drive_force, brake_command, origin, reach, delta)
+	else:
+		wheel.compression = 0.0
+		_spin_freely(wheel, drive_force, brake_command, delta)
+	wheel.visual.position.y = wheel.compression - suspension_travel
+	wheel.visual.rotate_object_local(Vector3.RIGHT, -wheel.spin_speed * delta)
+
+
+func _update_contact(wheel: VehicleWheel, hit: Dictionary, drive_force: float,
+		brake_command: float, origin: Vector3, reach: float, delta: float) -> void:
+	wheel.contact_point = hit["position"]
+	wheel.contact_normal = hit["normal"]
+	var normal: Vector3 = wheel.contact_normal
+	var compression: float = reach - origin.distance_to(wheel.contact_point)
+	var center: Vector3 = to_global(center_of_mass)
+	var velocity: Vector3 = linear_velocity + angular_velocity.cross(wheel.contact_point - center)
+
+	# Suspensión. Al hacer tope, un muelle más rígido evita atravesar el suelo.
+	wheel.compression = minf(compression, suspension_travel)
+	var force: float = spring_stiffness * compression - damping * velocity.dot(normal)
+	force += maxf(compression - suspension_travel, 0.0) * spring_stiffness * 5.0
+	wheel.load_n = clampf(force, 0.0, mass * GRAVITY * 3.0)
+
+	if terrain != null:
+		wheel.surface = terrain.get_surface_sample(wheel.contact_point)
+	var friction: float = 0.8
+	var rolling_resistance: float = 0.015
+	if wheel.surface != null:
+		friction = wheel.surface.get_friction()
+		rolling_resistance = get_rolling_resistance(wheel)
+
+	# Ejes del neumático sobre el plano del suelo.
+	var right: Vector3 = wheel.global_basis.x.slide(normal).normalized()
+	wheel.forward = normal.cross(right)
+	var lateral_speed: float = velocity.dot(right)
+	var forward_speed: float = velocity.dot(wheel.forward)
+	wheel.ground_speed = Vector2(lateral_speed, forward_speed).length()
+
+	# Fuerzas que anulan el deslizamiento en este paso, compensando la gravedad para
+	# que el vehículo no resbale poco a poco en una pendiente.
+	var mass_share: float = mass / wheels.size()
+	var arm: Vector3 = wheel.contact_point - center
+	var lateral_mass: float = _get_contact_mass(arm, right)
+	var forward_mass: float = _get_contact_mass(arm, wheel.forward)
+	var gravity: Vector3 = Vector3.DOWN * GRAVITY
+	var grip: float = friction * wheel.load_n
+	var lateral: float = -lateral_speed * TIRE_GAIN / delta * lateral_mass \
+			- gravity.dot(right) * mass_share
+	var brake_limit: float = brake_command * brake_torque \
+			+ rolling_resistance * wheel.load_n * wheel_radius
+	var longitudinal: float = _solve_longitudinal(wheel, forward_speed,
+			gravity.dot(wheel.forward) * mass_share, drive_force, brake_limit, grip, forward_mass, delta)
+
+	# La fuerza total no puede superar la adherencia.
+	var tire := Vector2(lateral, longitudinal).limit_length(grip)
+	wheel.slip = Vector2(lateral_speed if absf(lateral) > grip else 0.0,
+			wheel.spin_speed * wheel_radius - forward_speed)
+	apply_force(normal * wheel.load_n + right * tire.x + wheel.forward * tire.y,
+			wheel.contact_point - global_position)
+
+
+## Masa aparente del vehículo ante una fuerza en el contacto, repartida entre las
+## ruedas. Es menor que la real porque la fuerza también lo hace girar.
+func _get_contact_mass(arm: Vector3, direction: Vector3) -> float:
+	var turning: Vector3 = get_inverse_inertia_tensor() * arm.cross(direction)
+	return 1.0 / ((1.0 / mass + turning.cross(arm).dot(direction)) * wheels.size())
+
+
+## gravity_force es la parte del peso que empuja en el sentido de avance, en N.
+## Resuelve a la vez el giro de la rueda y la fuerza de avance. Actualiza
+## wheel.spin_speed y devuelve la fuerza longitudinal en N.
+func _solve_longitudinal(wheel: VehicleWheel, ground_speed: float, gravity_force: float,
+		drive_force: float, brake_limit: float, grip: float, contact_mass: float,
+		delta: float) -> float:
+	var drive_torque: float = drive_force * wheel_radius \
+			* clampf(1.0 - absf(wheel.spin_speed) * wheel_radius / max_speed, 0.0, 1.0)
+
+	# Rueda bloqueada: basta con que el freno aguante el par necesario.
+	var hold: float = clampf(-ground_speed * TIRE_GAIN / delta * contact_mass - gravity_force, -grip, grip)
+	var needed: float = wheel.spin_speed * wheel_inertia / delta + drive_torque - hold * wheel_radius
+	if absf(needed) <= brake_limit:
+		wheel.spin_speed = 0.0
+		return hold
+
+	# Rueda girando: fuerza que iguala la velocidad del neumático y la del suelo.
+	var direction: float = signf(needed)
+	var torque: float = drive_torque - direction * brake_limit
+	var effective_mass: float = 1.0 / (1.0 / contact_mass + wheel_radius * wheel_radius / wheel_inertia)
+	var slip_speed: float = wheel.spin_speed * wheel_radius - ground_speed
+	var force: float = clampf((slip_speed / delta + torque * wheel_radius / wheel_inertia
+			- gravity_force / contact_mass) * effective_mass, -grip, grip)
+	wheel.spin_speed += (torque - force * wheel_radius) * delta / wheel_inertia
+	return force
+
+
+## Coeficiente de resistencia a la rodadura, sin unidad. Crece cuando la presión del
+## neumático supera lo que aguanta el suelo.
+func get_rolling_resistance(wheel: VehicleWheel) -> float:
+	var pressure_kpa: float = get_contact_pressure_kpa(wheel)
+	var overload: float = pressure_kpa / maxf(wheel.surface.get_strength_kpa(), 1.0) - 1.0
+	return 0.015 + 0.1 * clampf(overload, 0.0, 2.0)
+
+
+func get_contact_pressure_kpa(wheel: VehicleWheel) -> float:
+	return wheel.load_n / (tire_width * contact_length) / 1000.0
+
+
+func _spin_freely(wheel: VehicleWheel, drive_force: float, brake_command: float,
+		delta: float) -> void:
+	var limit: float = max_speed / wheel_radius
+	wheel.spin_speed = clampf(
+			wheel.spin_speed + drive_force * wheel_radius * delta / wheel_inertia, -limit, limit)
+	wheel.spin_speed = move_toward(wheel.spin_speed, 0.0,
+			(brake_command * brake_torque + 2.0) * delta / wheel_inertia)

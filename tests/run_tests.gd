@@ -2,7 +2,8 @@ extends SceneTree
 ## Ejecuta todas las pruebas de tests/unit y tests/integration. Termina con
 ## código 0 si pasan todas y 1 si algo falla.
 ##
-## Uso: godot --headless --path . --script res://tests/run_tests.gd
+## Uso: godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
+## Con --fixed-fps la física avanza sin esperar al reloj y las pruebas acaban antes.
 
 const FOLDERS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 

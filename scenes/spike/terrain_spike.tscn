@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -8,7 +8,9 @@
 [ext_resource type="PackedScene" path="res://scenes/terrain/terrain_chunk.tscn" id="6_chunk"]
 [ext_resource type="Resource" path="res://resources/materials/spike_palette.tres" id="7_palette"]
 [ext_resource type="Resource" path="res://resources/materials/earth.tres" id="8_earth"]
-[ext_resource type="Resource" path="res://resources/materials/mud.tres" id="9_mud"]
+[ext_resource type="Script" path="res://scripts/core/spike_session.gd" id="9_session"]
+[ext_resource type="PackedScene" path="res://scenes/vehicle/test_vehicle.tscn" id="10_vehicle"]
+[ext_resource type="Script" path="res://scripts/vehicle/follow_camera.gd" id="11_follow"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
 ground_bottom_color = Color(0.16, 0.17, 0.18, 1)
@@ -24,8 +26,7 @@ tonemap_mode = 2
 
 [sub_resource type="Resource" id="Generator_1"]
 script = ExtResource("5_generator")
-ground_material = ExtResource("8_earth")
-lane_material = ExtResource("9_mud")
+material = ExtResource("8_earth")
 
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial_1"]
 shading_mode = 0
@@ -37,6 +38,7 @@ radius = 0.12
 height = 0.24
 
 [node name="TerrainSpike" type="Node3D"]
+script = ExtResource("9_session")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_1")
@@ -46,7 +48,6 @@ transform = Transform3D(0.819152, -0.469846, 0.3289899, 0, 0.5735764, 0.819152, 
 shadow_enabled = true
 
 [node name="ObservationCamera" type="Camera3D" parent="."]
-current = true
 script = ExtResource("3_camera")
 
 [node name="Terrain" type="Node3D" parent="."]
@@ -54,6 +55,16 @@ script = ExtResource("1_world")
 chunk_scene = ExtResource("6_chunk")
 palette = ExtResource("7_palette")
 generator = SubResource("Generator_1")
+
+[node name="VehicleSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 11)
+
+[node name="TestVehicle" parent="." instance=ExtResource("10_vehicle")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 11)
+
+[node name="FollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("11_follow")
+target = NodePath("../TestVehicle")
 
 [node name="TerrainInspector" type="Node3D" parent="." node_paths=PackedStringArray("terrain", "label")]
 script = ExtResource("4_inspector")

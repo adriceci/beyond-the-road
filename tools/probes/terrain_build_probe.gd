@@ -1,10 +1,10 @@
 extends SceneTree
-## Mide cuánto cuesta regenerar un chunk completo de 32 x 32 m.
+## Mide cuánto cuesta llevar un cambio a la malla y a la colisión, para una zona
+## pequeña y para el chunk completo.
 ##
 ## Uso: godot --headless --path . --script res://tools/probes/terrain_build_probe.gd
 
-const REPEATS: int = 20
-const PALETTE: MaterialPalette = preload("res://resources/materials/spike_palette.tres")
+const REPEATS: int = 40
 
 
 func _initialize() -> void:
@@ -12,30 +12,48 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for config: Vector2 in [Vector2(65, 0.5), Vector2(129, 0.25), Vector2(257, 0.125)]:
-		var data := TerrainChunkData.new(Vector2i.ZERO, int(config.x), config.y)
-		data.material_ids.fill(1)
-		var body := StaticBody3D.new()
-		var collision := CollisionShape3D.new()
-		body.add_child(collision)
-		root.add_child(body)
-		var mesh_ms: Array[float] = []
-		var collision_ms: Array[float] = []
-		for i: int in REPEATS:
-			var start: int = Time.get_ticks_usec()
-			TerrainMeshBuilder.build(data, PALETTE)
-			var middle: int = Time.get_ticks_usec()
-			TerrainCollisionBuilder.apply(data, collision)
-			# El rayo obliga a construir la forma antes de parar el reloj.
-			root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-					Vector3(0.0, 10.0, 0.0), Vector3(0.0, -10.0, 0.0)))
-			mesh_ms.append((middle - start) / 1000.0)
-			collision_ms.append((Time.get_ticks_usec() - middle) / 1000.0)
-			await physics_frame
-		mesh_ms.sort()
-		collision_ms.sort()
-		print("%d muestras a %.3f m: malla %.2f ms, colisión %.2f ms (medianas)" % [
-			data.resolution, data.sample_spacing, mesh_ms[REPEATS / 2], collision_ms[REPEATS / 2]])
-		body.queue_free()
-		await physics_frame
+	await _measure(65, 0.5)
+	await _measure(129, 0.25)
+	await _measure(257, 0.125)
+	await _measure(129, 0.125)
 	quit()
+
+
+func _measure(resolution: int, spacing: float) -> void:
+	var world: TerrainWorld = await TerrainFixture.spawn_world(
+			self, TerrainFixture.flat_generator(), resolution, spacing)
+	var apply_ms: Array[float] = []
+	var refresh_ms: Array[float] = []
+	for i: int in REPEATS:
+		var center := Vector2(0.1 * (i % 10), 0.0)
+		var start: int = Time.get_ticks_usec()
+		if i % 2 == 0:
+			world.deformation.excavate(center, 1.0, 20.0)
+		else:
+			world.deformation.deposit(center, 1.0, 20.0, 1, 0.2)
+		apply_ms.append((Time.get_ticks_usec() - start) / 1000.0)
+		refresh_ms.append(_refresh(world))
+		await physics_frame
+	var full_ms: Array[float] = []
+	for i: int in 10:
+		world.service.add_chunk(world.service.get_chunk_data(Vector2i.ZERO))
+		full_ms.append(_refresh(world))
+		await physics_frame
+	print("%d x %d a %.3f m (%.0f m): mutación %.2f ms, malla y colisión %.2f ms, chunk completo %.2f ms" % [
+		resolution, resolution, spacing, world.service.get_chunk_size(),
+		_median(apply_ms), _median(refresh_ms), _median(full_ms)])
+	await TerrainFixture.free_nodes(self, [world])
+
+
+## El rayo obliga a construir la colisión antes de parar el reloj.
+func _refresh(world: TerrainWorld) -> float:
+	var start: int = Time.get_ticks_usec()
+	world.refresh()
+	world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			Vector3(0.0, 10.0, 0.0), Vector3(0.0, -10.0, 0.0)))
+	return (Time.get_ticks_usec() - start) / 1000.0
+
+
+func _median(values: Array[float]) -> float:
+	values.sort()
+	return values[values.size() / 2]

@@ -1,0 +1,21 @@
+# ADR-0005 — Vehículo de prueba
+
+**Estado:** Aceptada para el spike  
+**Fecha:** 30-12-2026  
+**Relacionado con:** apartado 12 de la [especificación](../technical-spike-01.md)
+
+## Decisión
+
+Un `RigidBody3D` con cuatro ruedas simuladas con rayos, en lugar de `VehicleBody3D`.
+
+Para deformar el suelo hacen falta la carga y el deslizamiento de cada rueda, y `VehicleBody3D` no expone la carga. El modelo propio los calcula de forma explícita:
+
+- **Suspensión:** muelle y amortiguador. Su fuerza es la carga sobre el suelo y se aplica según la normal del contacto, por lo que las paredes de un surco empujan la rueda hacia dentro.
+- **Neumático:** la fuerza necesaria para no deslizar, limitada por la adherencia. Si el motor la supera, la rueda patina.
+- **Suelo:** la humedad reduce la adherencia, y un suelo que no aguanta la presión del neumático aumenta la resistencia a rodar.
+
+## Limitaciones
+
+- Un solo rayo por rueda: no detecta un obstáculo más estrecho que ella ni el roce lateral del neumático.
+- Diferenciales, marchas y curva de deslizamiento quedan fuera del spike.
+- No es una propuesta de conducción definitiva.
