@@ -67,5 +67,5 @@ func _load_chunk(id: Vector2i, grid_mesh: ArrayMesh) -> void:
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, grid_mesh, generator.material)
+	chunk.setup(data, grid_mesh, palette)
 	_chunks[id] = chunk

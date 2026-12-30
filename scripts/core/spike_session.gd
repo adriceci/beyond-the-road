@@ -170,7 +170,7 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 	if not is_near_vehicle():
 		hud.show_message("Acércate al vehículo para mover la carga")
 		return false
-	var material_id: int = terrain.generator.material.material_id
+	var material_id: int = _pick_material(from)
 	var mass: float = minf(TRANSFER_KG, minf(from.get_mass(material_id), to.get_free_capacity()))
 	if not terrain.materials.transfer(from, to, material_id, mass):
 		hud.show_message("No hay material o no cabe más")
@@ -180,16 +180,24 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 
 ## Deja en el vehículo hasta TRANSFER_KG: primero la palada en mano y luego la mochila.
 func load_vehicle() -> bool:
-	var material_id: int = terrain.generator.material.material_id
-	var in_hands: float = shovel.get_mass(material_id)
+	var in_hands: float = shovel.get_total_mass()
 	if in_hands <= 0.0:
 		return move_material(pack, cargo)
 	if not move_material(shovel, cargo):
 		return false
+	var material_id: int = _pick_material(pack)
 	var rest: float = minf(TRANSFER_KG - in_hands,
 			minf(pack.get_mass(material_id), cargo.get_free_capacity()))
 	terrain.materials.transfer(pack, cargo, material_id, rest)
 	return true
+
+
+## Material que se saca de un inventario: el elegido o, si no hay, el primero.
+func _pick_material(from: MaterialInventory) -> int:
+	var ids: Array[int] = from.get_material_ids()
+	if ids.is_empty() or ids.has(tools.material_id):
+		return tools.material_id
+	return ids[0]
 
 
 ## Indica si el jugador está fuera del vehículo, también mientras observa.

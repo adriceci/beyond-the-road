@@ -7,6 +7,9 @@ extends RefCounted
 ## índice = z * resolution + x. Las muestras del borde están duplicadas en los
 ## chunks vecinos y TerrainService las mantiene iguales.
 
+## Una superficie más fina que esto deja ver y notar lo que tiene debajo.
+const COVER_M: float = 0.02
+
 var chunk_id: Vector2i
 ## Muestras por eje.
 var resolution: int
@@ -32,6 +35,11 @@ var surface_moisture: PackedFloat32Array
 var surface_compaction: PackedFloat32Array
 ## Grosor suelto de la superficie, en metros.
 var loose_depth: PackedFloat32Array
+## Cuánto oculta la superficie a lo que tiene debajo, de 0 a 1.
+var surface_cover: PackedFloat32Array
+## Material que hay bajo la superficie, o 0 si es roca, y su humedad.
+var under_material: PackedInt32Array
+var under_moisture: PackedFloat32Array
 ## Aumenta con cada modificación aplicada.
 var revision: int = 0
 
@@ -53,6 +61,9 @@ func _init(id: Vector2i, samples_per_axis: int, spacing: float) -> void:
 	surface_moisture.resize(count)
 	surface_compaction.resize(count)
 	loose_depth.resize(count)
+	surface_cover.resize(count)
+	under_material.resize(count)
+	under_moisture.resize(count)
 
 
 ## Lado del chunk, en metros.
@@ -153,6 +164,9 @@ func _update_caches(index: int, column: TerrainColumn) -> void:
 		surface_moisture[index] = 0.0
 		surface_compaction[index] = 1.0
 		loose_depth[index] = 0.0
+		surface_cover[index] = 1.0
+		under_material[index] = 0
+		under_moisture[index] = 0.0
 		return
 	surface_material[index] = top.material.material_id
 	surface_moisture[index] = top.moisture
@@ -161,3 +175,7 @@ func _update_caches(index: int, column: TerrainColumn) -> void:
 	if top.is_loose() and column.layers.size() > 1 and column.layers[-2].material == top.material:
 		firm = column.layers[-2]
 	surface_compaction[index] = firm.compaction
+	surface_cover[index] = clampf(column.get_surface_depth() / COVER_M, 0.0, 1.0)
+	var start: int = column.get_surface_start()
+	under_material[index] = column.layers[start - 1].material.material_id if start > 0 else 0
+	under_moisture[index] = column.layers[start - 1].moisture if start > 0 else 0.0

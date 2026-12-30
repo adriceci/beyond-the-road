@@ -38,10 +38,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_tool") and _has_point:
 		var center := Vector2(_marker.global_position.x, _marker.global_position.z)
 		if Input.is_action_pressed("run"):
-			terrain.materials.deposit(center, BRUSH_RADIUS_M, BRUSH_MASS_KG,
-					terrain.generator.material.material_id, _inventory)
+			for id: int in _inventory.get_material_ids():
+				terrain.materials.deposit(center, BRUSH_RADIUS_M,
+						minf(BRUSH_MASS_KG, _inventory.get_mass(id)), id, _inventory)
+				break
 		else:
-			terrain.materials.extract(center, BRUSH_RADIUS_M, BRUSH_MASS_KG, _inventory)
+			terrain.materials.extract_up_to(center, BRUSH_RADIUS_M, BRUSH_MASS_KG, _inventory)
 
 
 func inspect(screen_position: Vector2) -> void:
@@ -64,10 +66,21 @@ func inspect(screen_position: Vector2) -> void:
 		"Posición: %.2f, %.2f m" % [point.x, point.z],
 		"Altura: %.3f m (colisión %.3f m)" % [surface.height, point.y],
 		"Pendiente: %.1f°" % rad_to_deg(surface.normal.angle_to(Vector3.UP)),
-		"Material: %s" % surface.material.display_name,
-		"Humedad: %d %%  Compactación: %d %%" % [
-			roundi(surface.moisture * 100.0), roundi(surface.compaction * 100.0)],
-		"Material suelto: %.1f cm" % (surface.loose_depth * 100.0),
 		"Resistencia: %.0f kPa" % surface.get_strength_kpa(),
 		"Material excavado: %.0f kg" % _inventory.get_total_mass(),
-	]))
+		"Capas:",
+	]) + _describe_layers(Vector2(point.x, point.z)))
+
+
+## Una línea por capa, de arriba abajo.
+func _describe_layers(point: Vector2) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var column: TerrainColumn = terrain.service.read_column(
+			Vector2i(terrain.service.world_to_grid(point).round()))
+	for i: int in range(column.layers.size() - 1, -1, -1):
+		var layer: TerrainLayer = column.layers[i]
+		lines.append("  %s %s: %.1f cm, humedad %d %%" % [layer.material.display_name,
+			"suelta" if layer.is_loose() else "compactada al %d %%" % roundi(layer.compaction * 100.0),
+			column.get_depth(layer) * 100.0, roundi(layer.moisture * 100.0)])
+	lines.append("  Roca")
+	return lines

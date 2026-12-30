@@ -26,5 +26,5 @@ func test_main_scene() -> void:
 	# En el centro de la pantalla siempre hay terreno.
 	var inspector: TerrainInspector = session.get_node("TerrainInspector") as TerrainInspector
 	inspector.inspect(session.get_viewport().get_visible_rect().size * 0.5)
-	check(inspector.label.text.contains("Material: Tierra"), "inspector: %s" % inspector.label.text)
+	check(inspector.label.text.contains("Tierra compactada al 30 %: 60.0 cm"), "inspector: %s" % inspector.label.text)
 	await TerrainFixture.free_nodes(tree, [session])

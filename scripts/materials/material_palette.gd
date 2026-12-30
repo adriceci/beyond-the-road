@@ -23,3 +23,14 @@ func get_by_id() -> Dictionary[int, MaterialDefinition]:
 	for definition: MaterialDefinition in materials:
 		result[definition.material_id] = definition
 	return result
+
+
+## Canal de TerrainSurfaceTexture que ocupa un material: la roca, el último, y el
+## resto en su orden.
+func get_channel(material_id: int) -> int:
+	if material_id == 0:
+		return 2
+	for i: int in mini(materials.size(), 2):
+		if materials[i].material_id == material_id:
+			return i
+	return 0

@@ -14,6 +14,7 @@ const VEHICLE_MASK: int = 2
 const RING_POINTS: int = 32
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
+const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -32,6 +33,8 @@ var has_target: bool = false
 ## Avance del uso en curso, de 0 a 1.
 var progress: float = 0.0
 var last_result: MutationResult
+## Material que se deposita. Si no se lleva, se usa otro que sí.
+var material_id: int = 1
 
 var _active: bool = false
 var _using: bool = false
@@ -122,7 +125,6 @@ func _finish_use() -> void:
 
 
 func _execute(center: Vector2) -> MutationResult:
-	var material_id: int = terrain.generator.material.material_id
 	# La carga pudo cambiar durante el uso.
 	var problem: String = _get_problem(_used)
 	if not problem.is_empty():
@@ -131,12 +133,15 @@ func _execute(center: Vector2) -> MutationResult:
 		ToolDefinition.Action.EXTRACT:
 			_stow_shovel()
 			var into: MaterialInventory = inventory if _has_room(inventory) else shovel
-			var mass: float = minf(_used.mass_per_use, into.get_free_capacity())
-			return terrain.materials.extract(center, _used.radius, mass, into)
+			# En la pala solo cabe un material.
+			if into == shovel and not shovel.is_empty():
+				return MutationResult.failure(FULL_MESSAGE)
+			return terrain.materials.extract_up_to(center, _used.radius, _used.mass_per_use, into)
 		ToolDefinition.Action.DEPOSIT:
-			var from: MaterialInventory = shovel if shovel.get_mass(material_id) > 0.0 else inventory
-			var mass: float = minf(_used.mass_per_use, from.get_mass(material_id))
-			return terrain.materials.deposit(center, _used.radius, mass, material_id, from)
+			var id: int = get_deposit_material()
+			var from: MaterialInventory = shovel if shovel.get_mass(id) > 0.0 else inventory
+			var mass: float = minf(_used.mass_per_use, from.get_mass(id))
+			return terrain.materials.deposit(center, _used.radius, mass, id, from)
 		ToolDefinition.Action.COMPACT:
 			return terrain.deformation.compact(center, _used.radius, _used.strength)
 		_:
@@ -147,12 +152,20 @@ func _execute(center: Vector2) -> MutationResult:
 func _get_problem(tool: ToolDefinition) -> String:
 	match tool.action:
 		ToolDefinition.Action.EXTRACT:
-			if not _has_room(inventory) and shovel.get_total_mass() > 0.0:
-				return "Mochila y pala llenas. Deposita con el botón derecho"
+			if not _has_room(inventory) and not shovel.is_empty():
+				return FULL_MESSAGE
 		ToolDefinition.Action.DEPOSIT:
-			if shovel.get_total_mass() + inventory.get_total_mass() <= 0.0:
+			if get_deposit_material() == 0:
 				return "No llevas material"
 	return ""
+
+
+## Material que se depositaría ahora, o 0 si no se lleva ninguno.
+func get_deposit_material() -> int:
+	var ids: Array[int] = shovel.get_material_ids() + inventory.get_material_ids()
+	if ids.is_empty() or ids.has(material_id):
+		return 0 if ids.is_empty() else material_id
+	return ids[0]
 
 
 func _has_room(target_inventory: MaterialInventory) -> bool:
@@ -162,9 +175,9 @@ func _has_room(target_inventory: MaterialInventory) -> bool:
 ## Si vuelve a haber sitio en la mochila, la palada en mano se guarda antes de
 ## excavar otra.
 func _stow_shovel() -> void:
-	var material_id: int = terrain.generator.material.material_id
-	var mass: float = minf(shovel.get_mass(material_id), inventory.get_free_capacity())
-	terrain.materials.transfer(shovel, inventory, material_id, mass)
+	for id: int in shovel.get_material_ids():
+		var mass: float = minf(shovel.get_mass(id), inventory.get_free_capacity())
+		terrain.materials.transfer(shovel, inventory, id, mass)
 
 
 ## La zona sigue al centro de la cámara, limitada al alcance del personaje.

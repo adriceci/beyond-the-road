@@ -1,7 +1,8 @@
 class_name TerrainSurfaceTexture
 extends RefCounted
 ## Copia en la GPU del estado visible de un chunk. Canales por muestra: altura (m),
-## humedad, compactación y grosor suelto (m).
+## humedad, compactación y grosor suelto (m). Una segunda textura lleva cuánto se ve
+## de cada material: tierra, grava y roca.
 ##
 ## Lleva un margen de una muestra con las alturas de los vecinos para que la
 ## iluminación no se corte en los límites.
@@ -9,15 +10,22 @@ extends RefCounted
 const CHANNELS: int = 4
 
 var texture: ImageTexture
+var material_texture: ImageTexture
 
 var _values: PackedFloat32Array
+var _weights: PackedByteArray
+var _channels: Dictionary[int, int] = {}
 var _side: int
 
 
-func _init(resolution: int) -> void:
+func _init(resolution: int, palette: MaterialPalette) -> void:
 	_side = resolution + 2
 	_values.resize(_side * _side * CHANNELS)
+	_weights.resize(_side * _side * CHANNELS)
+	for id: int in palette.get_by_id().keys() + [0]:
+		_channels[id] = palette.get_channel(id)
 	texture = ImageTexture.create_from_image(_create_image())
+	material_texture = ImageTexture.create_from_image(_create_weights_image())
 
 
 ## region está en muestras globales y puede incluir el margen.
@@ -33,17 +41,34 @@ func update(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> 
 			if inner.has_point(grid):
 				var index: int = data.get_sample_index(grid - inner.position)
 				_values[write] = data.heights[index]
-				_values[write + 1] = data.surface_moisture[index]
+				var cover: float = data.surface_cover[index]
+				_values[write + 1] = lerpf(
+						data.under_moisture[index], data.surface_moisture[index], cover)
 				_values[write + 2] = data.surface_compaction[index]
 				_values[write + 3] = data.loose_depth[index]
+				_write_weights(write, data, index, cover)
 			else:
 				_values[write] = _get_margin_height(terrain, data, inner, grid)
 	texture.update(_create_image())
+	material_texture.update(_create_weights_image())
 
 
 ## Altura que usa el shader para una muestra local del chunk.
 func get_height(coords: Vector2i) -> float:
 	return _values[((coords.y + 1) * _side + coords.x + 1) * CHANNELS]
+
+
+## Parte visible de un material (canal de MaterialPalette) en una muestra local.
+func get_weight(coords: Vector2i, channel: int) -> float:
+	return _weights[((coords.y + 1) * _side + coords.x + 1) * CHANNELS + channel] / 255.0
+
+
+func _write_weights(write: int, data: TerrainChunkData, index: int, cover: float) -> void:
+	for channel: int in CHANNELS:
+		_weights[write + channel] = 0
+	var top: int = roundi(cover * 255.0)
+	_weights[write + _channels[data.surface_material[index]]] = top
+	_weights[write + _channels[data.under_material[index]]] += 255 - top
 
 
 func _get_margin_height(terrain: TerrainService, data: TerrainChunkData, inner: Rect2i,
@@ -59,3 +84,7 @@ func _get_margin_height(terrain: TerrainService, data: TerrainChunkData, inner: 
 
 func _create_image() -> Image:
 	return Image.create_from_data(_side, _side, false, Image.FORMAT_RGBAF, _values.to_byte_array())
+
+
+func _create_weights_image() -> Image:
+	return Image.create_from_data(_side, _side, false, Image.FORMAT_RGBA8, _weights)

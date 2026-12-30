@@ -35,6 +35,17 @@ func extract(center: Vector2, radius: float, mass: float,
 	return result
 
 
+## Como extract, pero saca lo que haya si no llega a max_mass o si no cabe todo.
+func extract_up_to(center: Vector2, radius: float, max_mass: float,
+		inventory: MaterialInventory) -> MutationResult:
+	var material: MaterialDefinition = _deformation.find_surface_material(center, radius)
+	if material == null:
+		return MutationResult.failure("Aquí solo queda roca")
+	var mass: float = minf(minf(max_mass, inventory.get_free_capacity()),
+			_deformation.get_available_mass(center, radius, material))
+	return extract(center, radius, mass, inventory)
+
+
 ## Inventario a terreno.
 func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 		inventory: MaterialInventory) -> MutationResult:
@@ -58,9 +69,10 @@ func transfer(from: MaterialInventory, to: MaterialInventory, material_id: int,
 	return true
 
 
-## Masa de todo el sistema, en kg. Ninguna operación debe cambiarla.
-func get_total_mass() -> float:
-	var total: float = _terrain.get_total_mass()
+## Masa de todo el sistema, en kg. Ninguna operación debe cambiarla. Con material_id,
+## solo la de ese material.
+func get_total_mass(material_id: int = 0) -> float:
+	var total: float = _terrain.get_total_mass(material_id)
 	for inventory: MaterialInventory in _inventories.values():
-		total += inventory.get_total_mass()
+		total += inventory.get_total_mass() if material_id == 0 else inventory.get_mass(material_id)
 	return total

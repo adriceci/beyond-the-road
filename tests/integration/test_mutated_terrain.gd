@@ -15,6 +15,25 @@ func test_mesh_and_collision_follow_mutations() -> void:
 	await TerrainFixture.free_nodes(tree, [world])
 
 
+## A-08: con varias capas, malla, consulta y colisión siguen de acuerdo en los bordes.
+func test_layers_match_across_chunk_borders() -> void:
+	var ids: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+	var world: TerrainWorld = await TerrainFixture.spawn_world(
+			tree, TerrainFixture.rough_generator(), 33, 0.25, ids)
+	var corner := Vector2(4.0, 4.0)
+	for i: int in 6:
+		check(world.deformation.deposit(corner + Vector2(i * 0.3 - 0.8, 0.0), 0.8, 30.0,
+				2 - i % 2, 0.2).ok, "depósito %d" % i)
+	check(world.deformation.compact(corner, 0.8, 0.8).ok, "compactar")
+	check(world.deformation.excavate(corner + Vector2(0.4, 0.4), 0.5, 5.0).ok, "excavar")
+	check(world.service.read_column(Vector2i(32, 32)).layers.size() > 2, "hay varias capas")
+	await TerrainFixture.wait_ticks(tree, 2)
+	check_none(TerrainFixture.find_mismatches(world, 700, 0.001))
+	check_near(world.get_chunk(Vector2i(0, 0)).get_visual_weight(Vector2i(32, 32), 1),
+			world.get_chunk(Vector2i(1, 1)).get_visual_weight(Vector2i(0, 0), 1), 1e-6, "mismo color")
+	await TerrainFixture.free_nodes(tree, [world])
+
+
 func test_it001_vehicle_is_stable_on_flat_ground() -> void:
 	var world: TerrainWorld = await _spawn(TerrainFixture.flat_generator())
 	var vehicle: TestVehicleController = await TerrainFixture.spawn_vehicle(tree, world, Vector2.ZERO)

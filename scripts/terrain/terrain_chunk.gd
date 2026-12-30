@@ -17,8 +17,8 @@ var _collision: TerrainCollisionBuilder
 
 
 ## grid_mesh es la malla plana común. El nodo debe estar en el árbol.
-func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, material: MaterialDefinition) -> void:
-	_surface = TerrainSurfaceTexture.new(data.resolution)
+func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, palette: MaterialPalette) -> void:
+	_surface = TerrainSurfaceTexture.new(data.resolution, palette)
 	_collision = TerrainCollisionBuilder.new(_collision_node, data.resolution, data.sample_spacing)
 	_mesh_instance.mesh = grid_mesh
 
@@ -26,7 +26,11 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, material: MaterialDefin
 	shader_material.set_shader_parameter("surface_state", _surface.texture)
 	shader_material.set_shader_parameter("resolution", data.resolution)
 	shader_material.set_shader_parameter("spacing", data.sample_spacing)
-	shader_material.set_shader_parameter("dry_color", material.surface_color)
+	shader_material.set_shader_parameter("surface_materials", _surface.material_texture)
+	var colors := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
+	for material: MaterialDefinition in palette.materials + [palette.rock]:
+		colors[palette.get_channel(material.material_id)] = material.surface_color
+	shader_material.set_shader_parameter("material_colors", colors)
 
 	# La GPU mueve los vértices, así que la malla no conoce su altura real.
 	var lowest: float = INF
@@ -58,3 +62,8 @@ func refresh(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) ->
 ## Altura con la que se dibuja una muestra local.
 func get_visual_height(coords: Vector2i) -> float:
 	return _surface.get_height(coords)
+
+
+## Parte visible de un material en una muestra local, de 0 a 1.
+func get_visual_weight(coords: Vector2i, channel: int) -> float:
+	return _surface.get_weight(coords, channel)

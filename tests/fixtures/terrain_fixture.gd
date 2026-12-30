@@ -6,6 +6,7 @@ const CHUNK_SCENE: PackedScene = preload("res://scenes/terrain/terrain_chunk.tsc
 const VEHICLE_SCENE: PackedScene = preload("res://scenes/vehicle/test_vehicle.tscn")
 const PALETTE: MaterialPalette = preload("res://resources/materials/spike_palette.tres")
 const EARTH: MaterialDefinition = preload("res://resources/materials/earth.tres")
+const GRAVEL: MaterialDefinition = preload("res://resources/materials/gravel.tres")
 
 
 static func flat_generator() -> SpikeTerrainGenerator:

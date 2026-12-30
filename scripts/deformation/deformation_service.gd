@@ -158,7 +158,8 @@ func level(center: Vector2, radius: float, strength: float) -> MutationResult:
 	return _terrain.apply_mutation(mutation)
 
 
-## Apisona la superficie de un círculo: asienta lo suelto y compacta lo firme.
+## Apisona un círculo: asienta lo suelto y compacta lo firme. El efecto se reduce en
+## las capas que quedan debajo de otro material.
 ## strength va de 0 a 1. Conserva la masa.
 func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 	var error: String = _validate(radius, strength)
@@ -169,10 +170,15 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 	for column: TerrainColumn in mutation.columns:
 		var effect: float = minf(strength, 1.0) \
 				* get_falloff(_terrain.grid_to_world(column.grid), center, radius)
-		for i: int in _get_surface_indices(column):
+		var ratios: PackedFloat64Array = column.get_load_ratios()
+		for i: int in range(ratios.size() - 1, -1, -1):
+			# Al compactar pueden unirse capas inferiores.
+			if i >= column.layers.size():
+				continue
+			var layer_effect: float = effect * ratios[i]
 			var compaction: float = _get_firm_compaction(column, i)
-			column.compact_layer(i, effect, maxf(compaction,
-					lerpf(compaction, TOOL_MAX_COMPACTION, effect * 0.5)))
+			column.compact_layer(i, layer_effect, maxf(compaction,
+					lerpf(compaction, TOOL_MAX_COMPACTION, layer_effect * 0.5)))
 	return _terrain.apply_mutation(mutation)
 
 

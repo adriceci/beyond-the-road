@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+material_id = 2
+display_name = "Grava"
+surface_color = Color(0.6, 0.65, 0.7, 1)
+loose_density = 1500.0
+dense_density = 1900.0
+bearing_strength_kpa = 250.0
+moisture_sensitivity = 0.1
+plastic_flow = 0.0
+friction = 0.7

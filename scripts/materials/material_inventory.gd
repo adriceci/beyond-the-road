@@ -5,6 +5,8 @@ extends RefCounted
 
 signal changed
 
+const MIN_MASS_KG: float = 1e-6
+
 ## Identificador estable; se usa al guardar la partida.
 var inventory_id: String
 var capacity_kg: float
@@ -32,6 +34,19 @@ func get_total_mass() -> float:
 	for mass: float in _mass.values():
 		total += mass
 	return total
+
+
+## Materiales que contiene. Los restos de redondeo no cuentan.
+func get_material_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for id: int in _mass:
+		if _mass[id] > MIN_MASS_KG:
+			ids.append(id)
+	return ids
+
+
+func is_empty() -> bool:
+	return get_material_ids().is_empty()
 
 
 func get_free_capacity() -> float:

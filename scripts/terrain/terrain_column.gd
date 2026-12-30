@@ -12,6 +12,8 @@ extends RefCounted
 const MAX_LAYERS: int = 4
 ## Grosor con el que se mezcla la humedad al unir material suelto a la capa firme.
 const MOISTURE_LAYER_M: float = 0.15
+## Lado de la huella de un neumático, en metros. Fija cómo se reparte la carga.
+const LOAD_SIDE_M: float = 0.25
 ## Una capa suelta más fina que esto se une entera a la firme al compactar.
 const MIN_LOOSE_M: float = 0.0001
 
@@ -54,6 +56,33 @@ func get_surface_start() -> int:
 	while index > 0 and layers[index - 1].material == layers[index].material:
 		index -= 1
 	return index
+
+
+## Grosor de la superficie, en metros.
+func get_surface_depth() -> float:
+	var depth: float = 0.0
+	if not layers.is_empty():
+		for i: int in range(get_surface_start(), layers.size()):
+			depth += get_depth(layers[i])
+	return depth
+
+
+## Parte de la presión aplicada arriba (0 a 1) que llega a cada capa. Los materiales
+## de encima la reparten; los sueltos, la mitad que los compactados.
+func get_load_ratios() -> PackedFloat64Array:
+	var ratios := PackedFloat64Array()
+	ratios.resize(layers.size())
+	var spread: float = 0.0
+	var pending: float = 0.0
+	for i: int in range(layers.size() - 1, -1, -1):
+		var layer: TerrainLayer = layers[i]
+		# Dentro de un mismo material no hay reparto: se comporta como un solo suelo.
+		if i < layers.size() - 1 and layers[i + 1].material != layer.material:
+			spread += pending
+			pending = 0.0
+		ratios[i] = pow(LOAD_SIDE_M / (LOAD_SIDE_M + spread), 2.0)
+		pending += get_depth(layer) * (0.5 + 0.5 * layer.compaction)
+	return ratios
 
 
 ## Masa que se puede sacar sin llegar a otro material, en kg.
@@ -160,9 +189,10 @@ func _merge_closest(count: int) -> bool:
 				continue
 			var volume: float = lower.get_volume() + upper.get_volume()
 			var mass: float = lower.mass + upper.mass
+			var loose: bool = lower.is_loose() and upper.is_loose()
 			lower.moisture = lerpf(lower.moisture, upper.moisture, upper.mass / mass)
 			lower.mass = mass
-			lower.compaction = lower.material.get_compaction(mass / volume)
+			lower.compaction = 0.0 if loose else lower.material.get_compaction(mass / volume)
 			layers.remove_at(i + distance)
 			return true
 	return false
