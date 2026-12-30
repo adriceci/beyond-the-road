@@ -1,91 +1,167 @@
 class_name SpikeHud
 extends CanvasLayer
-## Interfaz mínima del spike: estado del modo actual, materiales y avisos.
+## Interfaz durante el juego. Enseña solo lo que sirve en cada momento: la carga si se
+## lleva algo y las teclas si su acción es posible. El diseño está en docs/hud.md.
 
 const MESSAGE_SECONDS: float = 3.0
+## Tiempo que se recuerda al empezar dónde están los controles.
+const HINT_SECONDS: float = 10.0
 
-const HELP: Dictionary[int, String] = {
-	SpikeSession.Mode.DRIVING: "W/S acelerar y frenar · A/D girar · Ratón mirar · Espacio freno · E bajar · R recolocar · C observar · F5 guardar · F9 cargar",
-	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-6 herramienta · Clic usar · Clic derecho depositar · Q material · F dejar en el vehículo · G coger · T volcar · X arrastrar tronco · E subir · C observar · F5 guardar · F9 cargar",
-	SpikeSession.Mode.OBSERVING: "Clic excavar · Mayús+clic depositar · Botón derecho girar · Botón central desplazar · Rueda zoom · C volver",
-}
+static var observing_actions: Array[PackedStringArray] = [
+	PackedStringArray(["Excavar", "use_tool"]),
+	PackedStringArray(["Depositar", "run", "use_tool"]),
+	PackedStringArray(["Girar", "deposit"]),
+	PackedStringArray(["Desplazar", "Botón central"]),
+	PackedStringArray(["Acercar o alejar", "next_tool"]),
+	PackedStringArray(["Volver", "toggle_observer"]),
+]
 
 @export var session: SpikeSession
 
 var _message_left: float = 0.0
+var _hint_left: float = HINT_SECONDS
+var _rows: Array[LoadRow] = []
 
-@onready var _status: Label = $Status
-@onready var _help: Label = $Help
-@onready var _message: Label = $Message
-@onready var _crosshair: Label = $Crosshair
+@onready var _loads: PanelContainer = %Loads
+@onready var _load_rows: VBoxContainer = %LoadRows
+@onready var _message: Label = %Message
+@onready var _detail: Label = %Detail
+@onready var _tool: VBoxContainer = %Tool
+@onready var _tool_glyph: HBoxContainer = %ToolGlyph
+@onready var _tool_name: Label = %ToolName
+@onready var _tool_bar: ToolBar = %ToolBar
+@onready var _actions: ActionList = %Actions
+@onready var _drive: PanelContainer = %Drive
+@onready var _speed: Label = %Speed
+@onready var _grip: Label = %Grip
+@onready var _gauge: WheelGauge = %WheelGauge
+@onready var _ring: WorkRing = %WorkRing
+@onready var _hint: HBoxContainer = %Hint
+
+
+func _ready() -> void:
+	var glyph: Control = InputGlyph.create("use_tool")
+	_tool_glyph.add_child(glyph)
+	_tool_glyph.move_child(glyph, 0)
+	_hint.add_child(HudStyle.make_label("Menú y controles", &"Outlined"))
+	_hint.add_child(InputGlyph.create("pause_menu"))
+	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
+	session.ready.connect(_create_rows)
 
 
 func show_message(text: String) -> void:
 	_message.text = text
-	_message_left = MESSAGE_SECONDS
+	_message_left = MESSAGE_SECONDS if not text.is_empty() else 0.0
+
+
+func _create_rows() -> void:
+	var palette: MaterialPalette = session.terrain.palette
+	_rows = [LoadRow.new("Mochila", session.pack, palette), LoadRow.new("Pala", session.shovel, palette),
+			LoadRow.new("Vehículo", session.cargo, palette)]
+	for row: LoadRow in _rows:
+		_load_rows.add_child(row)
 
 
 func _process(delta: float) -> void:
+	var walking: bool = session.mode == SpikeSession.Mode.WALKING
+	var driving: bool = session.mode == SpikeSession.Mode.DRIVING
 	_message_left -= delta
 	_message.visible = _message_left > 0.0
-	_help.text = HELP[session.mode]
-	_crosshair.visible = session.mode == SpikeSession.Mode.WALKING
-	_status.visible = session.mode != SpikeSession.Mode.OBSERVING
-	_status.text = "\n".join(_get_status_lines())
+	_hint_left -= delta
+	_hint.visible = _hint_left > 0.0
+	_update_loads(walking, driving)
+	_actions.show_actions(_get_actions())
+	_drive.visible = driving
+	if driving:
+		_update_drive(delta)
+	_tool.visible = walking
+	_ring.visible = walking
+	_detail.visible = false
+	if walking:
+		_update_tool()
 
 
-func _get_status_lines() -> PackedStringArray:
-	var vehicle: TestVehicleController = session.vehicle
+func _update_loads(walking: bool, driving: bool) -> void:
+	var any: bool = false
+	for row: LoadRow in _rows:
+		var in_reach: bool = walking
+		if row.inventory == session.cargo:
+			in_reach = driving or (walking and session.is_near_vehicle())
+		row.visible = in_reach and not row.inventory.is_empty()
+		any = any or row.visible
+	_loads.visible = any
+
+
+func _update_drive(delta: float) -> void:
+	_gauge.update_from(session.vehicle, delta)
+	_speed.text = "%.0f" % absf(session.vehicle.get_forward_speed() * 3.6)
+	var worst: WheelGauge.Grip = _gauge.get_worst()
+	_grip.text = WheelGauge.NAMES[worst]
+	# Algo más claro que el de las ruedas, para que se lea sobre el panel.
+	_grip.add_theme_color_override("font_color", WheelGauge.get_color(worst).lightened(0.15))
+
+
+func _update_tool() -> void:
+	var tools: ToolController = session.tools
+	_tool_bar.show_tools(tools)
+	_tool_name.text = tools.current.display_name
+	_ring.progress = tools.progress if tools.is_using() else -1.0
+	_detail.text = _get_detail()
+	_detail.visible = not _detail.text.is_empty()
+
+
+## Lo que hace falta saber de lo que se está señalando, o una cadena vacía.
+func _get_detail() -> String:
+	var tools: ToolController = session.tools
+	if session.carrier.is_holding():
+		return "Arrastras un tronco de %.0f kg" % session.carrier.held.mass
+	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
+		return "Roca de %.0f kg, rota al %d %%" % [
+			tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)]
+	if tools.current.action != ToolDefinition.Action.SAW:
+		return ""
 	var lines := PackedStringArray()
-	if session.mode == SpikeSession.Mode.WALKING:
-		var tools: ToolController = session.tools
-		lines.append("Herramienta: %s" % tools.current.display_name)
-		if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
-			lines.append("Roca de %.0f kg: rota al %d %%" % [
-				tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)])
-		if tools.current.action == ToolDefinition.Action.SAW:
-			_append_cut(lines, tools)
-		if session.carrier.is_holding():
-			lines.append("Arrastrando: tronco de %.0f kg (X suelta)" % session.carrier.held.mass)
-		if tools.is_using():
-			lines.append("Trabajando: %d %%" % roundi(tools.progress * 100.0))
-	else:
-		var depth: float = 0.0
-		var resistance: float = 0.0
-		for wheel: VehicleWheel in vehicle.wheels:
-			if wheel.surface != null:
-				depth = maxf(depth, wheel.surface.loose_depth)
-				resistance += vehicle.get_rolling_resistance(wheel) / vehicle.wheels.size()
-		lines.append("Velocidad: %.0f km/h" % absf(vehicle.get_forward_speed() * 3.6))
-		lines.append("Resistencia del suelo: %.0f %%" % (resistance * 100.0))
-	_append_inventory(lines, "Pala", session.shovel)
-	_append_inventory(lines, "Mochila", session.pack)
-	_append_inventory(lines, "Vehículo", session.cargo)
-	if session.mode == SpikeSession.Mode.WALKING and session.get_carried_materials().size() > 1:
-		lines.append("Elegido: %s (Q cambia)" % session.get_material_name(session.get_selected_material()))
-	return lines
-
-
-## Qué quedará si se corta por la línea, para saber si se podrá arrastrar.
-func _append_cut(lines: PackedStringArray, tools: ToolController) -> void:
 	if tools.get_cut_depth() > 0.0 and not tools.is_using():
 		lines.append("Cortado al %d %%" % roundi(tools.get_cut_depth() * 100.0))
+	# Qué quedará si se corta por la línea, para saber si se podrá arrastrar.
 	if is_instance_valid(tools.aimed_log):
 		var wood: WoodLog = tools.aimed_log
 		if Timber.can_cut(wood):
 			var first: float = wood.mass * tools.aimed_along / wood.length
-			lines.append("Corte: trozos de %.0f y %.0f kg (se arrastran hasta %.0f kg)" % [
+			lines.append("Trozos de %.0f y %.0f kg. Se arrastran hasta %.0f kg" % [
 				first, wood.mass - first, LogCarrier.MAX_MASS_KG])
 	elif tools.aimed_obstacle != null:
 		lines.append("Corte a %.0f cm del suelo%s" % [tools.aimed_along * 100.0,
 			": el tocón cortará el paso" if tools.aimed_along > Obstacle.PASSABLE_STUMP_M else ""])
+	return "\n".join(lines)
 
 
-## Una línea con lo que lleva el contenedor. Si está vacío no se muestra.
-func _append_inventory(lines: PackedStringArray, title: String, inventory: MaterialInventory) -> void:
-	if inventory.is_empty():
-		return
-	var parts := PackedStringArray()
-	for id: int in inventory.get_material_ids():
-		parts.append("%.0f kg de %s" % [inventory.get_mass(id), session.get_material_name(id)])
-	lines.append("%s: %s (máximo %.0f kg)" % [title, " y ".join(parts), inventory.capacity_kg])
+## Acciones posibles ahora mismo. La lista completa está en el menú de pausa.
+func _get_actions() -> Array[PackedStringArray]:
+	var rows: Array[PackedStringArray] = []
+	match session.mode:
+		SpikeSession.Mode.OBSERVING:
+			return observing_actions
+		SpikeSession.Mode.DRIVING:
+			if session.can_exit_vehicle():
+				rows.append(PackedStringArray(["Bajar", "interact"]))
+			return rows
+	var holding: bool = session.carrier.is_holding()
+	var deposit_id: int = session.tools.get_deposit_material()
+	if deposit_id != 0 and not holding:
+		rows.append(PackedStringArray(["Depositar %s" % session.get_material_name(deposit_id), "deposit"]))
+	if session.get_carried_materials().size() > 1:
+		rows.append(PackedStringArray(["Cambiar a %s" % session.get_material_name(session.get_next_material()), "next_material"]))
+	if holding:
+		rows.append(PackedStringArray(["Soltar el tronco", "drag_log"]))
+	elif session.carrier.can_grab(session.carrier.find_log()):
+		rows.append(PackedStringArray(["Arrastrar el tronco", "drag_log"]))
+	if session.is_near_vehicle():
+		if session.cargo.get_free_capacity() > 0.0 and not (session.shovel.is_empty() and session.pack.is_empty()):
+			rows.append(PackedStringArray(["Dejar en el vehículo", "load_cargo"]))
+		if not session.cargo.is_empty():
+			if session.pack.get_free_capacity() > 0.0:
+				rows.append(PackedStringArray(["Coger del vehículo", "unload_cargo"]))
+			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
+		rows.append(PackedStringArray(["Subir", "interact"]))
+	return rows

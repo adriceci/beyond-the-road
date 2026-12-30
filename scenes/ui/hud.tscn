@@ -1,0 +1,195 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://scripts/ui/tool_bar.gd" id="3_bar"]
+[ext_resource type="Script" path="res://scripts/ui/action_list.gd" id="4_actions"]
+[ext_resource type="Script" path="res://scripts/ui/wheel_gauge.gd" id="5_gauge"]
+[ext_resource type="Script" path="res://scripts/ui/work_ring.gd" id="6_ring"]
+
+[node name="Hud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Screen" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="WorkRing" type="Control" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+mouse_filter = 2
+script = ExtResource("6_ring")
+
+[node name="Hint" type="HBoxContainer" parent="Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -28.0
+offset_top = 28.0
+offset_right = -28.0
+offset_bottom = 28.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Loads" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = -28.0
+offset_right = 358.0
+offset_bottom = -28.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="LoadRows" type="VBoxContainer" parent="Screen/Loads"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 13
+
+[node name="Center" type="VBoxContainer" parent="Screen"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -28.0
+offset_bottom = -28.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Message" type="Label" parent="Screen/Center"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+theme_type_variation = &"Notice"
+horizontal_alignment = 1
+
+[node name="Tool" type="VBoxContainer" parent="Screen/Center"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ToolGlyph" type="HBoxContainer" parent="Screen/Center/Tool"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ToolName" type="Label" parent="Screen/Center/Tool/ToolGlyph"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Outlined"
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+
+[node name="Detail" type="Label" parent="Screen/Center/Tool"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Outlined"
+horizontal_alignment = 1
+
+[node name="BarPanel" type="PanelContainer" parent="Screen/Center/Tool"]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_type_variation = &"BarPanel"
+
+[node name="ToolBar" type="HBoxContainer" parent="Screen/Center/Tool/BarPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("3_bar")
+
+[node name="Right" type="VBoxContainer" parent="Screen"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -28.0
+offset_top = -28.0
+offset_right = -28.0
+offset_bottom = -28.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Actions" type="VBoxContainer" parent="Screen/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+script = ExtResource("4_actions")
+
+[node name="Drive" type="PanelContainer" parent="Screen/Right"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="Screen/Right/Drive"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="WheelGauge" type="Control" parent="Screen/Right/Drive/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 140)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("5_gauge")
+
+[node name="Numbers" type="VBoxContainer" parent="Screen/Right/Drive/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = -6
+alignment = 1
+
+[node name="Speed" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Speed"
+text = "0"
+horizontal_alignment = 2
+
+[node name="Unit" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
+layout_mode = 2
+text = "km/h"
+horizontal_alignment = 2
+
+[node name="Grip" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Firme"
+horizontal_alignment = 2
+vertical_alignment = 2

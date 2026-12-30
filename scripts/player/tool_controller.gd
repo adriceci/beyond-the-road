@@ -6,6 +6,8 @@ extends Node3D
 ## Cambia el mensaje para el jugador. Vacío si todo va bien.
 signal message_changed(text: String)
 
+## Huecos de la barra: uno por cada número del teclado.
+const SLOT_COUNT: int = 9
 const MIN_DISTANCE_M: float = 0.9
 const MAX_DISTANCE_M: float = 2.5
 const AIM_RAY_LENGTH: float = 30.0
@@ -37,6 +39,8 @@ const LOG_CUT_TIME: float = 0.5
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
+## Herramienta de cada hueco. Un hueco sin herramienta es null o no está. El primero no
+## puede estar vacío.
 @export var tools: Array[ToolDefinition] = []
 @export var player: PlayerController
 @export var terrain: TerrainWorld
@@ -94,14 +98,30 @@ func set_active(active: bool) -> void:
 
 
 func select(index: int) -> void:
-	if index >= 0 and index < tools.size() and not _using:
+	if get_tool(index) != null and not _using:
 		current = tools[index]
 		_set_message("")
 
 
+## Pasa a otra herramienta: 1, la siguiente; -1, la anterior. Se salta los huecos vacíos y
+## al llegar al final da la vuelta.
+func cycle(step: int) -> void:
+	var index: int = tools.find(current)
+	for i: int in SLOT_COUNT:
+		index = posmod(index + step, SLOT_COUNT)
+		if get_tool(index) != null:
+			select(index)
+			return
+
+
+## Herramienta de un hueco, o null si está vacío.
+func get_tool(index: int) -> ToolDefinition:
+	return tools[index] if index >= 0 and index < tools.size() else null
+
+
 func find_tool(action: ToolDefinition.Action) -> ToolDefinition:
 	for tool: ToolDefinition in tools:
-		if tool.action == action:
+		if tool != null and tool.action == action:
 			return tool
 	return null
 

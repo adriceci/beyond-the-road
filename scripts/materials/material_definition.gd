@@ -8,6 +8,8 @@ extends Resource
 @export var material_id: int = 0
 @export var display_name: String = ""
 @export var surface_color: Color = Color.WHITE
+## El mismo tono, más claro para que se lea sobre los paneles oscuros de la interfaz.
+@export var ui_color: Color = Color.WHITE
 
 @export_group("Densidad")
 ## Masa seca por volumen recién removido (compactación 0).

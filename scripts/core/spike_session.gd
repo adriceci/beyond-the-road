@@ -46,6 +46,7 @@ var _previous_mode: Mode = Mode.DRIVING
 @onready var wheel_deformation: WheelDeformationSystem = $WheelDeformation
 @onready var carrier: LogCarrier = $LogCarrier
 @onready var hud: SpikeHud = $Hud
+@onready var menu: PauseMenu = $PauseMenu
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
@@ -67,6 +68,11 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	carrier.message_changed.connect(hud.show_message)
+	menu.visibility_changed.connect(func() -> void: hud.visible = not menu.visible)
+	menu.save_requested.connect(save_game.bind(QUICK_SLOT))
+	menu.load_requested.connect(load_game.bind(QUICK_SLOT))
+	menu.reset_requested.connect(respawn_vehicle)
+	menu.quit_requested.connect(quit_game)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 
@@ -111,8 +117,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_mode(_previous_mode if mode == Mode.OBSERVING else Mode.OBSERVING)
 	elif event.is_action_pressed("reset_vehicle"):
 		respawn_vehicle()
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("pause_menu"):
+		menu.open(saves.has_save(QUICK_SLOT))
 	elif event.is_action_pressed("quick_save"):
 		save_game(QUICK_SLOT)
 	elif event.is_action_pressed("quick_load"):
@@ -123,7 +129,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == Mode.WALKING:
 			enter_vehicle()
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
-		# Un clic recupera el ratón después de soltarlo con Esc.
+		# Un clic recupera el ratón si se ha soltado al cambiar de ventana.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif mode == Mode.WALKING:
 		_handle_walking_input(event)
@@ -142,7 +148,13 @@ func _handle_walking_input(event: InputEvent) -> void:
 		dump_cargo()
 	elif event.is_action_pressed("drag_log") and not tools.is_using():
 		carrier.toggle()
-	for i: int in tools.tools.size():
+	elif event.is_action_pressed("next_tool"):
+		tools.cycle(1)
+		_update_shovel()
+	elif event.is_action_pressed("previous_tool"):
+		tools.cycle(-1)
+		_update_shovel()
+	for i: int in ToolController.SLOT_COUNT:
 		if event.is_action_pressed("tool_%d" % (i + 1)):
 			tools.select(i)
 			_update_shovel()
@@ -181,7 +193,7 @@ func set_mode(value: Mode) -> void:
 
 ## Devuelve false si no es seguro bajar.
 func exit_vehicle() -> bool:
-	if vehicle.linear_velocity.length() > EXIT_SPEED:
+	if not can_exit_vehicle():
 		hud.show_message("Detén el vehículo para bajar")
 		return false
 	var point: Vector3 = _find_exit_point()
@@ -191,6 +203,11 @@ func exit_vehicle() -> bool:
 	set_mode(Mode.WALKING)
 	player.place(point, vehicle.global_rotation.y)
 	return true
+
+
+## Solo se baja con el vehículo parado.
+func can_exit_vehicle() -> bool:
+	return vehicle.linear_velocity.length() <= EXIT_SPEED
 
 
 ## Devuelve false si el vehículo está lejos.
@@ -259,12 +276,18 @@ func dump_cargo() -> bool:
 ## Elige el siguiente material de los que se llevan encima o, si está cerca, de los
 ## que hay en el vehículo.
 func select_next_material() -> void:
-	var ids: Array[int] = get_carried_materials()
-	if ids.is_empty():
+	var next: int = get_next_material()
+	if next == 0:
 		hud.show_message("No llevas material")
 		return
-	tools.material_id = ids[(ids.find(get_selected_material()) + 1) % ids.size()]
+	tools.material_id = next
 	hud.show_message("Material elegido: %s" % get_material_name(tools.material_id))
+
+
+## El que elegiría select_next_material, o 0 si no hay ninguno.
+func get_next_material() -> int:
+	var ids: Array[int] = get_carried_materials()
+	return 0 if ids.is_empty() else ids[(ids.find(get_selected_material()) + 1) % ids.size()]
 
 
 func get_carried_materials() -> Array[int]:
@@ -326,6 +349,12 @@ func load_game(slot: String) -> SaveResult:
 	else:
 		hud.show_message("Partida cargada")
 	return result
+
+
+## Si no se puede guardar, no sale: el aviso explica por qué.
+func quit_game(save_first: bool) -> void:
+	if not save_first or save_game(QUICK_SLOT).ok:
+		get_tree().quit()
 
 
 func respawn_vehicle() -> void:

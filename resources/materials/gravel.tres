@@ -7,6 +7,7 @@ script = ExtResource("1_def")
 material_id = 2
 display_name = "Grava"
 surface_color = Color(0.52, 0.59, 0.66, 1)
+ui_color = Color(0.561, 0.639, 0.71, 1)
 loose_density = 1500.0
 dense_density = 1900.0
 bearing_strength_kpa = 250.0

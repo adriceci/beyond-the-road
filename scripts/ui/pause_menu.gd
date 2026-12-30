@@ -1,0 +1,154 @@
+class_name PauseMenu
+extends CanvasLayer
+## Menú de pausa. Detiene el juego mientras está abierto y avisa a la sesión de lo que se
+## elige; no guarda ni carga por su cuenta.
+
+signal save_requested
+signal load_requested
+signal reset_requested
+signal quit_requested(save_first: bool)
+
+static var driving_controls: Array[PackedStringArray] = [
+	PackedStringArray(["Acelerar y frenar", "move_forward", "move_back"]),
+	PackedStringArray(["Girar", "move_left", "move_right"]),
+	PackedStringArray(["Freno", "brake"]),
+	PackedStringArray(["Bajar, parado", "interact"]),
+	PackedStringArray(["Vehículo al inicio", "reset_vehicle"]),
+	PackedStringArray(["Mirar", "Ratón"]),
+]
+static var walking_controls: Array[PackedStringArray] = [
+	PackedStringArray(["Moverse", "move_forward", "move_left", "move_back", "move_right"]),
+	PackedStringArray(["Correr", "run"]),
+	PackedStringArray(["Herramienta", "1 a 9", "next_tool"]),
+	PackedStringArray(["Usar", "use_tool"]),
+	PackedStringArray(["Depositar", "deposit"]),
+	PackedStringArray(["Cambiar material", "next_material"]),
+	PackedStringArray(["Dejar y coger carga", "load_cargo", "unload_cargo"]),
+	PackedStringArray(["Volcar carga", "dump_cargo"]),
+	PackedStringArray(["Arrastrar tronco", "drag_log"]),
+]
+static var game_controls: Array[PackedStringArray] = [PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"])]
+static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
+const ROW_HEIGHT: float = 42.0
+
+var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
+
+@onready var _continue: Button = %Continue
+@onready var _load: Button = %Load
+@onready var _controls: PanelContainer = %Controls
+@onready var _confirm: PanelContainer = %Confirm
+@onready var _question: Label = %Question
+@onready var _answers: VBoxContainer = %Answers
+
+
+func _ready() -> void:
+	visible = false
+	_continue.pressed.connect(close)
+	(%Save as Button).pressed.connect(_choose.bind(save_requested.emit))
+	_load.pressed.connect(_ask_load)
+	(%Reset as Button).pressed.connect(_choose.bind(reset_requested.emit))
+	(%ShowControls as Button).pressed.connect(func() -> void: _show_page(_controls))
+	(%Quit as Button).pressed.connect(_ask_quit)
+	for button: Node in %Options.get_children():
+		_follow_mouse(button as Button)
+	_add_controls(%DrivingControls, "Conducir", driving_controls)
+	_add_controls(%WalkingControls, "A pie", walking_controls)
+	_add_controls(%GameControls, "Partida", game_controls)
+	_add_controls(%TestingControls, "Pruebas", testing_controls)
+
+
+func _exit_tree() -> void:
+	if visible:
+		get_tree().paused = false
+
+
+func open(can_load: bool) -> void:
+	_mouse_mode = Input.mouse_mode
+	_load.disabled = not can_load
+	_load.focus_mode = Control.FOCUS_ALL if can_load else Control.FOCUS_NONE
+	_show_page(null)
+	visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_continue.grab_focus()
+
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+	Input.mouse_mode = _mouse_mode
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("pause_menu"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+## Vuelve al juego antes de actuar, para que el aviso del resultado se vea.
+func _choose(action: Callable) -> void:
+	close()
+	action.call()
+
+
+func _ask_load() -> void:
+	_ask("Se perderá lo que hayas hecho desde la última vez que guardaste.", {
+		"Cargar partida": load_requested.emit,
+	})
+
+
+func _ask_quit() -> void:
+	_ask("¿Quieres guardar antes de salir?", {
+		"Guardar y salir": quit_requested.emit.bind(true),
+		"Salir sin guardar": quit_requested.emit.bind(false),
+	})
+
+
+func _ask(question: String, answers: Dictionary[String, Callable]) -> void:
+	_question.text = question
+	HudStyle.clear(_answers)
+	for text: String in answers:
+		_add_answer(text, _choose.bind(answers[text]))
+	_add_answer("Volver", func() -> void:
+		_show_page(null)
+		_continue.grab_focus())
+	_show_page(_confirm)
+	(_answers.get_child(-1) as Button).grab_focus()
+
+
+func _add_answer(text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.pressed.connect(action)
+	_follow_mouse(button)
+	_answers.add_child(button)
+
+
+## Así nunca hay dos opciones marcadas, una por el ratón y otra por el teclado.
+func _follow_mouse(button: Button) -> void:
+	button.mouse_entered.connect(func() -> void:
+		if not button.disabled:
+			button.grab_focus())
+
+
+func _show_page(page: Control) -> void:
+	_controls.visible = page == _controls
+	_confirm.visible = page == _confirm
+
+
+func _add_controls(parent: VBoxContainer, title: String, rows: Array[PackedStringArray]) -> void:
+	parent.add_theme_constant_override("separation", 0)
+	var heading: Label = HudStyle.make_label(title, &"Heading")
+	heading.custom_minimum_size.y = ROW_HEIGHT
+	parent.add_child(heading)
+	for row: PackedStringArray in rows:
+		var line := HBoxContainer.new()
+		line.custom_minimum_size.y = ROW_HEIGHT
+		line.add_theme_constant_override("separation", 5)
+		var label: Label = HudStyle.make_label(row[0])
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(label)
+		for source: String in row.slice(1):
+			line.add_child(InputGlyph.create(source))
+		parent.add_child(line)

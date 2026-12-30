@@ -7,6 +7,7 @@ script = ExtResource("1_def")
 material_id = 0
 display_name = "Roca"
 surface_color = Color(0.5, 0.47, 0.43, 1)
+ui_color = Color(0.65, 0.62, 0.57, 1)
 loose_density = 2600.0
 dense_density = 2600.0
 bearing_strength_kpa = 1000.0

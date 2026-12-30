@@ -9,6 +9,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md) y su [informe](docs/phase-b-report.md)
 - [Fase C del MVP: talar y despejar](docs/mvp-phase-c-clearing.md) y su [informe](docs/phase-c-report.md)
 - [Dirección visual](docs/art-direction.md)
+- [HUD y menú de pausa](docs/hud.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
@@ -35,7 +36,7 @@ Al conducir:
 | W, S | Acelerar, frenar y marcha atrás |
 | A, D | Girar |
 | Ratón | Girar la cámara (vuelve sola detrás al avanzar) |
-| Esc, clic | Soltar el ratón, recuperarlo |
+| Esc | Menú de pausa: guardar, cargar, controles y salir |
 | Espacio | Freno |
 | E | Bajar (con el vehículo parado) |
 | R | Devolver el vehículo al inicio |
@@ -50,6 +51,7 @@ A pie:
 | 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
 | 5 | Motosierra: corta un árbol, un tocón o un tronco justo por la línea |
 | 6 | Pico: abre un hueco en la roca donde está el círculo. Al romperse deja grava |
+| Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo |
 | Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
@@ -57,7 +59,7 @@ A pie:
 | F, G | Dejar material en el vehículo, cogerlo |
 | T | Volcar 100 kg detrás del vehículo |
 | E | Subir al vehículo |
-| Esc | Soltar el ratón |
+| Esc | Menú de pausa |
 
 Con la mochila llena aún se puede llevar una palada en las manos. Con la pala también llena no se puede excavar hasta depositar.
 

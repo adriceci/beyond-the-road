@@ -46,13 +46,11 @@ func is_holding() -> bool:
 
 ## Agarra el tronco más cercano. Devuelve false si no hay o pesa demasiado.
 func grab() -> bool:
-	var feet := Vector2(player.global_position.x, player.global_position.z)
-	var found: WoodLog = null if terrain.timber == null \
-			else terrain.timber.find_nearest(feet, GRAB_REACH_M)
+	var found: WoodLog = find_log()
 	if found == null:
 		message_changed.emit("No hay ningún tronco al alcance")
 		return false
-	if found.stuck or found.mass > MAX_MASS_KG:
+	if not can_grab(found):
 		message_changed.emit("Pesa demasiado. Córtalo con la motosierra")
 		return false
 	held = found
@@ -62,6 +60,16 @@ func grab() -> bool:
 	held.wake()
 	player.speed_factor = WALK_FACTOR
 	return true
+
+
+## Tronco al alcance de la mano, o null.
+func find_log() -> WoodLog:
+	var feet := Vector2(player.global_position.x, player.global_position.z)
+	return null if terrain.timber == null else terrain.timber.find_nearest(feet, GRAB_REACH_M)
+
+
+func can_grab(wood: WoodLog) -> bool:
+	return wood != null and not wood.stuck and wood.mass <= MAX_MASS_KG
 
 
 func release() -> void:

@@ -7,3 +7,4 @@ script = ExtResource("1_def")
 material_id = 1
 display_name = "Tierra"
 surface_color = Color(0.5, 0.36, 0.23, 1)
+ui_color = Color(0.663, 0.475, 0.298, 1)

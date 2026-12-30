@@ -6,6 +6,8 @@ enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK }
 
 @export var tool_id: String = ""
 @export var display_name: String = ""
+## Dibujo blanco; la interfaz le da color.
+@export var icon: Texture2D
 @export var action: Action = Action.EXTRACT
 ## Radio de la zona afectada.
 @export_range(0.1, 3.0, 0.05, "suffix:m") var radius: float = 0.5
