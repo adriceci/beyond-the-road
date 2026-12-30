@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_tool")
 tool_id = "chainsaw"
-display_name = "Motosierra: talar"
+display_name = "Motosierra: talar y cortar"
 action = 4
 radius = 0.35
 duration = 3.0

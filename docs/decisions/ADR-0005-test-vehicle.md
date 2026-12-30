@@ -21,3 +21,7 @@ Para deformar el suelo hacen falta la carga y el deslizamiento de cada rueda, y 
 - No es una propuesta de conducción definitiva.
 
 **Actualización (fase B):** la carrocería ya no choca como una caja, sino como un casco con los bajos biselados y poca fricción. Con la caja se clavaba en los montones de tierra.
+
+## Cambio en la fase C
+
+Las ruedas también pisan troncos y tocones ([ADR-0009](ADR-0009-clearing.md)). Sobre madera la adherencia es de 0,6 y el suelo de debajo no se deforma.

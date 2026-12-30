@@ -95,46 +95,70 @@ func test_road_trunk_blocks_until_it_is_cut() -> void:
 	await _finish()
 
 
-## C-10: talando el cierre junto al primer barro se pasa sin pisarlo.
-func test_c10_felling_a_barrier_opens_a_shortcut() -> void:
+## C-10: se talan de verdad los árboles que cierran un lado del barro y se pasa por ahí.
+func test_c10_felling_two_trees_opens_the_first_mud() -> void:
+	await _check_shortcut(PackedVector2Array([Vector2(0, 9), Vector2(5.7, 3.5), Vector2(5.7, -3.5),
+			Vector2(0, -9)]), 2)
+
+
+func test_c10_felling_one_tree_opens_the_second_mud() -> void:
+	await _check_shortcut(PackedVector2Array([Vector2(0, -6), Vector2(5.95, -11), Vector2(5.95, -17),
+			Vector2(5, -20), Vector2(0, -21.5)]), 1)
+
+
+func _check_shortcut(path: PackedVector2Array, most_trees: int) -> void:
 	await _start()
 	var terrain: TerrainWorld = _session.terrain
-	var lane: float = 6.4
-	check(not _is_clear(lane), "al principio está cerrado")
-	var felled: int = 0
+	var closing: Array[Obstacle] = []
 	for obstacle: Obstacle in terrain.obstacles.obstacles:
-		if absf(obstacle.position.x - lane) < 1.25 and absf(obstacle.position.y) < 5.5:
-			if obstacle.is_tree():
-				obstacle.state = Obstacle.State.STUMP
-			else:
-				obstacle.state = Obstacle.State.GONE
-			felled += 1
-	terrain.settle_forest()
-	print("    atajo en x = %.1f: %d obstáculos" % [lane, felled])
-	check(felled >= 1 and felled <= 8, "se abre con pocos: %d" % felled)
-	var vehicle: TestVehicleController = _session.vehicle
-	vehicle.reset_to(_on_ground(Vector2(lane, 6.5)), 0.0)
-	vehicle.brake = 0.0
-	await _wait(40)
-	var mud: bool = false
-	var ticks: int = 0
-	while ticks < 600 and vehicle.position.z > -5.5:
-		vehicle.throttle = clampf((3.0 - vehicle.get_forward_speed()) * 0.5, -0.5, 1.0)
-		vehicle.steering = clampf((vehicle.position.x - lane) * -0.6 + vehicle.rotation.y * 1.8, -1.0, 1.0)
-		for wheel: VehicleWheel in vehicle.wheels:
-			mud = mud or (wheel.surface != null and wheel.surface.moisture > 0.3)
-		await tree.physics_frame
-		ticks += 1
-	check(vehicle.position.z <= -5.5, "llega al otro lado: %s en %.1f s" % [vehicle.position, ticks / 60.0])
-	check(not mud, "sin pisar barro")
+		for i: int in path.size() - 1:
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(obstacle.position, path[i], path[i + 1])
+			if near.distance_to(obstacle.position) - obstacle.radius < 0.85 and not closing.has(obstacle):
+				closing.append(obstacle)
+	check(not closing.is_empty(), "al principio está cerrado")
+	check(closing.size() <= most_trees and closing.all(func(obstacle: Obstacle) -> bool:
+			return obstacle.is_tree()), "bastan %d árboles, hay %d" % [most_trees, closing.size()])
+	for obstacle: Obstacle in closing:
+		# Desde el camino, así que caen hacia fuera.
+		terrain.timber.fell(obstacle, Vector2.RIGHT)
+	await _wait(400)
+	var seconds: float = await _follow(path)
+	print("    atajo con %d árboles: %.1f s de conducción y %.0f s de tala" % [closing.size(),
+			seconds, closing.size() * 3.0])
+	check(is_finite(seconds), "llega al otro lado sin pisar barro")
 	await _finish()
 
 
-func _is_clear(x: float) -> bool:
-	for i: int in 50:
-		if _session.terrain.obstacles.find_nearest(Vector2(x, 5.0 - i * 0.2), 0.75, true) != null:
-			return false
-	return true
+## Conduce por una lista de puntos. Devuelve los segundos, o INF si no llega o pisa barro.
+func _follow(path: PackedVector2Array) -> float:
+	var vehicle: TestVehicleController = _session.vehicle
+	var direction: Vector2 = path[1] - path[0]
+	vehicle.reset_to(_on_ground(path[0]), atan2(-direction.x, -direction.y))
+	_session.wheel_deformation.clear()
+	vehicle.brake = 0.0
+	await _wait(40)
+	var curve := Curve2D.new()
+	for point: Vector2 in path:
+		curve.add_point(point)
+	var length: float = curve.get_baked_length()
+	for ticks: int in 1500:
+		var place := Vector2(vehicle.position.x, vehicle.position.z)
+		var offset: float = curve.get_closest_offset(place)
+		if offset > length - 0.6:
+			return ticks / 60.0
+		var forward := Vector2(-vehicle.global_basis.z.x, -vehicle.global_basis.z.z)
+		var turn: float = forward.angle_to(curve.sample_baked(minf(offset + 2.0, length)) - place)
+		vehicle.steering = clampf(turn * 2.2, -1.0, 1.0)
+		var speed: float = lerpf(4.5, 1.8, clampf(absf(turn) * 1.6, 0.0, 1.0))
+		vehicle.throttle = clampf((speed - vehicle.get_forward_speed()) * 0.5, -0.5, 0.8)
+		for wheel: VehicleWheel in vehicle.wheels:
+			if wheel.grounded and wheel.surface != null and wheel.surface.moisture > 0.3:
+				check(false, "pisa barro en %s: rueda en %s, humedad %.2f" % [
+						place, wheel.global_position, wheel.surface.moisture])
+				return INF
+		await tree.physics_frame
+	check(false, "se queda en %s" % vehicle.position)
+	return INF
 
 
 ## Acelera a fondo hacia el tronco. Devuelve hasta qué Z llega.

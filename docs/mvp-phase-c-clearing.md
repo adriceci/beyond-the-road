@@ -1,7 +1,7 @@
 # MVP, fase C — Talar y despejar
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada, en desarrollo.  
+**Estado:** Desarrollada, pendiente de la evaluación manual. Resultados en el [informe](phase-c-report.md).  
 **Relacionado con:** apartados 6, 11 y 13 del [GDD](GDD.md), [ADR-0008](decisions/ADR-0008-vegetation.md) e [informe de la fase B](phase-b-report.md)
 
 ## 1. Objetivo
@@ -36,7 +36,7 @@ La motosierra es la herramienta 5. Se apunta a un tronco y se mantiene el clic.
 | Paso | Tiempo | Resultado |
 |---|---|---|
 | Cortar un árbol en pie | 3 s | Cae hacia el lado contrario al jugador. Queda un tocón de 15 cm |
-| Cortar un tronco caído | 1,5 s por corte | Se separa un trozo de 1,2 m. Las ramas desaparecen con el primer corte |
+| Cortar un tronco caído | 1,5 s por corte | Se separa un trozo de 1,2 m, o menos si el tronco es muy grueso. Las ramas desaparecen con el primer corte |
 
 - El árbol cae con física real y puede empujar cosas o quedar cruzado en el camino.
 - **Si otros árboles lo sujetan**, se puede volver a cortar hasta que baje.

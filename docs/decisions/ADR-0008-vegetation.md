@@ -19,5 +19,5 @@
 ## Consecuencias
 
 - **Cambiar la semilla, los desvíos o los cierres mueve los árboles en las partidas guardadas.** Si uno cae sobre el vehículo o el personaje, se recolocan al cargar.
-- Cuando los árboles se puedan cortar o mover, habrá que guardar los que cambien. Bastará con su índice y su estado.
+- Desde la fase C los árboles y las rocas que cambian sí se guardan ([ADR-0009](ADR-0009-clearing.md)).
 - El esquema de guardado pasa a la versión 4. Las partidas anteriores reciben hierba donde el suelo sigue como al principio.
