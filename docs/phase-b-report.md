@@ -44,7 +44,7 @@ La medida de conducir ya no es la misma: antes se rodaba por campo abierto y aho
 
 ## Pruebas de aceptación
 
-102 pruebas automáticas, todas en verde.
+104 pruebas automáticas, todas en verde.
 
 | ID | Resultado |
 |---|---|
@@ -64,7 +64,23 @@ La medida de conducir ya no es la misma: antes se rodaba por campo abierto y aho
 - **Las ramas se vuelven transparentes** cuando quedan entre la cámara y el vehículo o el personaje. No estaba previsto, pero sin ello tapaban la vista en los desvíos.
 - **Los cierres solo tienen árboles,** no rocas: un tronco fino deja pasar al personaje.
 
+## Corregido en la evaluación manual
+
+**El vehículo chocaba con un montón de tierra hecho con la pala como si fuera un muro.** Había tres causas:
+
+| Causa | Corrección |
+|---|---|
+| La tierra suelta se apilaba con paredes de hasta 63° | Se desmorona hasta quedar en unos 34° |
+| La carrocería, una caja, se clavaba en la ladera antes de que la rueda subiera | Los bajos están biselados y resbalan |
+| Una rueda hundida por encima de su eje no encontraba el suelo | Los rayos salen de más arriba |
+
+Con el acelerador a fondo sube con una rueda montones de 10 a 120 paladas (0,4 a 0,9 m). A medio acelerador se queda parado en los mayores de unos 0,6 m. Las rocas chocan ahora con paredes verticales, porque con los bajos nuevos el vehículo las trepaba.
+
+En una comparación alterna, el terreno al conducir cuesta lo mismo antes y después (5,5-5,9 ms y 5,7-6,2 ms). Ese día el equipo iba más lento que en la tabla de arriba, y con esa lentitud **se supera el límite de 5 ms**. En montones grandes, una palada cuesta hasta unos 30 ms.
+
 ## Limitaciones conocidas
+
+- Solo se desmorona lo que se mueve con la pala o al volcar. Un montón de una partida anterior conserva su forma hasta que se trabaja junto a él.
 
 - Las ruedas sobresalen de la carrocería y no chocan. Los troncos chocan 10 cm antes de lo que se ve para compensarlo.
 - El aspecto se ha revisado con capturas, no con pruebas.

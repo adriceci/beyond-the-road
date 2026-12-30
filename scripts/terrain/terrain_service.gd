@@ -108,6 +108,15 @@ func get_grid_height(grid: Vector2i) -> float:
 	return data.heights[_get_index(data, grid)]
 
 
+## Grosor suelto de un material en la superficie de una muestra global, en metros.
+func get_loose_depth(grid: Vector2i, material_id: int) -> float:
+	var data: TerrainChunkData = _find_owner(grid)
+	if data == null:
+		return 0.0
+	var index: int = _get_index(data, grid)
+	return data.loose_depth[index] if data.surface_material[index] == material_id else 0.0
+
+
 ## Altura de la roca del fondo en una muestra global, o NAN si no está cargada.
 func get_bedrock(grid: Vector2i) -> float:
 	var data: TerrainChunkData = _find_owner(grid)

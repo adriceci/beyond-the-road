@@ -4,6 +4,8 @@ extends Node3D
 
 const OBSTACLE_LAYER: int = 8
 const TRUNK_HEIGHT_M: float = 4.0
+## Altura hasta la que choca una roca, algo por encima de lo que se ve.
+const ROCK_WALL_M: float = 0.9
 ## Tronco que queda bajo tierra: las ruedas pueden bajar el suelo de alrededor.
 const BURIED_M: float = 0.8
 ## El choque es algo más ancho que el tronco porque las ruedas sobresalen de la
@@ -81,5 +83,8 @@ func _create_shape(obstacle: Obstacle) -> Shape3D:
 	var points: PackedVector3Array = ForestMeshes.get_rock_points()
 	for i: int in points.size():
 		points[i] *= obstacle.scale
+	# Paredes verticales: si se inclinaran como la roca, el vehículo la treparía.
+	for i: int in points.size():
+		points.append(Vector3(points[i].x, ROCK_WALL_M, points[i].z))
 	rock.points = points
 	return rock

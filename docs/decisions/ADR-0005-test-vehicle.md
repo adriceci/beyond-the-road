@@ -19,3 +19,5 @@ Para deformar el suelo hacen falta la carga y el deslizamiento de cada rueda, y 
 - Cinco rayos por rueda siguen su perfil a lo largo, pero no a lo ancho: no detecta el roce lateral del neumático.
 - Diferenciales, marchas y curva de deslizamiento quedan fuera del spike.
 - No es una propuesta de conducción definitiva.
+
+**Actualización (fase B):** la carrocería ya no choca como una caja, sino como un casco con los bajos biselados y poca fricción. Con la caja se clavaba en los montones de tierra.

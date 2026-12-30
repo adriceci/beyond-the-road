@@ -21,6 +21,13 @@ const PLASTIC_LIMIT: float = 0.3
 const MIN_SLIP_M: float = 0.01
 ## Desnivel entre cordón y surco a partir del cual el material vuelve a caer dentro.
 const MAX_RUT_DEPTH_M: float = 0.45
+## Exceso de altura que no llega a desmoronarse.
+const SLUMP_TOLERANCE_M: float = 0.008
+## Límite de pasos de un desmoronamiento, para acotar su coste. Lo que falte se completa
+## en la siguiente operación.
+const MAX_SLUMP_STEPS: int = 1500
+const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+	Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
 ## Hierba que quita el paso de una rueda. Cada pasada del vehículo son dos ruedas, así
 ## que desaparece a la tercera.
 const GRASS_WEAR_PER_PASS: float = 0.17
@@ -81,6 +88,7 @@ func excavate(center: Vector2, radius: float, mass: float) -> MutationResult:
 	if result.ok:
 		result.moisture = clampf(moisture_mass / mass, 0.0, 1.0)
 		_wear_grass(mutation.columns, center, radius, GRASS_WEAR_DIGGING)
+		_slump(center, radius, material)
 	return result
 
 
@@ -127,7 +135,10 @@ func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 		mutation.columns[i].add_loose(material, mass * weights[i], moisture)
 	mutation.mass_delta = mass
 	mutation.material_id = material_id
-	return _terrain.apply_mutation(mutation)
+	var result: MutationResult = _terrain.apply_mutation(mutation)
+	if result.ok:
+		_slump(center, radius, material)
+	return result
 
 
 ## Reduce las irregularidades respecto al plano medio de la zona, sin allanar la
@@ -284,6 +295,103 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 					clampf(moisture_mass / moved, 0.0, 1.0))
 			mutation.columns.append(column)
 	return _terrain.apply_mutation(mutation)
+
+
+## Desmorona un material suelto donde la pendiente supera la que puede mantener. Empieza
+## en un círculo y se extiende lo que haga falta. Solo mueve lo suelto: el suelo firme
+## puede quedar en pared.
+func _slump(center: Vector2, radius: float, material: MaterialDefinition) -> void:
+	var spacing: float = _terrain.get_sample_spacing()
+	var drop: float = tan(deg_to_rad(material.repose_degrees)) * spacing
+	var heights: Dictionary[Vector2i, float] = {}
+	var loose: Dictionary[Vector2i, float] = {}
+	var moved: Dictionary[Vector2i, float] = {}
+	var pending: Array[Vector2i] = _terrain.get_grids_in_box(
+			center, Vector2.UP, Vector2.ONE * (radius + spacing))
+	var waiting: Dictionary[Vector2i, bool] = {}
+	for grid: Vector2i in pending:
+		waiting[grid] = true
+	var next: int = 0
+	while next < pending.size() and next < MAX_SLUMP_STEPS:
+		var grid: Vector2i = pending[next]
+		next += 1
+		waiting.erase(grid)
+		_load_slump(grid, material, heights, loose)
+		if loose[grid] <= 0.0 or is_nan(heights[grid]):
+			continue
+		# Cae a la vez hacia todos los lados con demasiada pendiente.
+		var over := PackedFloat32Array()
+		var total: float = 0.0
+		var worst: float = 0.0
+		for i: int in NEIGHBORS.size():
+			var other: Vector2i = grid + NEIGHBORS[i]
+			_load_slump(other, material, heights, loose)
+			var excess: float = heights[grid] - heights[other] - (drop if i < 4 else drop * sqrt(2.0))
+			# Una altura no válida (fuera del terreno) no supera la comparación.
+			excess = excess if excess > SLUMP_TOLERANCE_M else 0.0
+			over.append(excess)
+			total += excess
+			worst = maxf(worst, excess)
+		if total <= 0.0:
+			continue
+		# Lo justo para que el lado más empinado quede en su pendiente, sin pasarse.
+		var depth: float = minf(worst * total / (total + worst), loose[grid])
+		heights[grid] -= depth
+		loose[grid] -= depth
+		moved[grid] = moved.get(grid, 0.0) - depth
+		for i: int in NEIGHBORS.size():
+			var other: Vector2i = grid + NEIGHBORS[i]
+			var part: float = depth * over[i] / total
+			if part > 0.0:
+				heights[other] += part
+				loose[other] += part
+				moved[other] = moved.get(other, 0.0) + part
+			if not waiting.has(other):
+				waiting[other] = true
+				pending.append(other)
+		if not waiting.has(grid):
+			waiting[grid] = true
+			pending.append(grid)
+	if not moved.is_empty():
+		_apply_slump(moved, material)
+
+
+func _load_slump(grid: Vector2i, material: MaterialDefinition,
+		heights: Dictionary[Vector2i, float], loose: Dictionary[Vector2i, float]) -> void:
+	if heights.has(grid):
+		return
+	heights[grid] = _terrain.get_grid_height(grid)
+	loose[grid] = _terrain.get_loose_depth(grid, material.material_id)
+	# No cae material junto a los troncos y las rocas.
+	if obstacles != null and obstacles.find_nearest(
+			_terrain.grid_to_world(grid), ObstacleMap.PROTECTED_M) != null:
+		heights[grid] = NAN
+
+
+## moved es el cambio de grosor suelto de cada muestra, en metros.
+func _apply_slump(moved: Dictionary[Vector2i, float], material: MaterialDefinition) -> void:
+	var mutation := TerrainMutation.new(TerrainMutation.Operation.SLUMP)
+	var taken: float = 0.0
+	var moisture_mass: float = 0.0
+	var gained: float = 0.0
+	for grid: Vector2i in moved:
+		var column: TerrainColumn = _terrain.read_column(grid)
+		mutation.columns.append(column)
+		if moved[grid] > 0.0:
+			gained += moved[grid]
+		elif _has_surface(column, material) and column.get_top().is_loose():
+			var mass: float = minf(-moved[grid] * column.area * material.loose_density,
+					column.get_top().mass)
+			moisture_mass += column.remove_mass(mass)
+			taken += mass
+	if taken <= 0.0 or gained <= 0.0:
+		return
+	# Se reparte justo lo que se ha quitado, para conservar la masa.
+	for column: TerrainColumn in mutation.columns:
+		if moved[column.grid] > 0.0:
+			column.add_loose(material, taken * moved[column.grid] / gained,
+					clampf(moisture_mass / taken, 0.0, 1.0))
+	_terrain.apply_mutation(mutation)
 
 
 ## amount es la hierba que se quita en el centro, de 0 a 1 o más; se reduce hacia el borde.

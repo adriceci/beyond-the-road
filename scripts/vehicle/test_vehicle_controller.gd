@@ -16,6 +16,9 @@ const RAY_MASK: int = 1
 const PROFILE_RAYS: int = 5
 ## Parte del radio que abarcan los rayos hacia delante y hacia atrás.
 const PROFILE_REACH: float = 0.7
+## Altura sobre el eje desde la que salen los rayos. Si salieran del eje, una rueda
+## hundida en una ladera no encontraría el suelo.
+const RAY_HEAD_M: float = 0.4
 
 @export_group("Masa")
 @export_range(300.0, 5000.0, 10.0, "suffix:kg") var chassis_mass: float = 1100.0
@@ -141,11 +144,11 @@ func _find_contact(wheel: VehicleWheel) -> float:
 		var origin: Vector3 = wheel.global_position - wheel.global_basis.z * offset
 		var reach: float = suspension_travel + sqrt(wheel_radius * wheel_radius - offset * offset)
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(
-				origin, origin - up * reach, RAY_MASK, [get_rid()]))
+				origin + up * RAY_HEAD_M, origin - up * reach, RAY_MASK, [get_rid()]))
 		if hit.is_empty():
 			continue
 		var point: Vector3 = hit["position"]
-		var compression: float = reach - origin.distance_to(point)
+		var compression: float = reach - (origin - point).dot(up)
 		if compression > deepest:
 			deepest = compression
 			wheel.contact_point = point

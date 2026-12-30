@@ -23,6 +23,9 @@ extends Resource
 ## Fracción del asentamiento pendiente que se completa por pasada de rueda.
 @export_range(0.0, 1.0, 0.01) var compaction_rate: float = 0.4
 
+## Pendiente máxima que mantiene suelto. Si se amontona más, se desmorona.
+@export_range(10.0, 60.0, 1.0, "suffix:°") var repose_degrees: float = 34.0
+
 ## Profundidad que se desplaza hacia los lados por pasada, con humedad 1 y una
 ## presión de 50 kPa.
 @export_range(0.0, 0.1, 0.001, "suffix:m") var plastic_flow: float = 0.02
