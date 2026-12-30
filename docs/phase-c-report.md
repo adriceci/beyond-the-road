@@ -1,7 +1,7 @@
 # MVP, fase C — Informe
 
 **Fecha:** 30-12-2026  
-**Estado:** Corregida tras dos evaluaciones manuales; pendiente de la siguiente  
+**Estado:** Aprobada tras la evaluación manual  
 **Relacionado con:** [especificación](mvp-phase-c-clearing.md), [ADR-0009](decisions/ADR-0009-clearing.md)
 
 ## Resultado
@@ -27,25 +27,17 @@ Una roca se rompe desde el punto golpeado y al final deja su masa en grava:
 
 ## Rendimiento
 
-**El límite de 5 ms no está confirmado.** Las mediciones de hoy se hicieron con otros programas usando el procesador y salen justo en el borde:
+Se cumplen los tres límites. Tres mediciones de la versión final; se muestra la mediana peor de las tres.
 
-| Medida (mediana) | Dos mediciones | Límite |
-|---|---|---|
-| Dibujar un frame, vehículo parado | 3,05 y 2,92 ms | 3,5 ms |
-| Actualizar el terreno al conducir | 4,98 y 5,02 ms | 5 ms |
-| Carga inicial | 1,46 y 1,52 s | 1,5 s |
+| Medida | Fase B | Fase C | Percentil 95 | Límite (mediana) |
+|---|---|---|---|---|
+| Dibujar un frame, vehículo parado | 2,77 ms | 2,75 ms | 3,35 ms | 3,5 ms |
+| Actualizar el terreno al conducir | 4,46 ms | 4,28 ms | 6,49 ms | 5 ms |
+| Carga inicial | 1,15 s | 1,15 s | — | 1,5 s |
 
-Más tarde el equipo iba aún más cargado. Alternando las dos versiones en ese momento, la fase C no es más lenta que la B:
+La mejora al conducir viene de calcular las huellas de las cuatro ruedas a la vez.
 
-| Medida (mediana) | Fase B | Fase C |
-|---|---|---|
-| Actualizar el terreno al conducir, 1.ª ronda | 10,34 ms | 8,85 ms |
-| Lo mismo, 2.ª ronda | 10,71 ms | 9,91 ms |
-| Carga inicial, 1.ª y 2.ª ronda | 1,67 y 1,52 s | 1,57 y 1,53 s |
-
-Hubo una tercera ronda que no se cuenta, porque la carga del equipo cambió a mitad. Falta repetir las mediciones sin nada más abierto.
-
-La mejora viene de calcular las huellas de las cuatro ruedas a la vez.
+Con otros programas usando mucho el procesador los tiempos suben, a veces al doble, y se pasan los límites. En esas condiciones, la fase C tampoco fue más lenta que la B.
 
 ## Pruebas de aceptación
 
@@ -60,10 +52,10 @@ La mejora viene de calcular las huellas de las cuatro ruedas a la vez.
 | C-11 | Cumplida |
 | C-12 | Cumplida: un proceso nuevo da el mismo estado |
 | C-13 | Cumplida, también con la copia de una partida real |
-| C-14 | **Sin confirmar**, ver el apartado anterior |
+| C-14 | Cumplida en la mediana. El percentil 95 al conducir supera los 5 ms |
 | C-15 | Cumplida. La reparación con grava da los mismos tiempos que en la fase A |
 | C-18, C-19, C-20 | Cumplidas |
-| C-16, C-17 | Pendientes de la evaluación manual |
+| C-16, C-17 | Cumplidas: evaluación manual positiva, tras dos correcciones |
 
 ## Corregido en la primera evaluación
 

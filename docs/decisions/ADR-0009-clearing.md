@@ -1,6 +1,6 @@
 # ADR-0009 — Troncos, tocones y rocas rotas
 
-**Estado:** Pendiente de la evaluación manual de la [fase C](../mvp-phase-c-clearing.md)  
+**Estado:** Aceptada tras la evaluación manual de la [fase C](../mvp-phase-c-clearing.md)  
 **Fecha:** 30-12-2026
 
 ## Decisión

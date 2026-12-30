@@ -1,7 +1,7 @@
 # MVP, fase C — Talar y despejar
 
 **Fecha:** 30-12-2026  
-**Estado:** Desarrollada, pendiente de la evaluación manual. Resultados en el [informe](phase-c-report.md).  
+**Estado:** Aprobada y terminada. Resultados en el [informe](phase-c-report.md).  
 **Relacionado con:** apartados 6, 11 y 13 del [GDD](GDD.md), [ADR-0008](decisions/ADR-0008-vegetation.md) e [informe de la fase B](phase-b-report.md)
 
 ## 1. Objetivo
