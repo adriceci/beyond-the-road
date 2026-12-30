@@ -121,10 +121,11 @@ func get_available_mass(center: Vector2, radius: float, material: MaterialDefini
 	return total
 
 
-## Añade mass kg de material suelto en un círculo.
+## Añade mass kg de material suelto en un círculo. Con anywhere no importa si hay árboles
+## o troncos cerca.
 func deposit(center: Vector2, radius: float, mass: float, material_id: int,
-		moisture: float) -> MutationResult:
-	var error: String = _validate(center, radius, mass)
+		moisture: float, anywhere: bool = false) -> MutationResult:
+	var error: String = _validate(center, radius, mass, anywhere)
 	if not error.is_empty():
 		return MutationResult.failure(error)
 	var material: MaterialDefinition = _terrain.get_material(material_id)
@@ -572,12 +573,12 @@ func _fit_plane(columns: Array[TerrainColumn], center: Vector2) -> Plane:
 	return Plane(Vector3(-slope_x, 1.0, -slope_z).normalized(), mean)
 
 
-func _validate(center: Vector2, radius: float, amount: float) -> String:
+func _validate(center: Vector2, radius: float, amount: float, anywhere: bool = false) -> String:
 	if not is_finite(amount) or amount <= 0.0:
 		return "La cantidad debe ser mayor que cero"
 	if not is_finite(radius) or radius < _terrain.get_sample_spacing():
 		return "La zona es más pequeña que la separación entre muestras"
-	return get_place_problem(center, radius)
+	return "" if anywhere else get_place_problem(center, radius)
 
 
 ## Motivo por el que no se puede trabajar en una zona, o una cadena vacía.

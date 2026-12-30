@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_player"]
 
@@ -60,6 +60,10 @@ size = Vector3(0.16, 0.2, 0.3)
 material = SubResource("Metal_1")
 size = Vector3(0.03, 0.09, 0.55)
 
+[sub_resource type="BoxMesh" id="PickHead_1"]
+material = SubResource("Metal_1")
+size = Vector3(0.05, 0.6, 0.06)
+
 [node name="TestPlayer" type="CharacterBody3D"]
 collision_layer = 4
 collision_mask = 27
@@ -111,6 +115,18 @@ mesh = SubResource("SawBody_1")
 [node name="Bar" type="MeshInstance3D" parent="Model/Saw"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.4)
 mesh = SubResource("SawBar_1")
+
+[node name="Pick" type="Node3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, 0.95, -0.15)
+visible = false
+
+[node name="Handle" type="MeshInstance3D" parent="Model/Pick"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("HandleMesh_1")
+
+[node name="Head" type="MeshInstance3D" parent="Model/Pick"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.55)
+mesh = SubResource("PickHead_1")
 
 [node name="CameraYaw" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)

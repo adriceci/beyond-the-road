@@ -199,6 +199,34 @@ func test_c05_pieces_can_be_dragged_but_trunks_cannot() -> void:
 	await _close()
 
 
+## C-08: con el pico, golpe a golpe, hasta que la roca se convierte en su masa de grava.
+func test_c08_rock_becomes_its_mass_in_gravel() -> void:
+	await _open()
+	var rock: Obstacle = _find_rock()
+	check(rock != null, "hay una roca accesible")
+	await _stand_facing(rock.position, 1.7)
+	_session.tools.select(5)
+	await TerrainFixture.wait_ticks(tree, 3)
+	check(_session.tools.aimed_obstacle == rock, "apunta a la roca")
+	var service: TerrainService = _session.terrain.service
+	var gravel: float = service.get_total_mass(ToolController.RUBBLE_ID)
+	var total: float = service.get_total_mass()
+	var ticks: int = 0
+	while rock.state == Obstacle.State.INTACT and ticks < 1200:
+		_session.tools.start_use()
+		await tree.physics_frame
+		ticks += 1
+	check(ticks > 800 and ticks < 1000, "unos 15 s: %.1f" % (ticks / 60.0))
+	check(rock.state == Obstacle.State.GONE, "la roca desaparece")
+	check(rock.get_rock_mass() > 190.0 and rock.get_rock_mass() < 650.0, "masa: %.0f kg" % rock.get_rock_mass())
+	check_near(service.get_total_mass(ToolController.RUBBLE_ID) - gravel, rock.get_rock_mass(), 0.01, "grava")
+	check_near(service.get_total_mass() - total, rock.get_rock_mass(), 0.01, "nada más cambia")
+	check(_session.terrain.materials.extract_up_to(rock.position, 0.5, 20.0, _session.pack).ok
+			or not _session.terrain.deformation.get_place_problem(rock.position, 0.5).is_empty(),
+			"la grava se puede recoger")
+	await _close()
+
+
 ## El vehículo aparta un trozo suelto sin quedarse parado.
 func test_vehicle_gets_past_loose_pieces() -> void:
 	var world: TerrainWorld = await _spawn_with_tree(Vector2(6, 6))
@@ -245,6 +273,16 @@ func _stand_facing(point: Vector2, distance: float) -> void:
 		var forward := Vector2(-camera.global_basis.z.x, -camera.global_basis.z.z)
 		var wanted: Vector2 = point - Vector2(camera.global_position.x, camera.global_position.z)
 		_session.player.set_view(_session.player.get_view_yaw() - forward.angle_to(wanted), -0.35)
+
+
+## Una roca del escenario con sitio delante.
+func _find_rock() -> Obstacle:
+	var map: ObstacleMap = _session.terrain.obstacles
+	for obstacle: Obstacle in map.obstacles:
+		var place: Vector2 = obstacle.position - obstacle.position.normalized() * 1.7
+		if not obstacle.is_tree() and map.find_nearest(place, 0.45) == null:
+			return obstacle
+	return null
 
 
 ## Un árbol con sitio alrededor para ponerse delante.

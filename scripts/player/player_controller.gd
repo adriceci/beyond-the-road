@@ -31,6 +31,7 @@ var terrain: TerrainService
 @onready var _shovel: Node3D = $Model/Shovel
 @onready var _shovel_load: MeshInstance3D = $Model/Shovel/Load
 @onready var _saw: Node3D = $Model/Saw
+@onready var _pick: Node3D = $Model/Pick
 @onready var _collision: CollisionShape3D = $Collision
 
 
@@ -75,8 +76,10 @@ func show_shovel(held: bool, fill: float, color: Color) -> void:
 	_shovel_load.scale = Vector3.ONE * maxf(pow(fill, 1.0 / 3.0), 0.01)
 
 
-func show_saw(held: bool) -> void:
-	_saw.visible = held
+## Muestra en las manos la motosierra o el pico, si action es una de ellas.
+func show_tool(action: ToolDefinition.Action) -> void:
+	_saw.visible = action == ToolDefinition.Action.SAW
+	_pick.visible = action == ToolDefinition.Action.BREAK
 
 
 func get_shape() -> Shape3D:

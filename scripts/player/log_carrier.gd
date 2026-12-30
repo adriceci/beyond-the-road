@@ -11,6 +11,8 @@ const MAX_MASS_KG: float = 110.0
 const GRAB_REACH_M: float = 1.4
 ## Separación entre el personaje y el extremo más cercano.
 const GAP_M: float = 0.5
+## Hacia la derecha, para que el personaje no lo tape.
+const SIDE_M: float = 0.35
 ## Altura a la que se lleva sobre el suelo.
 const LIFT_M: float = 0.12
 const PULL: float = 8.0
@@ -79,7 +81,8 @@ func _physics_process(_delta: float) -> void:
 			release()
 		return
 	var forward: Vector3 = Basis(Vector3.UP, player.get_view_yaw()) * Vector3.FORWARD
-	var target: Vector3 = player.global_position + forward * (GAP_M + held.length * 0.5)
+	var target: Vector3 = player.global_position + forward * (GAP_M + held.length * 0.5) \
+			+ forward.cross(Vector3.UP) * SIDE_M
 	var surface: SurfaceSample = terrain.service.get_surface_sample(target)
 	if surface == null or held.global_position.distance_to(target) > LOST_M + held.length * 0.5:
 		release()

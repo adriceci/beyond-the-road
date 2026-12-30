@@ -333,7 +333,7 @@ func _update_shovel() -> void:
 	var color := Color.WHITE
 	for id: int in shovel.get_material_ids():
 		color = terrain.palette.find(id).get_visible_color(shovel.get_moisture(id))
-	player.show_saw(tools.current.action == ToolDefinition.Action.SAW)
+	player.show_tool(tools.current.action)
 	player.show_shovel(selected or not shovel.is_empty(), 0.0 if shovel.is_empty() else fill, color)
 
 

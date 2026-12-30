@@ -41,11 +41,13 @@ static func build_log(kind: Obstacle.Kind, length: float, branches: bool) -> Arr
 	return tool.commit()
 
 
-## Copa del árbol, bajada una altura.
+## Copa del árbol, bajada una altura. La de un árbol caído enseña la base, así que se
+## oscurece menos.
 static func _add_branches(tool: SurfaceTool, kind: Obstacle.Kind, lower: float) -> void:
 	var cones: Array = SLIM if kind == Obstacle.Kind.SLIM_FIR else WIDE
 	for i: int in cones.size():
-		_add_cone(tool, cones[i][0] - lower, cones[i][1], cones[i][2], cones[i][3], 0.4 * i)
+		_add_cone(tool, cones[i][0] - lower, cones[i][1], cones[i][2], cones[i][3], 0.4 * i,
+				0.45 if lower == 0.0 else 0.15)
 
 
 static func get_rock_points() -> PackedVector3Array:
@@ -61,7 +63,7 @@ static func get_rock_points() -> PackedVector3Array:
 
 ## Cono sin base de caras planas.
 static func _add_cone(tool: SurfaceTool, from: float, radius: float, height: float,
-		color: Color, turn: float) -> void:
+		color: Color, turn: float, shade: float = 0.45) -> void:
 	var top := Vector3(0.0, from + height, 0.0)
 	for i: int in SIDES:
 		var a: float = turn + i * TAU / SIDES
@@ -71,7 +73,7 @@ static func _add_cone(tool: SurfaceTool, from: float, radius: float, height: flo
 		# Cara inferior, más oscura: se ve al mirar desde debajo.
 		if from > 0.0:
 			_add_face(tool, Vector3(0.0, from, 0.0), Vector3(cos(b) * radius, from, sin(b) * radius),
-					Vector3(cos(a) * radius, from, sin(a) * radius), color.darkened(0.45))
+					Vector3(cos(a) * radius, from, sin(a) * radius), color.darkened(shade))
 
 
 static func _add_rock(tool: SurfaceTool) -> void:

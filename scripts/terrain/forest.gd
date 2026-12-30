@@ -14,6 +14,8 @@ const COLLISION_MARGIN_M: float = 0.1
 
 ## Altura del tocón que queda al talar. El vehículo pasa por encima.
 const STUMP_HEIGHT_M: float = 0.15
+## Lo que mengua una roca justo antes de romperse.
+const ROCK_SHRINK: float = 0.3
 
 @export var shader: Shader = preload("res://resources/materials/forest.gdshader")
 
@@ -90,7 +92,9 @@ func refresh_obstacle(obstacle: Obstacle) -> void:
 	var ground: Vector3 = get_ground(obstacle)
 	var turn := Basis(Vector3.UP, obstacle.yaw)
 	var intact: bool = obstacle.state == Obstacle.State.INTACT
-	var size: Vector3 = Vector3.ONE * (obstacle.scale if intact else 0.0)
+	# Una roca golpeada va menguando.
+	var size: Vector3 = Vector3.ONE \
+			* (obstacle.scale * (1.0 - ROCK_SHRINK * obstacle.damage) if intact else 0.0)
 	_instances[obstacle.kind].multimesh.set_instance_transform(_slots[obstacle.index],
 			Transform3D(turn.scaled(size), ground))
 	var lift: float = TRUNK_HEIGHT_M * 0.5 - BURIED_M if obstacle.is_tree() else 0.0

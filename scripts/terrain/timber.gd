@@ -22,6 +22,7 @@ const PIECE_M: float = 1.2
 const MIN_PIECE_M: float = 0.5
 ## Un trozo más corto ya no se corta.
 const MIN_CUT_M: float = 1.3
+const CUT_SPEED: float = 0.5
 
 var logs: Array[WoodLog] = []
 
@@ -71,6 +72,9 @@ func cut(wood: WoodLog, point: Vector3) -> Array[WoodLog]:
 	for part: Vector2 in [Vector2(0.0, first), Vector2(first, wood.length - first)]:
 		pieces.append(add_log(wood.kind, wood.tree_scale, part.y, false, Transform3D(
 				wood.basis, base + axis * (part.x + part.y * 0.5))))
+	# Se separan un poco, para que se vea el corte.
+	pieces[0].linear_velocity = -axis * CUT_SPEED
+	pieces[1].linear_velocity = axis * CUT_SPEED
 	return pieces
 
 

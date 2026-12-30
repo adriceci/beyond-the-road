@@ -6,7 +6,7 @@ const MESSAGE_SECONDS: float = 3.0
 
 const HELP: Dictionary[int, String] = {
 	SpikeSession.Mode.DRIVING: "W/S acelerar y frenar · A/D girar · Ratón mirar · Espacio freno · E bajar · R recolocar · C observar · F5 guardar · F9 cargar",
-	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-5 herramienta · Clic usar · Clic derecho depositar · Q material · F dejar en el vehículo · G coger · T volcar · X arrastrar tronco · E subir · C observar · F5 guardar · F9 cargar",
+	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-6 herramienta · Clic usar · Clic derecho depositar · Q material · F dejar en el vehículo · G coger · T volcar · X arrastrar tronco · E subir · C observar · F5 guardar · F9 cargar",
 	SpikeSession.Mode.OBSERVING: "Clic excavar · Mayús+clic depositar · Botón derecho girar · Botón central desplazar · Rueda zoom · C volver",
 }
 
@@ -40,6 +40,9 @@ func _get_status_lines() -> PackedStringArray:
 	if session.mode == SpikeSession.Mode.WALKING:
 		var tools: ToolController = session.tools
 		lines.append("Herramienta: %s" % tools.current.display_name)
+		if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
+			lines.append("Roca de %.0f kg: rota al %d %%" % [
+				tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)])
 		if session.carrier.is_holding():
 			lines.append("Arrastrando: tronco de %.0f kg (X suelta)" % session.carrier.held.mass)
 		if tools.is_using():

@@ -22,6 +22,9 @@ const RING_POINTS: int = 32
 const MIN_FREE_KG: float = 0.01
 const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
 const NO_TREE_MESSAGE: String = "Apunta a un árbol o a un tronco caído"
+const NO_ROCK_MESSAGE: String = "Apunta a una roca"
+## Material en que se convierte una roca.
+const RUBBLE_ID: int = 2
 const SHORT_LOG_MESSAGE: String = "Este trozo ya es pequeño. Pulsa X para arrastrarlo"
 ## Tiempo de cortar un tronco caído respecto a talar un árbol.
 const LOG_CUT_TIME: float = 0.5
@@ -175,8 +178,12 @@ func _execute(center: Vector2) -> MutationResult:
 			return terrain.deformation.level(center, _used.radius, _used.strength)
 
 
-## Usa la herramienta sobre el árbol o el tronco elegidos al empezar.
+## Usa la herramienta sobre el árbol, el tronco o la roca elegidos al empezar.
 func _work_object() -> MutationResult:
+	if _used.action == ToolDefinition.Action.BREAK:
+		if _use_obstacle == null:
+			return MutationResult.failure(NO_ROCK_MESSAGE)
+		return terrain.hit_rock(_use_obstacle, _used.strength, RUBBLE_ID)
 	if is_instance_valid(_use_log):
 		if terrain.timber.cut(_use_log, _use_target).is_empty():
 			return MutationResult.failure(SHORT_LOG_MESSAGE)
@@ -209,6 +216,9 @@ func _get_problem(tool: ToolDefinition) -> String:
 				return SHORT_LOG_MESSAGE if aimed_log.length < Timber.MIN_CUT_M else ""
 			if not _using and aimed_obstacle == null:
 				return NO_TREE_MESSAGE
+		ToolDefinition.Action.BREAK:
+			if not _using and aimed_obstacle == null:
+				return NO_ROCK_MESSAGE
 	return ""
 
 
@@ -282,7 +292,9 @@ func _update_object() -> void:
 		point = hit["position"]
 		reach = 0.3
 	var place := Vector2(point.x, point.z)
-	if not hit.is_empty() and reach < OBJECT_SNAP_M and hit["collider"] is WoodLog:
+	if current.action == ToolDefinition.Action.BREAK:
+		aimed_obstacle = _find_obstacle(place, reach)
+	elif not hit.is_empty() and reach < OBJECT_SNAP_M and hit["collider"] is WoodLog:
 		aimed_log = hit["collider"]
 	else:
 		aimed_obstacle = _find_obstacle(place, reach)
@@ -300,7 +312,8 @@ func _update_object() -> void:
 
 func _find_obstacle(place: Vector2, reach: float) -> Obstacle:
 	var found: Obstacle = terrain.obstacles.find_nearest(place, reach, true)
-	return found if found != null and found.is_tree() else null
+	var wants_tree: bool = current.action == ToolDefinition.Action.SAW
+	return found if found != null and found.is_tree() == wants_tree else null
 
 
 func _draw_ring() -> void:

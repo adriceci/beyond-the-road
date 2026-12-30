@@ -3,6 +3,10 @@ extends Node3D
 ## Crea los chunks y mantiene su malla y su colisión al día con TerrainService.
 ## El nodo debe estar en el origen del mundo, sin rotación ni escala.
 
+## La grava de una roca rota ocupa algo más que ella.
+const RUBBLE_MARGIN_M: float = 0.25
+const RUBBLE_MOISTURE: float = 0.1
+
 @export var chunk_scene: PackedScene
 @export var palette: MaterialPalette
 @export var generator: SpikeTerrainGenerator
@@ -104,6 +108,24 @@ func plant(map: ObstacleMap) -> void:
 	timber.setup(service, _forest, obstacles)
 	deformation.obstacles = obstacles
 	deformation.timber = timber
+
+
+## Golpea una roca. amount va de 0 a 1; al llegar a 1 se rompe y su masa queda en el
+## sitio como material suelto.
+func hit_rock(rock: Obstacle, amount: float, material_id: int) -> MutationResult:
+	if rock.is_tree() or rock.state != Obstacle.State.INTACT:
+		return MutationResult.failure("Aquí no hay ninguna roca")
+	rock.damage = minf(rock.damage + amount, 1.0)
+	var result := MutationResult.new()
+	result.ok = true
+	if rock.damage >= 0.999:
+		rock.state = Obstacle.State.GONE
+		result = deformation.deposit(rock.position, rock.radius + RUBBLE_MARGIN_M,
+				rock.get_rock_mass(), material_id, RUBBLE_MOISTURE, true)
+		if not result.ok:
+			rock.state = Obstacle.State.INTACT
+	_forest.refresh_obstacle(rock)
+	return result
 
 
 ## Ajusta la altura de árboles y rocas al terreno cargado.
