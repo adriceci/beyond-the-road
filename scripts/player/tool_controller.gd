@@ -213,7 +213,7 @@ func _get_problem(tool: ToolDefinition) -> String:
 				return "No llevas material"
 		ToolDefinition.Action.SAW:
 			if not _using and is_instance_valid(aimed_log):
-				return SHORT_LOG_MESSAGE if aimed_log.length < Timber.MIN_CUT_M else ""
+				return "" if Timber.can_cut(aimed_log) else SHORT_LOG_MESSAGE
 			if not _using and aimed_obstacle == null:
 				return NO_TREE_MESSAGE
 		ToolDefinition.Action.BREAK:

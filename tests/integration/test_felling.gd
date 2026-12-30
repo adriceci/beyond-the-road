@@ -138,7 +138,7 @@ func test_c04_cutting_keeps_length_and_mass() -> void:
 	for wood: WoodLog in timber.logs:
 		length += wood.length
 		total += wood.mass
-		check(wood.length <= Timber.MIN_CUT_M and wood.length >= Timber.MIN_PIECE_M,
+		check(wood.length <= 1.3 and wood.length >= 0.45,
 				"trozo de %.2f m" % wood.length)
 		check(wood.mass <= LogCarrier.MAX_MASS_KG and not wood.has_branches, "se puede arrastrar")
 	check_near(length, 4.3, 0.001, "longitud total")
@@ -159,7 +159,7 @@ func test_c03_a_leaning_tree_comes_down_when_cut() -> void:
 			Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, ground + 0.12, 0) + axis * 1.8))
 	await _wait_until_still(wood)
 	var cuts: int = 0
-	while wood.length >= Timber.MIN_CUT_M and cuts < 5:
+	while Timber.can_cut(wood) and cuts < 5:
 		var pieces: Array[WoodLog] = world.timber.cut(wood, wood.get_ends()[0])
 		cuts += 1
 		wood = pieces[1]
@@ -251,6 +251,8 @@ func _open() -> void:
 	_session = (load(SPIKE) as PackedScene).instantiate()
 	tree.root.add_child(_session)
 	await TerrainFixture.wait_ticks(tree, 5)
+	# El tronco del camino se prueba aparte.
+	_session.terrain.timber.clear()
 
 
 func _close() -> void:

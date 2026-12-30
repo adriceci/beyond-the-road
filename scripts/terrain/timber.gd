@@ -16,12 +16,15 @@ const FALL_MARGIN_M: float = 0.2
 const OUTSIDE_PENALTY_M: float = 100.0
 ## Lo que puede deslizarse de lado al caer sin salirse del mundo.
 const EDGE_MARGIN_M: float = 1.0
-## Largo de los trozos que se cortan.
+## Largo de los trozos que se cortan. Los de un tronco muy grueso son más cortos, para que
+## se puedan arrastrar.
 const PIECE_M: float = 1.2
-## Lo que quede de un tronco debe medir al menos esto. Si no, se corta por la mitad.
-const MIN_PIECE_M: float = 0.5
-## Un trozo más corto ya no se corta.
-const MIN_CUT_M: float = 1.3
+const MAX_PIECE_KG: float = 105.0
+## Lo que quede de un tronco debe ser al menos esta parte de un trozo. Si no, se corta por
+## la mitad.
+const MIN_REST: float = 0.4
+## Un tronco que mida menos veces el largo de un trozo ya no se corta.
+const MIN_CUT: float = 1.08
 const CUT_SPEED: float = 0.5
 
 var logs: Array[WoodLog] = []
@@ -55,13 +58,23 @@ func fell(obstacle: Obstacle, direction: Vector2) -> WoodLog:
 	return fallen
 
 
+static func get_piece_length(wood: WoodLog) -> float:
+	return minf(PIECE_M, MAX_PIECE_KG / WoodLog.get_mass_for(wood.radius, 1.0))
+
+
+static func can_cut(wood: WoodLog) -> bool:
+	return wood.length > get_piece_length(wood) * MIN_CUT
+
+
 ## Separa un trozo del extremo más cercano a point. Devuelve los dos trozos, o una lista
 ## vacía si el tronco es demasiado corto.
 func cut(wood: WoodLog, point: Vector3) -> Array[WoodLog]:
 	var pieces: Array[WoodLog] = []
-	if wood.length < MIN_CUT_M:
+	if not can_cut(wood):
 		return pieces
-	var piece: float = PIECE_M if wood.length - PIECE_M >= MIN_PIECE_M else wood.length * 0.5
+	var piece: float = get_piece_length(wood)
+	if wood.length - piece < piece * MIN_REST:
+		piece = wood.length * 0.5
 	var axis: Vector3 = wood.global_basis.y
 	var at_base: bool = (point - wood.global_position).dot(axis) < 0.0
 	var first: float = piece if at_base else wood.length - piece

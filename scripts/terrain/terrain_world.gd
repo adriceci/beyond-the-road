@@ -6,6 +6,8 @@ extends Node3D
 ## La grava de una roca rota ocupa algo más que ella.
 const RUBBLE_MARGIN_M: float = 0.25
 const RUBBLE_MOISTURE: float = 0.1
+## Lo que se hunden los troncos que ya estaban caídos.
+const TRUNK_SINK_M: float = 0.03
 
 @export var chunk_scene: PackedScene
 @export var palette: MaterialPalette
@@ -20,6 +22,10 @@ const RUBBLE_MOISTURE: float = 0.1
 ## Matas de hierba por celda. Es lo que más cuesta dibujar: bajarlo alivia un equipo
 ## modesto. Con 0 no se dibuja hierba, aunque sus datos sigan ahí.
 @export_range(0, 12) var grass_per_cell: int = 6
+
+## Troncos que ya están caídos al empezar, cruzados de lado a lado y encajados en el
+## suelo: X, Z, largo y radio.
+@export var fallen_trunks: Array[Vector4] = []
 
 var service: TerrainService
 var deformation: DeformationService
@@ -108,6 +114,38 @@ func plant(map: ObstacleMap) -> void:
 	timber.setup(service, _forest, obstacles)
 	deformation.obstacles = obstacles
 	deformation.timber = timber
+	_drop_trunks()
+
+
+## Deja el bosque como al empezar.
+func reset_forest() -> void:
+	if _forest == null:
+		return
+	for obstacle: Obstacle in obstacles.obstacles:
+		obstacle.state = Obstacle.State.INTACT
+		obstacle.damage = 0.0
+	settle_forest()
+	timber.clear()
+	_drop_trunks()
+
+
+func _drop_trunks() -> void:
+	for trunk: Vector4 in fallen_trunks:
+		# Sigue la pendiente entre sus dos extremos y apoya en el punto más alto.
+		var left: float = _get_height(trunk.x - trunk.z * 0.4, trunk.y)
+		var slope: float = (_get_height(trunk.x + trunk.z * 0.4, trunk.y) - left) / (trunk.z * 0.8)
+		var top: float = -INF
+		for i: int in 17:
+			var along: float = trunk.z * (i / 16.0 - 0.5)
+			top = maxf(top, _get_height(trunk.x + along, trunk.y) - slope * along)
+		var wood: WoodLog = timber.add_log(Obstacle.Kind.WIDE_FIR, trunk.w / ForestGenerator.TRUNK_RADIUS_M, trunk.z,
+				false, Transform3D(Basis(Vector3.BACK, atan(slope) - PI * 0.5),
+				Vector3(trunk.x, top + trunk.w - TRUNK_SINK_M, trunk.y)))
+		wood.stuck = true
+
+
+func _get_height(x: float, z: float) -> float:
+	return service.get_surface_sample(Vector3(x, 0.0, z)).height
 
 
 ## Golpea una roca. amount va de 0 a 1; al llegar a 1 se rompe y su masa queda en el

@@ -11,6 +11,8 @@ const REST_SECONDS: float = 0.3
 ## Tiempo en movimiento tras el que se frena cada vez más, para que no quede rodando ni
 ## balanceándose entre otros árboles.
 const FREE_SECONDS: float = 2.5
+## El motor despierta un cuerpo recién añadido. Durante estos pasos se vuelve a parar.
+const HOLD_TICKS: int = 3
 
 var kind: Obstacle.Kind
 ## Tamaño del árbol del que procede.
@@ -21,9 +23,15 @@ var radius: float
 var has_branches: bool
 ## Lo lleva el personaje, que decide su movimiento.
 var held: bool = false
+## Encajado en el suelo: no se mueve hasta que se corta.
+var stuck: bool = false:
+	set(value):
+		stuck = value
+		freeze = value
 
 var _moving: float = 0.0
 var _resting: float = 0.0
+var _hold: int = 0
 
 
 static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: float,
@@ -66,7 +74,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if sleeping or held:
+	if _hold > 0:
+		_hold -= 1
+		if not sleeping:
+			_rest()
+		return
+	if sleeping or held or stuck:
 		return
 	_moving += delta
 	var strain: float = maxf(_moving - FREE_SECONDS, 0.0)
@@ -80,7 +93,19 @@ func _physics_process(delta: float) -> void:
 	# Al empezar a caer también va despacio, pero cada vez más deprisa.
 	_resting = _resting + delta if slow and _moving > 0.5 else 0.0
 	if _resting >= REST_SECONDS:
-		sleeping = true
+		_rest()
+
+
+## Lo deja en reposo donde está. Para un tronco recién añadido que ya estaba parado.
+func rest_here() -> void:
+	_hold = HOLD_TICKS
+	_rest()
+
+
+func _rest() -> void:
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	sleeping = true
 
 
 ## Deja que la física vuelva a moverlo, por ejemplo si cambia lo que lo sostiene.

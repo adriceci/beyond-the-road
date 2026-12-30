@@ -3,7 +3,7 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-const CURRENT: int = 4
+const CURRENT: int = 5
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -19,6 +19,9 @@ static func migrate(state: Dictionary, version: int) -> String:
 		return "El terreno guardado no es válido"
 	if version < 4 and not _add_grass(state):
 		return "El terreno guardado no es válido"
+	if version < 5:
+		# Versión 5: cambios del bosque. Vacío significa que está como al principio.
+		state["forest"] = {}
 	return ""
 
 

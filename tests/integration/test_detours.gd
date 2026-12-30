@@ -42,9 +42,10 @@ func test_b10_second_detour_loaded() -> void:
 ## B-11.
 func test_b11_detours_take_twice_as_long() -> void:
 	await _start()
-	# Camino ya reparado: tierra firme en lugar de barro, sin escalones.
+	# Camino ya reparado y sin el tronco: tierra firme en lugar de barro, sin escalones.
 	for stretch: Vector2 in _session.terrain.generator.mud_stretches:
 		_firm_up(stretch)
+	_session.terrain.timber.clear()
 	var paths: Array[PackedVector2Array] = _session.terrain.generator.get_detour_paths()
 	for index: int in [0, 2]:
 		var path: PackedVector2Array = paths[index]
@@ -96,7 +97,7 @@ func _drive(path: PackedVector2Array, watch: bool = false) -> float:
 		vehicle.throttle = clampf((speed - vehicle.get_forward_speed()) * 0.5, -0.5, 0.8)
 		if watch:
 			for body: Node3D in vehicle.get_colliding_bodies():
-				if body.get_parent() is Forest:
+				if body.get_parent() is Forest or body is WoodLog:
 					check(false, "choca en %s" % place)
 					return INF
 			for wheel: VehicleWheel in vehicle.wheels:

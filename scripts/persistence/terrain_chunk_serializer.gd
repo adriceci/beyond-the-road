@@ -10,12 +10,12 @@ static func to_dictionary(data: TerrainChunkData) -> Dictionary:
 		"resolution": data.resolution,
 		"sample_spacing": data.sample_spacing,
 		"revision": data.revision,
-		"bedrock": data.bedrock,
-		"layer_material": data.layer_material,
-		"layer_mass": data.layer_mass,
-		"layer_compaction": data.layer_compaction,
-		"layer_moisture": data.layer_moisture,
-		"grass": data.grass,
+		"bedrock": data.bedrock.duplicate(),
+		"layer_material": data.layer_material.duplicate(),
+		"layer_mass": data.layer_mass.duplicate(),
+		"layer_compaction": data.layer_compaction.duplicate(),
+		"layer_moisture": data.layer_moisture.duplicate(),
+		"grass": data.grass.duplicate(),
 	}
 
 

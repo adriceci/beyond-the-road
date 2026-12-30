@@ -20,6 +20,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"world_id": WORLD_ID,
 		"chunks": chunks,
 		"inventories": inventories,
+		"forest": ForestSerializer.capture(session.terrain),
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -81,12 +82,16 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 			and player.get("yaw") is float and state.get("walking") is bool):
 		return "El personaje guardado no es válido"
 
+	if not ForestSerializer.is_valid(state.get("forest")):
+		return "El bosque guardado no es válido"
+
 	# A partir de aquí nada puede fallar.
 	session.wheel_deformation.clear()
 	for data: TerrainChunkData in chunks:
 		terrain.service.add_chunk(data)
-	terrain.settle_forest()
+	session.carrier.release()
 	terrain.refresh()
+	ForestSerializer.restore(terrain, state["forest"])
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
 	var body: TestVehicleController = session.vehicle
@@ -99,7 +104,7 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	return ""
 
 
-## Huella del terreno y los inventarios, para comparar dos estados.
+## Huella del terreno, los inventarios y el bosque, para comparar dos estados.
 static func get_digest(state: Dictionary) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
@@ -108,4 +113,5 @@ static func get_digest(state: Dictionary) -> String:
 				"grass"]:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
+	context.update(var_to_bytes(state["forest"]))
 	return context.finish().hex_encode()

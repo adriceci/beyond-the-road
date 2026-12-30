@@ -52,7 +52,7 @@ func grab() -> bool:
 	if found == null:
 		message_changed.emit("No hay ningún tronco al alcance")
 		return false
-	if found.mass > MAX_MASS_KG:
+	if found.stuck or found.mass > MAX_MASS_KG:
 		message_changed.emit("Pesa demasiado. Córtalo con la motosierra")
 		return false
 	held = found
