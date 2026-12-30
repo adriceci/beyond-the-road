@@ -28,6 +28,8 @@ Al conducir:
 |---|---|
 | W, S | Acelerar, frenar y marcha atrás |
 | A, D | Girar |
+| Ratón | Girar la cámara (vuelve sola detrás al avanzar) |
+| Esc, clic | Soltar el ratón, recuperarlo |
 | Espacio | Freno |
 | E | Bajar (con el vehículo parado) |
 | R | Devolver el vehículo al inicio |
@@ -41,9 +43,12 @@ A pie:
 | Mayús | Correr |
 | 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
 | Clic (mantener para repetir) | Usar la herramienta en el círculo verde |
+| Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
 | F, G | Dejar material en el vehículo, cogerlo |
 | E | Subir al vehículo |
 | Esc | Soltar el ratón |
+
+Con la mochila llena aún se puede llevar una palada en las manos. Con la pala también llena no se puede excavar hasta depositar.
 
 En modo de observación:
 

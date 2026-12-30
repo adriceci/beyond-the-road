@@ -12,6 +12,8 @@ const AIM_RAY_LENGTH: float = 30.0
 const TERRAIN_MASK: int = 1
 const VEHICLE_MASK: int = 2
 const RING_POINTS: int = 32
+## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
+const MIN_FREE_KG: float = 0.01
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -19,7 +21,10 @@ const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 @export var player: PlayerController
 @export var terrain: TerrainWorld
 
+## Mochila.
 var inventory: MaterialInventory
+## Palada que se lleva en las manos cuando no cabe en la mochila.
+var shovel: MaterialInventory
 var current: ToolDefinition
 ## Centro de la zona elegida. Solo es válido si has_target.
 var target: Vector3
@@ -31,6 +36,8 @@ var last_result: MutationResult
 var _active: bool = false
 var _using: bool = false
 var _use_target: Vector3
+## Herramienta del uso en curso. El botón derecho deposita sin cambiar la elegida.
+var _used: ToolDefinition
 var _message: String = ""
 
 @onready var _ring: MeshInstance3D = $Ring
@@ -38,6 +45,7 @@ var _message: String = ""
 
 func _ready() -> void:
 	current = tools[0]
+	_used = current
 	_ring.mesh = ImmediateMesh.new()
 	set_active(false)
 
@@ -55,10 +63,32 @@ func select(index: int) -> void:
 		_set_message("")
 
 
-## Empieza a usar la herramienta. Se completa al pasar su duración.
+func find_tool(action: ToolDefinition.Action) -> ToolDefinition:
+	for tool: ToolDefinition in tools:
+		if tool.action == action:
+			return tool
+	return null
+
+
+## Empieza a usar la herramienta elegida. Se completa al pasar su duración.
 func start_use() -> void:
+	_start(current)
+
+
+## Deposita material sin cambiar de herramienta.
+func start_deposit() -> void:
+	_start(find_tool(ToolDefinition.Action.DEPOSIT))
+
+
+func _start(tool: ToolDefinition) -> void:
 	if not _active or _using or not has_target:
 		return
+	var problem: String = _get_problem(tool)
+	if not problem.is_empty():
+		last_result = MutationResult.failure(problem)
+		_set_message(problem)
+		return
+	_used = tool
 	_using = true
 	_use_target = target
 	progress = 0.0
@@ -72,7 +102,7 @@ func is_using() -> bool:
 func _physics_process(delta: float) -> void:
 	_update_target()
 	if _using:
-		progress += delta / current.duration
+		progress += delta / _used.duration
 		if progress >= 1.0:
 			_finish_use()
 	_draw_ring()
@@ -93,21 +123,48 @@ func _finish_use() -> void:
 
 func _execute(center: Vector2) -> MutationResult:
 	var material_id: int = terrain.generator.material.material_id
-	match current.action:
+	# La carga pudo cambiar durante el uso.
+	var problem: String = _get_problem(_used)
+	if not problem.is_empty():
+		return MutationResult.failure(problem)
+	match _used.action:
 		ToolDefinition.Action.EXTRACT:
-			var mass: float = minf(current.mass_per_use, inventory.get_free_capacity())
-			if mass <= 0.0:
-				return MutationResult.failure("La mochila está llena")
-			return terrain.materials.extract(center, current.radius, mass, inventory)
+			_stow_shovel()
+			var into: MaterialInventory = inventory if _has_room(inventory) else shovel
+			var mass: float = minf(_used.mass_per_use, into.get_free_capacity())
+			return terrain.materials.extract(center, _used.radius, mass, into)
 		ToolDefinition.Action.DEPOSIT:
-			var mass: float = minf(current.mass_per_use, inventory.get_mass(material_id))
-			if mass <= 0.0:
-				return MutationResult.failure("No llevas material")
-			return terrain.materials.deposit(center, current.radius, mass, material_id, inventory)
+			var from: MaterialInventory = shovel if shovel.get_mass(material_id) > 0.0 else inventory
+			var mass: float = minf(_used.mass_per_use, from.get_mass(material_id))
+			return terrain.materials.deposit(center, _used.radius, mass, material_id, from)
 		ToolDefinition.Action.COMPACT:
-			return terrain.deformation.compact(center, current.radius, current.strength)
+			return terrain.deformation.compact(center, _used.radius, _used.strength)
 		_:
-			return terrain.deformation.level(center, current.radius, current.strength)
+			return terrain.deformation.level(center, _used.radius, _used.strength)
+
+
+## Motivo por el que no se puede usar la herramienta, o una cadena vacía.
+func _get_problem(tool: ToolDefinition) -> String:
+	match tool.action:
+		ToolDefinition.Action.EXTRACT:
+			if not _has_room(inventory) and shovel.get_total_mass() > 0.0:
+				return "Mochila y pala llenas. Deposita con el botón derecho"
+		ToolDefinition.Action.DEPOSIT:
+			if shovel.get_total_mass() + inventory.get_total_mass() <= 0.0:
+				return "No llevas material"
+	return ""
+
+
+func _has_room(target_inventory: MaterialInventory) -> bool:
+	return target_inventory.get_free_capacity() >= MIN_FREE_KG
+
+
+## Si vuelve a haber sitio en la mochila, la palada en mano se guarda antes de
+## excavar otra.
+func _stow_shovel() -> void:
+	var material_id: int = terrain.generator.material.material_id
+	var mass: float = minf(shovel.get_mass(material_id), inventory.get_free_capacity())
+	terrain.materials.transfer(shovel, inventory, material_id, mass)
 
 
 ## La zona sigue al centro de la cámara, limitada al alcance del personaje.
@@ -144,10 +201,11 @@ func _draw_ring() -> void:
 	var mesh: ImmediateMesh = _ring.mesh
 	mesh.clear_surfaces()
 	var center: Vector3 = _use_target if _using else target
+	var radius: float = _used.radius if _using else current.radius
 	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	for i: int in RING_POINTS + 1:
 		var angle: float = TAU * i / RING_POINTS
-		var point: Vector3 = center + Vector3(cos(angle), 0.0, sin(angle)) * current.radius
+		var point: Vector3 = center + Vector3(cos(angle), 0.0, sin(angle)) * radius
 		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
 		point.y = (surface.height if surface != null else center.y) + 0.03
 		mesh.surface_set_color(VALID_COLOR if has_target or _using else BLOCKED_COLOR)
@@ -156,6 +214,7 @@ func _draw_ring() -> void:
 
 
 func _set_message(text: String) -> void:
-	if text != _message:
+	# Un aviso se repite en cada intento, para que el jugador lo vuelva a ver.
+	if text != _message or not text.is_empty():
 		_message = text
 		message_changed.emit(text)

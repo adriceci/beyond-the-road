@@ -95,9 +95,10 @@ terrain = NodePath("../Terrain")
 material_override = SubResource("RingMaterial_1")
 cast_shadow = 0
 
-[node name="FollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+[node name="FollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target", "terrain")]
 script = ExtResource("11_follow")
 target = NodePath("../TestVehicle")
+terrain = NodePath("../Terrain")
 
 [node name="TerrainInspector" type="Node3D" parent="." node_paths=PackedStringArray("terrain", "label")]
 script = ExtResource("4_inspector")

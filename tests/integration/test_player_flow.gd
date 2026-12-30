@@ -47,8 +47,8 @@ func test_dig_carry_fill_and_compact() -> void:
 	check_near(_session.pack.get_total_mass(), 0.0, 1e-6, "mochila vacía")
 	var filled: float = _height(fill)
 	check(filled > before + 0.05, "montículo: %.3f m" % (filled - before))
-	await _use_tool(1)
-	check(not _session.tools.last_result.ok, "sin material no deposita")
+	_session.tools.start_use()
+	check(not _session.tools.is_using(), "sin material no deposita")
 
 	# Compactar
 	await _tap("tool_3")
@@ -57,6 +57,65 @@ func test_dig_carry_fill_and_compact() -> void:
 	check(_height(fill) < filled - 0.01, "compactado baja")
 	check(_session.terrain.service.get_surface_sample(fill).loose_depth < loose * 0.2, "asentado")
 	check_near(_session.terrain.materials.get_total_mass(), total, 1e-6, "masa del sistema")
+	await _finish()
+
+
+func test_full_pack_leaves_one_shovelful_in_hands() -> void:
+	await _start()
+	await _tap("interact")
+	await _aim(-0.6)
+	var service: MaterialService = _session.terrain.materials
+	_session.pack.add(1, 110.0, 0.2)
+	var total: float = service.get_total_mass()
+	# La primera palada llena la mochila; la segunda se queda en la pala.
+	await _use_tool(2)
+	check_near(_session.pack.get_total_mass(), 120.0, 1e-6, "mochila llena")
+	check_near(_session.shovel.get_total_mass(), 20.0, 1e-6, "palada en mano")
+
+	# Con el botón mantenido ya no excava.
+	var terrain_mass: float = _session.terrain.service.get_total_mass()
+	Input.action_press("use_tool")
+	for i: int in 60:
+		await tree.physics_frame
+		check(not _session.tools.is_using(), "no empieza otra palada")
+	Input.action_release("use_tool")
+	check(_session.terrain.service.get_total_mass() == terrain_mass, "el terreno no cambia")
+
+	# Se lleva a otro sitio y se deposita con el botón derecho.
+	Input.action_press("move_left")
+	await _wait(60)
+	Input.action_release("move_left")
+	await _wait(20)
+	check_near(_session.shovel.get_total_mass(), 20.0, 1e-6, "sigue en la pala al caminar")
+	await _aim(-0.6)
+	var before: float = _height(_session.tools.target)
+	var place: Vector3 = _session.tools.target
+	await _deposit_once()
+	check(_height(place) > before + 0.01, "queda en el suelo")
+	check_near(_session.shovel.get_total_mass(), 0.0, 1e-6, "pala vacía")
+	check_near(_session.pack.get_total_mass(), 120.0, 1e-6, "la mochila no se toca")
+	check(_session.tools.current.action == ToolDefinition.Action.EXTRACT, "sigue la pala elegida")
+	await _deposit_once()
+	check_near(_session.pack.get_total_mass(), 100.0, 1e-6, "después sale de la mochila")
+	check_near(service.get_total_mass(), total, 1e-6, "masa del sistema")
+	await _finish()
+
+
+func test_shovelful_goes_to_vehicle_and_back_to_pack() -> void:
+	await _start()
+	await _tap("interact")
+	_session.pack.add(1, 120.0, 0.2)
+	_session.shovel.add(1, 20.0, 0.2)
+	await _tap("load_cargo")
+	check_near(_session.cargo.get_total_mass(), 40.0, 1e-6, "carga")
+	check_near(_session.shovel.get_total_mass(), 0.0, 1e-6, "primero la pala")
+	check_near(_session.pack.get_total_mass(), 100.0, 1e-6, "luego la mochila")
+	# Con palada en mano y sitio en la mochila, al excavar se guarda sola.
+	_session.shovel.add(1, 20.0, 0.2)
+	await _aim(-0.6)
+	await _use_tool(1)
+	check_near(_session.pack.get_total_mass(), 120.0, 1e-6, "se guarda en la mochila")
+	check_near(_session.shovel.get_total_mass(), 20.0, 1e-6, "la nueva queda en la pala")
 	await _finish()
 
 
@@ -175,6 +234,17 @@ func _use_tool(times: int) -> void:
 		check(_session.tools.is_using(), "empieza a trabajar")
 		while _session.tools.is_using():
 			await tree.physics_frame
+
+
+## Un clic derecho, hasta que termina.
+func _deposit_once() -> void:
+	Input.action_press("deposit")
+	await tree.physics_frame
+	await tree.physics_frame
+	Input.action_release("deposit")
+	check(_session.tools.is_using(), "empieza a depositar")
+	while _session.tools.is_using():
+		await tree.physics_frame
 
 
 func _height(point: Vector3) -> float:

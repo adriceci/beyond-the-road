@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_player"]
 
@@ -25,6 +25,27 @@ height = 0.32
 [sub_resource type="BoxMesh" id="PackMesh_1"]
 size = Vector3(0.36, 0.5, 0.2)
 
+[sub_resource type="StandardMaterial3D" id="Wood_1"]
+albedo_color = Color(0.5, 0.36, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="Earth_1"]
+albedo_color = Color(0.33, 0.22, 0.14, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="HandleMesh_1"]
+material = SubResource("Wood_1")
+top_radius = 0.02
+bottom_radius = 0.02
+height = 1.1
+
+[sub_resource type="BoxMesh" id="BladeMesh_1"]
+size = Vector3(0.3, 0.03, 0.36)
+
+[sub_resource type="SphereMesh" id="LoadMesh_1"]
+material = SubResource("Earth_1")
+radius = 0.17
+height = 0.24
+
 [node name="TestPlayer" type="CharacterBody3D"]
 collision_layer = 4
 collision_mask = 3
@@ -49,6 +70,22 @@ mesh = SubResource("HeadMesh_1")
 [node name="Pack" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.3)
 mesh = SubResource("PackMesh_1")
+
+[node name="Shovel" type="Node3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, 0.95, -0.15)
+
+[node name="Handle" type="MeshInstance3D" parent="Model/Shovel"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("HandleMesh_1")
+
+[node name="Blade" type="MeshInstance3D" parent="Model/Shovel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.7)
+mesh = SubResource("BladeMesh_1")
+
+[node name="Load" type="MeshInstance3D" parent="Model/Shovel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, -0.7)
+visible = false
+mesh = SubResource("LoadMesh_1")
 
 [node name="CameraYaw" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)

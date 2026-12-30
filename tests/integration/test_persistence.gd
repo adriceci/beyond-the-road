@@ -118,6 +118,20 @@ func test_damaged_save_uses_previous_one() -> void:
 	await _finish()
 
 
+func test_version_1_save_still_loads() -> void:
+	await _start()
+	_session.pack.add(1, 50.0, 0.2)
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	state["inventories"].erase("shovel")
+	_session.shovel.add(1, 20.0, 0.2)
+	check(SaveVersionMigrator.migrate(state, 1).is_empty(), "se actualiza")
+	var error: String = WorldSnapshot.restore(_session, state)
+	check(error.is_empty(), "se restaura: %s" % error)
+	check_near(_session.pack.get_total_mass(), 50.0, 1e-6, "mochila")
+	check_near(_session.shovel.get_total_mass(), 0.0, 1e-6, "pala vacía")
+	await _finish()
+
+
 func test_incompatible_saves_are_rejected() -> void:
 	await _start()
 	_session.save_game(_slot)

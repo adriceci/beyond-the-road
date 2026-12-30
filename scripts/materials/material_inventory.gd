@@ -67,7 +67,7 @@ func remove(material_id: int, mass: float) -> bool:
 
 
 func to_dictionary() -> Dictionary:
-	return {"mass": Dictionary(_mass), "moisture": Dictionary(_moisture)}
+	return {"mass": _mass.duplicate(), "moisture": _moisture.duplicate()}
 
 
 ## Comprueba un estado creado con to_dictionary antes de usarlo.

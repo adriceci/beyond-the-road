@@ -21,6 +21,8 @@ const QUICK_SLOT: String = "quick"
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
 var cargo: MaterialInventory
+## Palada que se lleva en las manos.
+var shovel: MaterialInventory
 var saves := SaveGameService.new()
 
 ## Modo al que se vuelve al dejar de observar.
@@ -44,7 +46,12 @@ func _ready() -> void:
 	pack = terrain.materials.create_inventory("pack", PACK_CAPACITY_KG)
 	cargo = terrain.materials.create_inventory("cargo", CARGO_CAPACITY_KG)
 	cargo.changed.connect(_update_cargo_mass)
+	shovel = terrain.materials.create_inventory("shovel",
+			tools.find_tool(ToolDefinition.Action.EXTRACT).mass_per_use)
 	tools.inventory = pack
+	tools.shovel = shovel
+	shovel.changed.connect(_update_shovel)
+	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
@@ -62,6 +69,8 @@ func _physics_process(_delta: float) -> void:
 			player.running = Input.is_action_pressed("run")
 			if Input.is_action_pressed("use_tool"):
 				tools.start_use()
+			elif Input.is_action_pressed("deposit"):
+				tools.start_deposit()
 			if player.global_position.y < FALL_LIMIT_M:
 				player.place(_find_exit_point(), vehicle.global_rotation.y)
 	if vehicle.global_position.y < FALL_LIMIT_M:
@@ -84,6 +93,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			exit_vehicle()
 		elif mode == Mode.WALKING:
 			enter_vehicle()
+	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
+		# Un clic recupera el ratón después de soltarlo con Esc.
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif mode == Mode.WALKING:
 		_handle_walking_input(event)
 
@@ -92,12 +104,13 @@ func _handle_walking_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_tool"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("load_cargo"):
-		move_material(pack, cargo)
+		load_vehicle()
 	elif event.is_action_pressed("unload_cargo"):
 		move_material(cargo, pack)
 	for i: int in tools.tools.size():
 		if event.is_action_pressed("tool_%d" % (i + 1)):
 			tools.select(i)
+			_update_shovel()
 
 
 func set_mode(value: Mode) -> void:
@@ -113,8 +126,8 @@ func set_mode(value: Mode) -> void:
 	tools.set_active(mode == Mode.WALKING)
 	_inspector.set_active(mode == Mode.OBSERVING)
 	_observer_camera.set_process_unhandled_input(mode == Mode.OBSERVING)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == Mode.WALKING \
-			else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if mode == Mode.OBSERVING \
+			else Input.MOUSE_MODE_CAPTURED
 	match mode:
 		Mode.DRIVING:
 			_follow_camera.make_current()
@@ -165,6 +178,20 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 	return true
 
 
+## Deja en el vehículo hasta TRANSFER_KG: primero la palada en mano y luego la mochila.
+func load_vehicle() -> bool:
+	var material_id: int = terrain.generator.material.material_id
+	var in_hands: float = shovel.get_mass(material_id)
+	if in_hands <= 0.0:
+		return move_material(pack, cargo)
+	if not move_material(shovel, cargo):
+		return false
+	var rest: float = minf(TRANSFER_KG - in_hands,
+			minf(pack.get_mass(material_id), cargo.get_free_capacity()))
+	terrain.materials.transfer(pack, cargo, material_id, rest)
+	return true
+
+
 ## Indica si el jugador está fuera del vehículo, también mientras observa.
 func is_on_foot() -> bool:
 	return mode == Mode.WALKING or (mode == Mode.OBSERVING and _previous_mode == Mode.WALKING)
@@ -203,6 +230,13 @@ func respawn_vehicle() -> void:
 
 func _update_cargo_mass() -> void:
 	vehicle.set_cargo_mass(cargo.get_total_mass())
+
+
+## La pala se ve si es la herramienta elegida o si lleva tierra.
+func _update_shovel() -> void:
+	var fill: float = shovel.get_total_mass() / shovel.capacity_kg
+	var selected: bool = tools.current.mass_per_use > 0.0
+	player.show_shovel(selected or fill > 0.0, fill)
 
 
 ## Punto libre junto al vehículo, o un vector no finito si no hay ninguno.
