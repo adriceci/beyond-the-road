@@ -22,8 +22,8 @@ func add(obstacle: Obstacle) -> void:
 
 
 ## Obstáculo cuya superficie está más cerca del punto, o null si no hay ninguno a menos
-## de reach metros. Con only_intact no cuentan los tocones.
-func find_nearest(point: Vector2, reach: float, only_intact: bool = false) -> Obstacle:
+## de reach metros. Con only_blocking no cuentan los tocones bajos.
+func find_nearest(point: Vector2, reach: float, only_blocking: bool = false) -> Obstacle:
 	var best: Obstacle = null
 	var best_distance: float = reach
 	# Un obstáculo nunca es más ancho que una celda.
@@ -34,7 +34,7 @@ func find_nearest(point: Vector2, reach: float, only_intact: bool = false) -> Ob
 		for x: int in range(first.x, last.x + 1):
 			for obstacle: Obstacle in _cells.get(Vector2i(x, z), []):
 				if obstacle.state == Obstacle.State.GONE \
-						or (only_intact and obstacle.state != Obstacle.State.INTACT):
+						or (only_blocking and not obstacle.blocks()):
 					continue
 				var distance: float = obstacle.position.distance_to(point) - obstacle.radius
 				if distance < best_distance:
@@ -58,7 +58,7 @@ func get_work_problem(center: Vector2, radius: float) -> String:
 func overlaps_box(center: Vector2, forward: Vector2, half_size: Vector2) -> bool:
 	var side := Vector2(-forward.y, forward.x)
 	for obstacle: Obstacle in obstacles:
-		if obstacle.state != Obstacle.State.INTACT:
+		if not obstacle.blocks():
 			continue
 		var offset: Vector2 = obstacle.position - center
 		var outside := Vector2(maxf(absf(offset.dot(side)) - half_size.x, 0.0),

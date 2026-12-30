@@ -132,20 +132,23 @@ func test_c04_cutting_keeps_length_and_mass() -> void:
 	var mass: float = whole.mass
 	for i: int in 8:
 		for wood: WoodLog in timber.logs.duplicate():
-			timber.cut(wood, wood.get_ends()[0])
+			if wood.length > 1.2:
+				timber.cut(wood, wood.get_ends()[0] + wood.global_basis.y * 0.9)
 	var length: float = 0.0
 	var total: float = 0.0
 	for wood: WoodLog in timber.logs:
 		length += wood.length
 		total += wood.mass
-		check(wood.length <= 1.3 and wood.length >= 0.45,
+		check(wood.length <= 1.2 and wood.length >= 0.45,
 				"trozo de %.2f m" % wood.length)
 		check(wood.mass <= LogCarrier.MAX_MASS_KG and not wood.has_branches, "se puede arrastrar")
 	check_near(length, 4.3, 0.001, "longitud total")
 	check_near(total, mass, 0.05, "masa total")
-	await TerrainFixture.wait_ticks(tree, 240)
 	for wood: WoodLog in timber.logs:
-		check(wood.sleeping and wood.position.distance_to(Vector3(0, ground, 5)) < 4.0, "quedan quietos")
+		await _wait_until_still(wood)
+	for wood: WoodLog in timber.logs:
+		check(wood.sleeping, "quedan quietos: %s" % wood.position)
+		check(wood.position.distance_to(Vector3(0, ground, 5)) < 4.0, "cerca: %s" % wood.position)
 	await _close()
 
 
@@ -159,8 +162,8 @@ func test_c03_a_leaning_tree_comes_down_when_cut() -> void:
 			Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, ground + 0.12, 0) + axis * 1.8))
 	await _wait_until_still(wood)
 	var cuts: int = 0
-	while Timber.can_cut(wood) and cuts < 5:
-		var pieces: Array[WoodLog] = world.timber.cut(wood, wood.get_ends()[0])
+	while wood.length > 1.5 and cuts < 5:
+		var pieces: Array[WoodLog] = world.timber.cut(wood, wood.get_ends()[0] + wood.global_basis.y * 1.2)
 		cuts += 1
 		wood = pieces[1]
 		for piece: WoodLog in pieces:
@@ -206,7 +209,7 @@ func test_c08_rock_becomes_its_mass_in_gravel() -> void:
 	check(rock != null, "hay una roca accesible")
 	await _stand_facing(rock.position, 1.7)
 	_session.tools.select(5)
-	await TerrainFixture.wait_ticks(tree, 3)
+	await _look_at(_session.terrain.get_obstacle_ground(rock) + Vector3.UP * 0.25, 0.0)
 	check(_session.tools.aimed_obstacle == rock, "apunta a la roca")
 	var service: TerrainService = _session.terrain.service
 	var gravel: float = service.get_total_mass(ToolController.RUBBLE_ID)
@@ -245,6 +248,111 @@ func test_vehicle_gets_past_loose_pieces() -> void:
 		world.timber.clear()
 		await TerrainFixture.free_nodes(tree, [vehicle])
 	await TerrainFixture.free_nodes(tree, [world])
+
+
+## Se corta donde está el cursor: a distintas alturas del árbol, y luego el tocón más bajo.
+func test_c18_cut_height_follows_the_cursor() -> void:
+	await _open()
+	var timber: Timber = _session.terrain.timber
+	var trunk: Obstacle = _find_tree_with_room()
+	await _stand_facing(trunk.position, 1.4)
+	_session.tools.select(4)
+	var ground: Vector3 = _session.terrain.get_obstacle_ground(trunk)
+	var previous: float = 0.0
+	for height: float in [0.4, 1.3, 0.9]:
+		await _look_at(ground + Vector3.UP * height, trunk.radius)
+		check_near(_session.tools.aimed_along, height, 0.03, "altura de la línea")
+	var shown: float = _session.tools.aimed_along
+	_session.tools.start_use()
+	await TerrainFixture.wait_ticks(tree, 185)
+	check(trunk.state == Obstacle.State.STUMP, "talado")
+	check_near(trunk.cut_height, shown, 0.001, "se corta por la línea")
+	var fallen: WoodLog = timber.logs[0]
+	check_near(fallen.length + trunk.cut_height, Timber.TREE_LENGTH_M * trunk.scale + Forest.STUMP_HEIGHT_M,
+			0.001, "el tronco es lo que queda por encima")
+	check(trunk.blocks(), "un tocón alto corta el paso")
+	await _wait_until_still(fallen)
+	timber.clear()
+	await _look_at(ground + Vector3.UP * 0.1, trunk.radius)
+	check(_session.tools.aimed_obstacle == trunk, "apunta al tocón")
+	previous = trunk.cut_height
+	_session.tools.start_use()
+	await TerrainFixture.wait_ticks(tree, 95)
+	check(trunk.cut_height < 0.25 and not trunk.blocks(), "tocón rebajado a %.2f m" % trunk.cut_height)
+	check_near(timber.logs[0].length, previous - trunk.cut_height, 0.001, "el trozo es la diferencia")
+	await _close()
+
+
+## Un tronco caído se corta por el punto señalado, no a una distancia fija.
+func test_c18_logs_are_cut_at_the_line() -> void:
+	await _open()
+	var timber: Timber = _session.terrain.timber
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	var ground: float = _session.terrain.service.get_surface_sample(Vector3(0, 0, 5)).height
+	for along: float in [0.7, 1.9]:
+		var wood: WoodLog = timber.add_log(Obstacle.Kind.SLIM_FIR, 1.2, 3.0, false,
+				Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, ground + 0.2, 5)))
+		await _wait_until_still(wood)
+		var point: Vector3 = wood.get_ends()[0] + wood.global_basis.y * along
+		var feet := Vector3(point.x, 0.0, point.z + 1.4)
+		feet.y = _session.terrain.service.get_surface_sample(feet).height
+		_session.player.place(feet, 0.0)
+		_session.tools.select(4)
+		await _look_at(point, wood.radius, wood.global_basis.y)
+		check(_session.tools.aimed_log == wood, "apunta al tronco")
+		check_near(_session.tools.aimed_along, along, 0.05, "línea")
+		var shown: float = _session.tools.aimed_along
+		_session.tools.start_use()
+		await TerrainFixture.wait_ticks(tree, 95)
+		check(timber.logs.size() == 2, "dos trozos")
+		check_near(timber.logs[0].length, shown, 0.002, "se corta por la línea")
+		timber.clear()
+	await _close()
+
+
+## La roca pierde material donde se la golpea y en ningún otro sitio.
+func test_c19_rock_breaks_from_the_hit_point() -> void:
+	await _open()
+	var world: TerrainWorld = _session.terrain
+	var rock: Obstacle = _find_rock()
+	await _stand_facing(rock.position, 1.5)
+	_session.tools.select(5)
+	await _look_at(_session.terrain.get_obstacle_ground(rock) + Vector3.UP * 0.25, 0.0)
+	check(_session.tools.aimed_obstacle == rock, "apunta a la roca")
+	var hit: Vector3 = _session.tools.aimed_point
+	var middle: Vector3 = world.get_obstacle_ground(rock) + Vector3.UP * 0.1 * rock.scale
+	var way: Vector3 = (hit - middle).normalized()
+	var opposite := Vector3(-way.x, way.y, -way.z)
+	var before: float = _get_depth(rock, middle, way)
+	var behind: float = _get_depth(rock, middle, opposite)
+	_session.tools.start_use()
+	await TerrainFixture.wait_ticks(tree, 95)
+	check(rock.hits.size() == 1, "un golpe")
+	var carved: float = before - _get_depth(rock, middle, way)
+	check(carved > 0.1 and carved < 0.25, "hueco de %.2f m donde se golpea" % carved)
+	check_near(_get_depth(rock, middle, opposite), behind, 0.001, "el otro lado sigue igual")
+	check(_session.tools.aimed_point.distance_to(hit) > 0.05, "el siguiente golpe entra más adentro")
+	await _close()
+
+
+## Distancia del centro de una roca a su superficie en una dirección.
+func _get_depth(rock: Obstacle, middle: Vector3, way: Vector3) -> float:
+	var hit: Dictionary = _session.terrain.intersect_rock(rock, middle + way * 3.0, -way)
+	return middle.distance_to(hit["position"])
+
+
+## Gira la vista hasta que el cursor cae en la superficie de un tronco, frente a un punto de
+## su eje.
+func _look_at(point: Vector3, radius: float, axis: Vector3 = Vector3.UP) -> void:
+	for i: int in 30:
+		await tree.physics_frame
+		var camera: Camera3D = _session.player.camera
+		var toward: Vector3 = (camera.global_position - point).slide(axis).normalized() * radius
+		var wanted: Vector3 = point + toward - camera.global_position
+		var forward: Vector3 = -camera.global_basis.z
+		var turn: float = Vector2(forward.x, forward.z).angle_to(Vector2(wanted.x, wanted.z))
+		_session.player.set_view(_session.player.get_view_yaw() - turn, asin(wanted.normalized().y))
+	await TerrainFixture.wait_ticks(tree, 2)
 
 
 func _open() -> void:

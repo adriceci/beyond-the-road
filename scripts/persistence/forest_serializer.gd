@@ -9,6 +9,7 @@ extends RefCounted
 ## Diferencia máxima entre el sitio guardado y el del árbol.
 const SAME_PLACE_M: float = 0.05
 const MAX_LOGS: int = 5000
+const MAX_HITS: int = 100
 
 
 static func capture(terrain: TerrainWorld) -> Dictionary:
@@ -18,10 +19,11 @@ static func capture(terrain: TerrainWorld) -> Dictionary:
 		for obstacle: Obstacle in terrain.obstacles.obstacles:
 			if obstacle.state != Obstacle.State.INTACT or obstacle.damage > 0.0:
 				changed.append({"position": obstacle.position, "state": int(obstacle.state),
-					"damage": obstacle.damage})
+					"damage": obstacle.damage, "hits": obstacle.hits.duplicate(),
+					"cut_height": obstacle.cut_height})
 		for wood: WoodLog in terrain.timber.logs:
 			logs.append({"kind": int(wood.kind), "tree_scale": wood.tree_scale, "length": wood.length,
-				"branches": wood.has_branches, "transform": wood.transform,
+				"branches": wood.has_branches, "base_height": wood.base_height, "transform": wood.transform,
 				"linear_velocity": wood.linear_velocity, "angular_velocity": wood.angular_velocity,
 				"resting": wood.sleeping or wood.stuck, "stuck": wood.stuck})
 	return {"changed": changed, "logs": logs}
@@ -38,10 +40,17 @@ static func is_valid(state: Variant) -> bool:
 		return false
 	for entry: Variant in state["changed"]:
 		if not (entry is Dictionary and entry.get("position") is Vector2 and entry.get("state") is int
-				and entry.get("damage") is float and entry["position"].is_finite()):
+				and entry.get("damage") is float and entry["position"].is_finite()
+				and entry.get("cut_height") is float and entry.get("hits") is PackedVector4Array):
 			return false
 		if not Obstacle.State.values().has(entry["state"]) or not (entry["damage"] >= 0.0 and entry["damage"] <= 1.0):
 			return false
+		if not (entry["cut_height"] >= 0.0 and entry["cut_height"] <= Forest.MAX_CUT_HEIGHT_M + 0.01) \
+				or entry["hits"].size() > MAX_HITS:
+			return false
+		for hit: Vector4 in entry["hits"]:
+			if not (hit.is_finite() and hit.w > 0.0 and hit.w < 5.0):
+				return false
 	for entry: Variant in state["logs"]:
 		if not _is_valid_log(entry):
 			return false
@@ -58,11 +67,13 @@ static func restore(terrain: TerrainWorld, state: Dictionary) -> void:
 		if obstacle != null:
 			obstacle.state = entry["state"]
 			obstacle.damage = entry["damage"]
+			obstacle.hits = entry["hits"].duplicate()
+			obstacle.cut_height = entry["cut_height"]
 	terrain.settle_forest()
 	terrain.timber.clear()
 	for entry: Dictionary in state["logs"]:
 		var wood: WoodLog = terrain.timber.add_log(entry["kind"], entry["tree_scale"],
-				entry["length"], entry["branches"], entry["transform"])
+				entry["length"], entry["branches"], entry["transform"], entry["base_height"])
 		wood.linear_velocity = entry["linear_velocity"]
 		wood.angular_velocity = entry["angular_velocity"]
 		wood.stuck = entry["stuck"]
@@ -82,11 +93,12 @@ static func _is_valid_log(entry: Variant) -> bool:
 			and entry.get("length") is float and entry.get("branches") is bool
 			and entry.get("transform") is Transform3D and entry.get("linear_velocity") is Vector3
 			and entry.get("angular_velocity") is Vector3 and entry.get("resting") is bool
-			and entry.get("stuck") is bool):
+			and entry.get("stuck") is bool and entry.get("base_height") is float):
 		return false
 	var place: Transform3D = entry["transform"]
 	return [Obstacle.Kind.SLIM_FIR, Obstacle.Kind.WIDE_FIR].has(entry["kind"]) \
 			and entry["tree_scale"] > 0.1 and entry["tree_scale"] < 10.0 \
+			and entry["base_height"] >= 0.0 and entry["base_height"] < 50.0 \
 			and entry["length"] > 0.05 and entry["length"] < 50.0 and place.is_finite() \
 			and absf(place.basis.determinant() - 1.0) < 0.01 \
 			and entry["linear_velocity"].is_finite() and entry["angular_velocity"].is_finite()

@@ -122,8 +122,7 @@ func reset_forest() -> void:
 	if _forest == null:
 		return
 	for obstacle: Obstacle in obstacles.obstacles:
-		obstacle.state = Obstacle.State.INTACT
-		obstacle.damage = 0.0
+		obstacle.reset()
 	settle_forest()
 	timber.clear()
 	_drop_trunks()
@@ -148,12 +147,25 @@ func _get_height(x: float, z: float) -> float:
 	return service.get_surface_sample(Vector3(x, 0.0, z)).height
 
 
-## Golpea una roca. amount va de 0 a 1; al llegar a 1 se rompe y su masa queda en el
-## sitio como material suelto.
-func hit_rock(rock: Obstacle, amount: float, material_id: int) -> MutationResult:
+## Suelo original bajo un árbol o una roca.
+func get_obstacle_ground(obstacle: Obstacle) -> Vector3:
+	return _forest.get_ground(obstacle)
+
+
+## Punto de una roca que encuentra un rayo: position y normal, o vacío.
+func intersect_rock(rock: Obstacle, from: Vector3, direction: Vector3) -> Dictionary:
+	return _forest.intersect_rock(rock, from, direction)
+
+
+## Golpea una roca en point y le quita un hueco de radius metros. amount va de 0 a 1; al
+## llegar a 1 se rompe y su masa queda en el sitio como material suelto.
+func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
+		material_id: int) -> MutationResult:
 	if rock.is_tree() or rock.state != Obstacle.State.INTACT:
 		return MutationResult.failure("Aquí no hay ninguna roca")
 	rock.damage = minf(rock.damage + amount, 1.0)
+	var local: Vector3 = _forest.get_rock_transform(rock).affine_inverse() * point
+	rock.hits.append(Vector4(local.x, local.y, local.z, radius / rock.scale))
 	var result := MutationResult.new()
 	result.ok = true
 	if rock.damage >= 0.999:

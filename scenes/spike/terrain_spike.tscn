@@ -1,4 +1,4 @@
-[gd_scene load_steps=34 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -22,6 +22,7 @@
 [ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="30_saw"]
 [ext_resource type="Resource" path="res://resources/tools/pickaxe.tres" id="32_pick"]
 [ext_resource type="Script" path="res://scripts/player/log_carrier.gd" id="31_carrier"]
+[ext_resource type="Script" path="res://scripts/player/tool_marker.gd" id="33_marker"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="20_hud"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="21_gravel"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="22_forest"]
@@ -68,6 +69,7 @@ albedo_color = Color(1, 0.75, 0.2, 1)
 [sub_resource type="StandardMaterial3D" id="RingMaterial_1"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
+cull_mode = 2
 no_depth_test = true
 
 [sub_resource type="SphereMesh" id="MarkerMesh_1"]
@@ -122,7 +124,8 @@ tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource(
 player = NodePath("../TestPlayer")
 terrain = NodePath("../Terrain")
 
-[node name="Ring" type="MeshInstance3D" parent="Tools"]
+[node name="Marker" type="MeshInstance3D" parent="Tools"]
+script = ExtResource("33_marker")
 material_override = SubResource("RingMaterial_1")
 cast_shadow = 0
 

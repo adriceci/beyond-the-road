@@ -3,7 +3,7 @@ extends Node3D
 ## Tala los árboles y lleva la cuenta de los troncos caídos. Los troncos son cuerpos
 ## físicos; los árboles en pie y los tocones son de Forest.
 
-## Largo del tronco de un árbol de tamaño 1, por encima del tocón.
+## Largo del tronco de un árbol de tamaño 1, por encima de un tocón de altura mínima.
 const TREE_LENGTH_M: float = 3.6
 ## Empujón con el que empieza a caer, en rad/s.
 const FALL_SPIN: float = 0.6
@@ -16,16 +16,11 @@ const FALL_MARGIN_M: float = 0.2
 const OUTSIDE_PENALTY_M: float = 100.0
 ## Lo que puede deslizarse de lado al caer sin salirse del mundo.
 const EDGE_MARGIN_M: float = 1.0
-## Largo de los trozos que se cortan. Los de un tronco muy grueso son más cortos, para que
-## se puedan arrastrar.
-const PIECE_M: float = 1.2
-const MAX_PIECE_KG: float = 105.0
-## Lo que quede de un tronco debe ser al menos esta parte de un trozo. Si no, se corta por
-## la mitad.
-const MIN_REST: float = 0.4
-## Un tronco que mida menos veces el largo de un trozo ya no se corta.
-const MIN_CUT: float = 1.08
+## El trozo más corto que se puede separar.
+const MIN_PIECE_M: float = 0.15
 const CUT_SPEED: float = 0.5
+## Velocidad con la que cae lo que se quita de un tocón.
+const STUMP_PUSH: float = 0.8
 
 var logs: Array[WoodLog] = []
 
@@ -40,17 +35,21 @@ func setup(terrain: TerrainService, forest: Forest, map: ObstacleMap) -> void:
 	_map = map
 
 
-## Corta un árbol en pie, que cae más o menos hacia direction (X, Z). Null si no es un
-## árbol en pie.
-func fell(obstacle: Obstacle, direction: Vector2) -> WoodLog:
+## Corta un árbol en pie a height metros del suelo. Cae más o menos hacia direction (X, Z).
+## Null si no es un árbol en pie.
+func fell(obstacle: Obstacle, direction: Vector2,
+		height: float = Forest.STUMP_HEIGHT_M) -> WoodLog:
 	if not obstacle.is_standing_tree():
 		return null
 	obstacle.state = Obstacle.State.STUMP
+	obstacle.cut_height = clampf(height, Forest.STUMP_HEIGHT_M, Forest.MAX_CUT_HEIGHT_M)
 	_forest.refresh_obstacle(obstacle)
-	var foot: Vector3 = _forest.get_ground(obstacle) + Vector3.UP * (Forest.STUMP_HEIGHT_M + 0.01)
-	var length: float = TREE_LENGTH_M * obstacle.scale
-	var fallen: WoodLog = add_log(obstacle.kind, obstacle.scale, length, true,
-			Transform3D(Basis(Vector3.UP, obstacle.yaw), foot + Vector3.UP * length * 0.5))
+	var foot: Vector3 = _forest.get_ground(obstacle) + Vector3.UP * (obstacle.cut_height + 0.01)
+	var length: float = TREE_LENGTH_M * obstacle.scale + Forest.STUMP_HEIGHT_M - obstacle.cut_height
+	var crowned: bool = obstacle.cut_height < ForestMeshes.get_crown_height(obstacle.kind) * obstacle.scale
+	var fallen: WoodLog = add_log(obstacle.kind, obstacle.scale, length, crowned,
+			Transform3D(Basis(Vector3.UP, obstacle.yaw), foot + Vector3.UP * length * 0.5),
+			obstacle.cut_height)
 	var way: Vector2 = find_fall_direction(obstacle, direction)
 	var spin: Vector3 = Vector3.UP.cross(Vector3(way.x, 0.0, way.y)) * FALL_SPIN
 	fallen.angular_velocity = spin
@@ -58,33 +57,56 @@ func fell(obstacle: Obstacle, direction: Vector2) -> WoodLog:
 	return fallen
 
 
-static func get_piece_length(wood: WoodLog) -> float:
-	return minf(PIECE_M, MAX_PIECE_KG / WoodLog.get_mass_for(wood.radius, 1.0))
+## Rebaja un tocón hasta height metros. Lo que se quita queda suelto y cae hacia
+## direction. Null si no hay bastante que quitar.
+func lower_stump(obstacle: Obstacle, direction: Vector2, height: float) -> WoodLog:
+	if not can_lower(obstacle):
+		return null
+	var old: float = obstacle.cut_height
+	obstacle.cut_height = clampf(height, Forest.STUMP_HEIGHT_M, old - MIN_PIECE_M)
+	_forest.refresh_obstacle(obstacle)
+	var length: float = old - obstacle.cut_height
+	var piece: WoodLog = add_log(obstacle.kind, obstacle.scale, length, false,
+			Transform3D(Basis(Vector3.UP, obstacle.yaw), _forest.get_ground(obstacle)
+			+ Vector3.UP * (obstacle.cut_height + 0.01 + length * 0.5)), obstacle.cut_height)
+	var way: Vector2 = direction.normalized()
+	piece.linear_velocity = Vector3(way.x, 0.0, way.y) * STUMP_PUSH
+	return piece
+
+
+static func can_lower(obstacle: Obstacle) -> bool:
+	return obstacle.state == Obstacle.State.STUMP \
+			and obstacle.cut_height >= Forest.STUMP_HEIGHT_M + MIN_PIECE_M
 
 
 static func can_cut(wood: WoodLog) -> bool:
-	return wood.length > get_piece_length(wood) * MIN_CUT
+	return wood.length >= MIN_PIECE_M * 2.0
 
 
-## Separa un trozo del extremo más cercano a point. Devuelve los dos trozos, o una lista
+## Distancia de la base a la que se cortaría un tronco apuntando a along. Solo cambia muy
+## cerca de los extremos.
+static func get_cut_length(wood: WoodLog, along: float) -> float:
+	return clampf(along, MIN_PIECE_M, wood.length - MIN_PIECE_M)
+
+
+## Corta un tronco por point. Devuelve los dos trozos, el de la base primero, o una lista
 ## vacía si el tronco es demasiado corto.
 func cut(wood: WoodLog, point: Vector3) -> Array[WoodLog]:
 	var pieces: Array[WoodLog] = []
 	if not can_cut(wood):
 		return pieces
-	var piece: float = get_piece_length(wood)
-	if wood.length - piece < piece * MIN_REST:
-		piece = wood.length * 0.5
 	var axis: Vector3 = wood.global_basis.y
-	var at_base: bool = (point - wood.global_position).dot(axis) < 0.0
-	var first: float = piece if at_base else wood.length - piece
 	var base: Vector3 = wood.get_ends()[0]
+	var first: float = get_cut_length(wood, (point - base).dot(axis))
+	# Al cortar por debajo de la copa, el trozo de arriba la conserva.
+	var crowned: bool = wood.has_branches and wood.base_height + first \
+			< ForestMeshes.get_crown_height(wood.kind) * wood.tree_scale
 	logs.erase(wood)
 	remove_child(wood)
 	wood.queue_free()
 	for part: Vector2 in [Vector2(0.0, first), Vector2(first, wood.length - first)]:
-		pieces.append(add_log(wood.kind, wood.tree_scale, part.y, false, Transform3D(
-				wood.basis, base + axis * (part.x + part.y * 0.5))))
+		pieces.append(add_log(wood.kind, wood.tree_scale, part.y, crowned and part.x > 0.0,
+				Transform3D(wood.basis, base + axis * (part.x + part.y * 0.5)), wood.base_height + part.x))
 	# Se separan un poco, para que se vea el corte.
 	pieces[0].linear_velocity = -axis * CUT_SPEED
 	pieces[1].linear_velocity = axis * CUT_SPEED
@@ -112,7 +134,7 @@ func find_fall_direction(obstacle: Obstacle, wanted: Vector2) -> Vector2:
 func _get_room(obstacle: Obstacle, way: Vector2) -> float:
 	var room: float = TREE_LENGTH_M * obstacle.scale + 0.3
 	for other: Obstacle in _map.obstacles:
-		if other == obstacle or other.state != Obstacle.State.INTACT:
+		if other == obstacle or not other.blocks():
 			continue
 		var offset: Vector2 = other.position - obstacle.position
 		var along: float = offset.dot(way)
@@ -160,8 +182,9 @@ func clear() -> void:
 
 ## place lleva el centro del tronco y su eje, que es el Y.
 func add_log(kind: Obstacle.Kind, tree_scale: float, length: float, branches: bool,
-		place: Transform3D) -> WoodLog:
-	var wood: WoodLog = WoodLog.create(kind, tree_scale, length, branches, _forest.log_material)
+		place: Transform3D, base_height: float = Forest.STUMP_HEIGHT_M) -> WoodLog:
+	var wood: WoodLog = WoodLog.create(kind, tree_scale, length, branches,
+			_forest.log_material, base_height)
 	wood.transform = place
 	add_child(wood)
 	logs.append(wood)

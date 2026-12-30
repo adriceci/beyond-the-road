@@ -19,8 +19,10 @@ var kind: Obstacle.Kind
 var tree_scale: float
 var length: float
 var radius: float
-## Conserva las ramas hasta el primer corte.
+## Conserva las ramas mientras no se corte por la copa.
 var has_branches: bool
+## Altura a la que estaba su base en el árbol, en metros. Coloca las ramas.
+var base_height: float
 ## Lo lleva el personaje, que decide su movimiento.
 var held: bool = false
 ## Encajado en el suelo: no se mueve hasta que se corta.
@@ -35,13 +37,14 @@ var _hold: int = 0
 
 
 static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: float,
-		branches: bool, material: Material) -> WoodLog:
+		branches: bool, material: Material, from_height: float) -> WoodLog:
 	var result := WoodLog.new()
 	result.kind = from_kind
 	result.tree_scale = from_scale
 	result.length = log_length
 	result.radius = ForestGenerator.TRUNK_RADIUS_M * from_scale
 	result.has_branches = branches
+	result.base_height = from_height
 	result.mass = get_mass_for(result.radius, log_length)
 	result.collision_layer = TestVehicleController.WOOD_LAYER
 	# Terreno, vehículo, personaje, obstáculos y otros troncos.
@@ -57,7 +60,8 @@ static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: floa
 	node.shape = shape
 	result.add_child(node)
 	var model := MeshInstance3D.new()
-	model.mesh = ForestMeshes.build_log(from_kind, log_length / from_scale, branches)
+	model.mesh = ForestMeshes.build_log(from_kind, log_length / from_scale, branches,
+			from_height / from_scale)
 	model.scale = Vector3.ONE * from_scale
 	model.position.y = -log_length * 0.5
 	model.material_override = material

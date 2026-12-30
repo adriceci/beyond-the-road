@@ -35,18 +35,19 @@ La motosierra es la herramienta 5. Se apunta a un tronco y se mantiene el clic.
 
 | Paso | Tiempo | Resultado |
 |---|---|---|
-| Cortar un árbol en pie | 3 s | Cae hacia el lado contrario al jugador. Queda un tocón de 15 cm |
-| Cortar un tronco caído | 1,5 s por corte | Se separa un trozo de 1,2 m, o menos si el tronco es muy grueso. Las ramas desaparecen con el primer corte |
+| Cortar un árbol en pie | 3 s | Cae hacia el lado contrario al jugador. El tocón queda a la altura de la línea, entre 15 cm y 1,6 m |
+| Rebajar un tocón | 1,5 s | Se corta por la línea, hasta un mínimo de 15 cm |
+| Cortar un tronco caído | 1,5 s por corte | Se parte justo por la línea. La copa se conserva si el corte queda por debajo de ella |
 
 - El árbol cae con física real y puede empujar cosas o quedar cruzado en el camino.
 - **Si otros árboles lo sujetan**, se puede volver a cortar hasta que baje.
 - La dirección se corrige un poco para buscar un hueco. En una prueba en este bosque, 4 de 18 árboles quedaron apoyados en otros.
-- **El tocón es permanente.** El vehículo pasa por encima, pero no se puede trabajar el suelo a su alrededor.
+- **El tocón es permanente.** El vehículo pasa por encima si mide 30 cm o menos; uno más alto corta el paso. En ambos casos, no se puede trabajar el suelo a su alrededor.
 
 ### 3.2 Apartar
 
 - Con la tecla **X** se agarra el trozo más cercano y se arrastra andando despacio. Con X otra vez se suelta.
-- Un trozo pesa entre 40 y 105 kg, según el grosor del árbol. Un tronco entero no se puede arrastrar: hay que cortarlo.
+- Se arrastran hasta 110 kg. Un tronco entero no se puede: hay que cortarlo. Antes de cortar, la pantalla dice cuánto pesará cada trozo.
 - El vehículo puede empujar los trozos.
 
 ### 3.3 Las ruedas y los troncos
@@ -63,15 +64,25 @@ Los árboles del bosque miden entre 24 y 40 cm de grosor, así que un tronco cru
 
 ### 3.4 Romper rocas
 
-El pico es la herramienta 6. Al terminar, la roca desaparece y su masa queda en el sitio como grava suelta. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
+El pico es la herramienta 6. Cada golpe abre un hueco en el punto señalado. Al terminar, la roca desaparece y su masa queda en el sitio como grava suelta. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
 
 Solo hay 9 rocas en el escenario: ayudan, pero no sustituyen al derrumbe.
 
-### 3.5 Trabajar el suelo cerca de un tronco
+### 3.5 Marca de la zona de acción
+
+Cada herramienta enseña antes dónde va a actuar, y actúa exactamente ahí. Verde si se puede, rojo si no.
+
+| Herramienta | Marca |
+|---|---|
+| Pala, relleno, compactador y rastrillo | Círculo en el suelo |
+| Pico | Círculo pequeño sobre la roca, del tamaño del hueco |
+| Motosierra | Línea que cruza el tronco por donde se cortará |
+
+### 3.6 Trabajar el suelo cerca de un tronco
 
 No se puede excavar, depositar, nivelar ni compactar debajo de un tronco o un trozo suelto. Primero hay que apartarlo. La pantalla dice por qué, como con los árboles.
 
-### 3.6 Cambios en el escenario
+### 3.7 Cambios en el escenario
 
 - **Atajo posible:** al lado de cada tramo de barro hay una fila de árboles que cierra el paso. Talando dos o tres se abre un camino más corto que el desvío.
 - **Un tronco grande cruzado** al final del camino, después del segundo tramo. Es demasiado grueso para pasarlo y sirve para aprender a despejar.
@@ -80,7 +91,7 @@ Los dos desvíos y el derrumbe no cambian.
 
 ## 4. Partidas guardadas
 
-El esquema pasa a la versión 5. Se guardan solo los cambios: qué árboles y rocas faltan, y la posición de cada tronco y trozo. Los árboles se identifican por su posición, no por su número, para que un ajuste futuro del bosque no confunda uno con otro.
+El esquema pasa a la versión 5, y a la 6 tras la primera evaluación, para guardar la altura de cada corte y los golpes a las rocas. Se guardan solo los cambios: qué árboles y rocas faltan, y la posición de cada tronco y trozo. Los árboles se identifican por su posición, no por su número, para que un ajuste futuro del bosque no confunda uno con otro.
 
 Una partida anterior se carga igual que ahora, con todos los árboles en pie.
 
@@ -136,6 +147,8 @@ Un commit por etapa, con todas las pruebas en verde.
 | C-13 | Una partida de la versión 4 se carga con el mismo terreno y todos los árboles |
 | C-14 | Se cumplen los tres límites del apartado 5 |
 | C-15 | Todas las pruebas de las fases A y B siguen pasando |
+| C-18 | Un árbol, un tocón y un tronco caído se cortan por la línea que se ve |
+| C-19 | Una roca pierde material en el punto golpeado y en ningún otro |
 | C-16 | **Evaluación manual del juego:** talar y apartar resulta claro, y abrir un atajo compensa a veces, no siempre |
 | C-17 | **Evaluación manual del aspecto:** la caída resulta creíble y se distinguen tocones, troncos y trozos entre la hierba |
 

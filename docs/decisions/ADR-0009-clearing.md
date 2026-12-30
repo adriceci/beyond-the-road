@@ -14,13 +14,18 @@
 - Al caer, se busca un hueco a los lados de la dirección pedida, hasta 60°.
 - El tronco del camino está encajado en el suelo hasta que se corta. Suelto, el vehículo lo hacía rodar camino abajo.
 
+**Se actúa donde se apunta.** Los árboles y los troncos se tratan como cilindros y se calcula dónde los toca el cursor. En las rocas se busca el punto exacto de su superficie.
+
+- Cada tocón guarda su altura de corte. Por encima de 30 cm cuenta como obstáculo para el vehículo.
+- Cada roca guarda sus golpes, y su forma se rehace a partir de ellos. `RockModel` describe la superficie por su distancia al centro, así que restar un hueco es barato y no deja grietas.
+
 **Una roca rota deja su masa exacta en grava**, con la misma operación que usa la pala.
 
 **Se guardan solo los cambios**, y cada árbol se identifica por su posición, no por su índice como proponía el [ADR-0008](ADR-0008-vegetation.md). Al retocar el bosque, un índice pasaría a señalar otro árbol.
 
 ## Consecuencias
 
-- El esquema de guardado pasa a la versión 5. Una partida anterior se carga con todos los árboles en pie y con el tronco del camino.
+- El esquema de guardado pasa a la versión 5, y a la 6 con las alturas de corte y los golpes. Una partida anterior se carga con todos los árboles en pie y con el tronco del camino.
 - Si cambia la posición de un árbol talado, en las partidas guardadas vuelve a estar en pie.
 - El motor despierta los cuerpos al cargarlos. `WoodLog.rest_here` los vuelve a parar; se desplazan una décima de milímetro.
 - Un tronco puede quedar apoyado en otro árbol. Se puede volver a cortar.

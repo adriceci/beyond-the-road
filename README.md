@@ -48,10 +48,10 @@ A pie:
 | W, A, S, D y ratón | Moverse y mirar |
 | Mayús | Correr |
 | 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
-| 5 | Motosierra: apunta a un árbol o a un tronco caído |
-| 6 | Pico: apunta a una roca. Al romperse deja grava |
+| 5 | Motosierra: corta un árbol, un tocón o un tronco justo por la línea |
+| 6 | Pico: abre un hueco en la roca donde está el círculo. Al romperse deja grava |
 | X | Arrastrar un trozo de tronco, soltarlo |
-| Clic (mantener para repetir) | Usar la herramienta en el círculo verde |
+| Clic (mantener para repetir) | Usar la herramienta donde está la marca verde |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
 | Q | Elegir qué material depositar o volcar |
 | F, G | Dejar material en el vehículo, cogerlo |

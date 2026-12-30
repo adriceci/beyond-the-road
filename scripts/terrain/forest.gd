@@ -12,10 +12,10 @@ const BURIED_M: float = 0.8
 ## carrocería, que es lo que choca.
 const COLLISION_MARGIN_M: float = 0.1
 
-## Altura del tocón que queda al talar. El vehículo pasa por encima.
+## Altura más baja a la que se puede talar. El vehículo pasa por encima de ese tocón.
 const STUMP_HEIGHT_M: float = 0.15
-## Lo que mengua una roca justo antes de romperse.
-const ROCK_SHRINK: float = 0.3
+## Altura más alta a la que llega la motosierra.
+const MAX_CUT_HEIGHT_M: float = 1.6
 
 @export var shader: Shader = preload("res://resources/materials/forest.gdshader")
 
@@ -32,6 +32,13 @@ var _soil_depth: float
 var _slots: Array[int] = []
 var _stump_body: StaticBody3D
 var _stumps: Dictionary[Obstacle, Array] = {}
+## Rocas golpeadas: su forma, lo que se ve y cuántos golpes tiene ya hechos.
+var _models: Dictionary[Obstacle, RockModel] = {}
+var _model_nodes: Dictionary[Obstacle, MeshInstance3D] = {}
+var _carved: Dictionary[Obstacle, int] = {}
+## Para saber a qué punto de una roca se apunta.
+var _aim_meshes: Dictionary[Obstacle, TriangleMesh] = {}
+var _whole_rock: TriangleMesh
 
 
 func setup(map: ObstacleMap) -> void:
@@ -92,9 +99,10 @@ func refresh_obstacle(obstacle: Obstacle) -> void:
 	var ground: Vector3 = get_ground(obstacle)
 	var turn := Basis(Vector3.UP, obstacle.yaw)
 	var intact: bool = obstacle.state == Obstacle.State.INTACT
-	# Una roca golpeada va menguando.
-	var size: Vector3 = Vector3.ONE \
-			* (obstacle.scale * (1.0 - ROCK_SHRINK * obstacle.damage) if intact else 0.0)
+	# Una roca golpeada tiene su propio modelo, con los huecos.
+	var shared: bool = intact and obstacle.hits.is_empty()
+	var size: Vector3 = Vector3.ONE * (obstacle.scale if shared else 0.0)
+	_refresh_rock(obstacle, intact and not shared)
 	_instances[obstacle.kind].multimesh.set_instance_transform(_slots[obstacle.index],
 			Transform3D(turn.scaled(size), ground))
 	var lift: float = TRUNK_HEIGHT_M * 0.5 - BURIED_M if obstacle.is_tree() else 0.0
@@ -107,12 +115,61 @@ func refresh_obstacle(obstacle: Obstacle) -> void:
 		_add_stump(obstacle, ground)
 
 
+## Transform de una roca: de sus medidas a las del mundo.
+func get_rock_transform(rock: Obstacle) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, rock.yaw).scaled(Vector3.ONE * rock.scale), get_ground(rock))
+
+
+## Punto de la superficie de una roca que encuentra un rayo, con position y normal en el
+## mundo. Vacío si no la toca.
+func intersect_rock(rock: Obstacle, from: Vector3, direction: Vector3) -> Dictionary:
+	if _whole_rock == null:
+		_whole_rock = ForestMeshes.build(Obstacle.Kind.ROCK).generate_triangle_mesh()
+	var place: Transform3D = get_rock_transform(rock)
+	var inverse: Transform3D = place.affine_inverse()
+	var found: Dictionary = (_aim_meshes.get(rock, _whole_rock) as TriangleMesh).intersect_ray(
+			inverse * from, (inverse.basis * direction).normalized())
+	if found.is_empty():
+		return {}
+	return {"position": place * (found["position"] as Vector3),
+		"normal": (place.basis * (found["normal"] as Vector3)).normalized()}
+
+
+func _refresh_rock(rock: Obstacle, damaged: bool) -> void:
+	if not damaged or _carved.get(rock, 0) > rock.hits.size():
+		if _model_nodes.has(rock):
+			_model_nodes[rock].queue_free()
+		_model_nodes.erase(rock)
+		_models.erase(rock)
+		_carved.erase(rock)
+		_aim_meshes.erase(rock)
+	if not damaged:
+		return
+	if not _models.has(rock):
+		_models[rock] = RockModel.new()
+		var node := MeshInstance3D.new()
+		node.material_override = _material
+		add_child(node)
+		_model_nodes[rock] = node
+		_carved[rock] = 0
+	_model_nodes[rock].transform = get_rock_transform(rock)
+	if _carved[rock] == rock.hits.size():
+		return
+	for i: int in range(_carved[rock], rock.hits.size()):
+		var hit: Vector4 = rock.hits[i]
+		_models[rock].carve(Vector3(hit.x, hit.y, hit.z), hit.w)
+	_carved[rock] = rock.hits.size()
+	var mesh: ArrayMesh = _models[rock].build_mesh()
+	_model_nodes[rock].mesh = mesh
+	_aim_meshes[rock] = mesh.generate_triangle_mesh()
+
+
 func _add_stump(obstacle: Obstacle, ground: Vector3) -> void:
-	var height: float = STUMP_HEIGHT_M + BURIED_M
-	var center: Vector3 = ground + Vector3.UP * (STUMP_HEIGHT_M - height * 0.5)
+	var height: float = obstacle.cut_height + BURIED_M
+	var center: Vector3 = ground + Vector3.UP * (obstacle.cut_height - height * 0.5)
 	var node := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
-	shape.radius = obstacle.radius
+	shape.radius = obstacle.radius + (COLLISION_MARGIN_M if obstacle.blocks() else 0.0)
 	shape.height = height
 	node.shape = shape
 	node.position = center

@@ -3,6 +3,8 @@ extends RefCounted
 ## Modelos sencillos de caras planas: dos abetos y una roca. El color va en los vértices.
 
 const SIDES: int = 7
+## Hasta dónde llega el tronco de un árbol en pie. Por encima lo tapa la copa.
+const TRUNK_TOP_M: float = 2.3
 const BARK := Color(0.33, 0.23, 0.15)
 const CUT_WOOD := Color(0.72, 0.56, 0.36)
 const STONE := Color(0.47, 0.45, 0.41)
@@ -18,27 +20,39 @@ static func build(kind: Obstacle.Kind) -> ArrayMesh:
 	if kind == Obstacle.Kind.ROCK:
 		_add_rock(tool)
 	else:
-		_add_cone(tool, -Forest.BURIED_M, ForestGenerator.TRUNK_RADIUS_M, 3.4, BARK, 0.0)
+		_add_trunk(tool, -Forest.BURIED_M, TRUNK_TOP_M)
 		_add_branches(tool, kind, 0.0)
 	return tool.commit()
 
 
 ## Tronco cortado que empieza en el origen y sube length, en metros de un árbol de tamaño 1.
-static func build_log(kind: Obstacle.Kind, length: float, branches: bool) -> ArrayMesh:
+## cut_height es la altura del árbol a la que empieza, para poner las ramas en su sitio.
+static func build_log(kind: Obstacle.Kind, length: float, branches: bool,
+		cut_height: float = 0.0) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_trunk(tool, 0.0, length)
+	if branches:
+		_add_branches(tool, kind, cut_height)
+	return tool.commit()
+
+
+## Altura a la que empieza la copa.
+static func get_crown_height(kind: Obstacle.Kind) -> float:
+	return SLIM[0][0] if kind == Obstacle.Kind.SLIM_FIR else WIDE[0][0]
+
+
+static func _add_trunk(tool: SurfaceTool, from: float, to: float) -> void:
 	var radius: float = ForestGenerator.TRUNK_RADIUS_M
-	var top := Vector3.UP * length
+	var bottom := Vector3.UP * from
+	var top := Vector3.UP * to
 	for i: int in SIDES:
 		var a := Vector3(cos(i * TAU / SIDES), 0.0, sin(i * TAU / SIDES)) * radius
 		var b := Vector3(cos((i + 1) * TAU / SIDES), 0.0, sin((i + 1) * TAU / SIDES)) * radius
-		_add_face(tool, a + top, a, b, BARK)
-		_add_face(tool, a + top, b, b + top, BARK)
+		_add_face(tool, a + top, a + bottom, b + bottom, BARK)
+		_add_face(tool, a + top, b + bottom, b + top, BARK)
 		_add_face(tool, top, a + top, b + top, CUT_WOOD)
-		_add_face(tool, Vector3.ZERO, b, a, CUT_WOOD)
-	if branches:
-		_add_branches(tool, kind, Forest.STUMP_HEIGHT_M)
-	return tool.commit()
+		_add_face(tool, bottom, b + bottom, a + bottom, CUT_WOOD)
 
 
 ## Copa del árbol, bajada una altura. La de un árbol caído enseña la base, así que se
@@ -77,13 +91,14 @@ static func _add_cone(tool: SurfaceTool, from: float, radius: float, height: flo
 
 
 static func _add_rock(tool: SurfaceTool) -> void:
-	var points: PackedVector3Array = get_rock_points()
-
-
-	# Las caras del casco convexo, las mismas con las que se choca.
-	var faces: PackedVector3Array = _get_hull_faces(points)
+	var faces: PackedVector3Array = get_rock_faces()
 	for i: int in range(0, faces.size(), 3):
 		_add_face(tool, faces[i], faces[i + 1], faces[i + 2], STONE)
+
+
+## Las caras del casco convexo, las mismas con las que se choca.
+static func get_rock_faces() -> PackedVector3Array:
+	return _get_hull_faces(get_rock_points())
 
 
 ## Caras de un casco convexo pequeño, por fuerza bruta.

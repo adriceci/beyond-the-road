@@ -57,6 +57,29 @@ func test_c13_version_4_save_has_every_tree() -> void:
 	await _finish()
 
 
+## Una partida de la versión 5 no dice a qué altura se cortó: era siempre a 15 cm.
+func test_version_5_save_keeps_stumps_and_logs() -> void:
+	await _start()
+	await _change_forest()
+	var logs: int = _session.terrain.timber.logs.size()
+	var state: Dictionary = bytes_to_var(var_to_bytes(WorldSnapshot.capture(_session)))
+	for entry: Dictionary in state["forest"]["changed"]:
+		entry.erase("cut_height")
+		entry.erase("hits")
+	for entry: Dictionary in state["forest"]["logs"]:
+		entry.erase("base_height")
+	check(not ForestSerializer.is_valid(state["forest"]), "le faltan datos")
+	check(SaveVersionMigrator.migrate(state, 5).is_empty(), "se actualiza")
+	check(WorldSnapshot.restore(_session, state).is_empty(), "se restaura")
+	var stumps: int = 0
+	for obstacle: Obstacle in _session.terrain.obstacles.obstacles:
+		if obstacle.state == Obstacle.State.STUMP:
+			stumps += 1
+			check_near(obstacle.cut_height, 0.15, 0.001, "tocón bajo")
+	check(stumps == 2 and _session.terrain.timber.logs.size() == logs, "mismos tocones y troncos")
+	await _finish()
+
+
 func test_invalid_forest_is_rejected() -> void:
 	await _start()
 	var good: Dictionary = ForestSerializer.capture(_session.terrain)
@@ -84,8 +107,8 @@ func test_road_trunk_blocks_until_it_is_cut() -> void:
 	while cuts < 6:
 		var trunk: WoodLog = timber.logs.reduce(func(a: WoodLog, b: WoodLog) -> WoodLog:
 				return a if a.length > b.length else b)
-		var pieces: Array[WoodLog] = timber.cut(trunk, Vector3(6, 0, -18))
-		var piece: WoodLog = pieces[0] if pieces[0].length < pieces[1].length else pieces[1]
+		var pieces: Array[WoodLog] = timber.cut(trunk, _get_right_end(trunk, 0.36))
+		var piece: WoodLog = pieces[0] if pieces[0].position.x > pieces[1].position.x else pieces[1]
 		check(piece.mass <= LogCarrier.MAX_MASS_KG, "trozo de %.0f kg" % piece.mass)
 		timber.logs.erase(piece)
 		piece.free()
@@ -192,15 +215,28 @@ func _change_forest() -> void:
 			func(obstacle: Obstacle) -> bool: return obstacle.is_tree())
 	var rocks: Array[Obstacle] = terrain.obstacles.obstacles.filter(
 			func(obstacle: Obstacle) -> bool: return not obstacle.is_tree())
-	terrain.timber.fell(trees[70], Vector2.RIGHT)
+	terrain.timber.fell(trees[70], Vector2.RIGHT, 0.9)
 	var fallen: WoodLog = terrain.timber.fell(trees[90], Vector2.LEFT)
 	await _wait(400)
 	check(terrain.timber.cut(fallen, fallen.position).size() == 2, "cortar")
-	check(terrain.hit_rock(rocks[0], 0.3, 2).ok, "golpear")
-	check(terrain.hit_rock(rocks[1], 1.0, 2).ok, "romper")
+	check(_hit(rocks[0], 0.3).ok, "golpear")
+	check(_hit(rocks[1], 1.0).ok, "romper")
 	await _wait(500)
 	for wood: WoodLog in terrain.timber.logs:
 		check(wood.sleeping or wood.stuck, "todo quieto antes de guardar")
+
+
+func _hit(rock: Obstacle, amount: float) -> MutationResult:
+	var top: Vector3 = _session.terrain.get_obstacle_ground(rock) + Vector3.UP * 2.0
+	return _session.terrain.hit_rock(rock, _session.terrain.intersect_rock(rock, top, Vector3.DOWN)["position"],
+			0.22, amount, 2)
+
+
+## Punto a una distancia del extremo derecho de un tronco.
+func _get_right_end(wood: WoodLog, distance: float) -> Vector3:
+	var ends: PackedVector3Array = wood.get_ends()
+	var right: Vector3 = ends[0] if ends[0].x > ends[1].x else ends[1]
+	return right + (wood.position - right).normalized() * distance
 
 
 func _start() -> void:

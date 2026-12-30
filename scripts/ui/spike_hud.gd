@@ -43,6 +43,8 @@ func _get_status_lines() -> PackedStringArray:
 		if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
 			lines.append("Roca de %.0f kg: rota al %d %%" % [
 				tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)])
+		if tools.current.action == ToolDefinition.Action.SAW:
+			_append_cut(lines, tools)
 		if session.carrier.is_holding():
 			lines.append("Arrastrando: tronco de %.0f kg (X suelta)" % session.carrier.held.mass)
 		if tools.is_using():
@@ -62,6 +64,19 @@ func _get_status_lines() -> PackedStringArray:
 	if session.mode == SpikeSession.Mode.WALKING and session.get_carried_materials().size() > 1:
 		lines.append("Elegido: %s (Q cambia)" % session.get_material_name(session.get_selected_material()))
 	return lines
+
+
+## Qué quedará si se corta por la línea, para saber si se podrá arrastrar.
+func _append_cut(lines: PackedStringArray, tools: ToolController) -> void:
+	if is_instance_valid(tools.aimed_log):
+		var wood: WoodLog = tools.aimed_log
+		if Timber.can_cut(wood):
+			var first: float = wood.mass * tools.aimed_along / wood.length
+			lines.append("Corte: trozos de %.0f y %.0f kg (se arrastran hasta %.0f kg)" % [
+				first, wood.mass - first, LogCarrier.MAX_MASS_KG])
+	elif tools.aimed_obstacle != null:
+		lines.append("Corte a %.0f cm del suelo%s" % [tools.aimed_along * 100.0,
+			": el tocón cortará el paso" if tools.aimed_along > Obstacle.PASSABLE_STUMP_M else ""])
 
 
 ## Una línea con lo que lleva el contenedor. Si está vacío no se muestra.

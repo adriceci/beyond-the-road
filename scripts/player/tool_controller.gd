@@ -11,13 +11,14 @@ const MAX_DISTANCE_M: float = 2.5
 const AIM_RAY_LENGTH: float = 30.0
 const TERRAIN_MASK: int = 1
 const VEHICLE_MASK: int = 2
-## Árboles, rocas y madera suelta.
-const OBJECT_MASK: int = 24
 ## Alcance hasta un árbol, un tronco o una roca.
 const OBJECT_REACH_M: float = 2.2
-## Si no se apunta a ninguno, se elige el que esté así de cerca del punto señalado.
-const OBJECT_SNAP_M: float = 0.8
-const RING_POINTS: int = 32
+## Si el cursor no toca ninguno, se elige el que pase así de cerca.
+const OBJECT_SNAP_M: float = 0.3
+## Cuánto pesa pasar de largo frente a estar más lejos.
+const MISS_WEIGHT: float = 10.0
+## Lo que sobresale la línea de corte a cada lado del tronco.
+const LINE_MARGIN_M: float = 0.12
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
@@ -25,7 +26,7 @@ const NO_TREE_MESSAGE: String = "Apunta a un árbol o a un tronco caído"
 const NO_ROCK_MESSAGE: String = "Apunta a una roca"
 ## Material en que se convierte una roca.
 const RUBBLE_ID: int = 2
-const SHORT_LOG_MESSAGE: String = "Este trozo ya es pequeño. Pulsa X para arrastrarlo"
+const SHORT_LOG_MESSAGE: String = "Este trozo ya es muy corto. Pulsa X para arrastrarlo"
 ## Tiempo de cortar un tronco caído respecto a talar un árbol.
 const LOG_CUT_TIME: float = 0.5
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
@@ -46,8 +47,11 @@ var has_target: bool = false
 ## Árbol o roca elegidos, si la herramienta actúa sobre ellos.
 var aimed_obstacle: Obstacle
 var aimed_log: WoodLog
-## Punto donde se cortaría.
+## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
+var aimed_normal: Vector3
+## Distancia del corte al suelo o a la base del tronco caído.
+var aimed_along: float
 ## Avance del uso en curso, de 0 a 1.
 var progress: float = 0.0
 var last_result: MutationResult
@@ -64,13 +68,12 @@ var _use_log: WoodLog
 var _use_duration: float = 1.0
 var _message: String = ""
 
-@onready var _ring: MeshInstance3D = $Ring
+@onready var _marker: ToolMarker = $Marker
 
 
 func _ready() -> void:
 	current = tools[0]
 	_used = current
-	_ring.mesh = ImmediateMesh.new()
 	set_active(false)
 
 
@@ -119,7 +122,8 @@ func _start(tool: ToolDefinition) -> void:
 	_use_target = aimed_point if tool.needs_object() else target
 	_use_obstacle = aimed_obstacle
 	_use_log = aimed_log
-	_use_duration = tool.duration * (LOG_CUT_TIME if aimed_log != null and tool.needs_object() else 1.0)
+	_use_duration = tool.duration * (LOG_CUT_TIME if tool.action == ToolDefinition.Action.SAW and (aimed_log != null
+			or aimed_obstacle.state == Obstacle.State.STUMP) else 1.0)
 	progress = 0.0
 	player.using_tool = true
 
@@ -136,7 +140,9 @@ func _physics_process(delta: float) -> void:
 		progress += delta / _use_duration
 		if progress >= 1.0:
 			_finish_use()
-	_draw_ring()
+			# Lo que se ha cortado ya no existe: se vuelve a apuntar.
+			_update_object()
+	_draw_marker()
 
 
 func _cancel() -> void:
@@ -183,15 +189,18 @@ func _work_object() -> MutationResult:
 	if _used.action == ToolDefinition.Action.BREAK:
 		if _use_obstacle == null:
 			return MutationResult.failure(NO_ROCK_MESSAGE)
-		return terrain.hit_rock(_use_obstacle, _used.strength, RUBBLE_ID)
+		return terrain.hit_rock(_use_obstacle, _use_target, _used.radius, _used.strength, RUBBLE_ID)
 	if is_instance_valid(_use_log):
-		if terrain.timber.cut(_use_log, _use_target).is_empty():
+		if terrain.timber.cut(_use_log, aimed_point).is_empty():
 			return MutationResult.failure(SHORT_LOG_MESSAGE)
 		return _succeed()
-	if _use_obstacle == null or _use_obstacle.state != Obstacle.State.INTACT:
+	if _use_obstacle == null:
 		return MutationResult.failure(NO_TREE_MESSAGE)
-	var feet := Vector2(player.global_position.x, player.global_position.z)
-	terrain.timber.fell(_use_obstacle, _use_obstacle.position - feet)
+	var away: Vector2 = _use_obstacle.position - _flatten(player.global_position)
+	if _use_obstacle.is_standing_tree():
+		terrain.timber.fell(_use_obstacle, away, aimed_along)
+	elif terrain.timber.lower_stump(_use_obstacle, away, aimed_along) == null:
+		return MutationResult.failure(NO_TREE_MESSAGE)
 	return _succeed()
 
 
@@ -272,68 +281,148 @@ func _update_target() -> void:
 	has_target = above.is_empty()
 
 
-## Busca lo que se quiere cortar: lo que está en el centro de la pantalla o, si no hay
-## nada, lo más cercano al punto del suelo señalado.
+## Busca lo que se quiere cortar o picar y el punto exacto: el que está bajo el cursor.
 func _update_object() -> void:
 	aimed_obstacle = null
 	aimed_log = null
 	if not current.needs_object() or terrain.timber == null:
 		return
-	var feet: Vector3 = player.global_position
-	var from: Vector3 = player.camera.global_position
 	var forward: Vector3 = -player.camera.global_basis.z
-	# Desde la altura del personaje: lo que queda entre él y la cámara no cuenta.
-	from += forward * maxf((feet - from).dot(forward), 0.0)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(
-			PhysicsRayQueryParameters3D.create(from, from + forward * AIM_RAY_LENGTH, OBJECT_MASK))
-	var point: Vector3 = target
-	var reach: float = OBJECT_SNAP_M
-	if not hit.is_empty() and Vector2(hit["position"].x - feet.x, hit["position"].z - feet.z).length() <= OBJECT_REACH_M:
-		point = hit["position"]
-		reach = 0.3
-	var place := Vector2(point.x, point.z)
+	var from: Vector3 = player.camera.global_position
+	# Lo que queda entre la cámara y el personaje no cuenta.
+	var chest: Vector3 = player.global_position + Vector3.UP
+	from += forward * maxf((chest - from).dot(forward), 0.0)
 	if current.action == ToolDefinition.Action.BREAK:
-		aimed_obstacle = _find_obstacle(place, reach)
-	elif not hit.is_empty() and reach < OBJECT_SNAP_M and hit["collider"] is WoodLog:
-		aimed_log = hit["collider"]
+		_aim_at_rock(from, forward)
 	else:
-		aimed_obstacle = _find_obstacle(place, reach)
-		var near: float = reach if aimed_obstacle == null \
-				else aimed_obstacle.position.distance_to(place) - aimed_obstacle.radius
-		aimed_log = terrain.timber.find_nearest(place, near)
-	if aimed_log != null:
-		aimed_obstacle = null
-		var ends: PackedVector3Array = aimed_log.get_ends()
-		aimed_point = Geometry3D.get_closest_point_to_segment(point, ends[0], ends[1])
-	if aimed_obstacle != null:
-		aimed_point = Vector3(aimed_obstacle.position.x, 0.0, aimed_obstacle.position.y)
-		aimed_point.y = terrain.service.get_surface_sample(aimed_point).height
+		_aim_at_wood(from, forward)
 
 
-func _find_obstacle(place: Vector2, reach: float) -> Obstacle:
-	var found: Obstacle = terrain.obstacles.find_nearest(place, reach, true)
-	var wants_tree: bool = current.action == ToolDefinition.Action.SAW
-	return found if found != null and found.is_tree() == wants_tree else null
+func _aim_at_rock(from: Vector3, forward: Vector3) -> void:
+	var best: float = INF
+	for rock: Obstacle in terrain.obstacles.obstacles:
+		if rock.is_tree() or rock.state != Obstacle.State.INTACT or not _is_near(rock.position, rock.radius):
+			continue
+		var middle: Vector3 = terrain.get_obstacle_ground(rock) + RockModel.CENTER * rock.scale
+		var hit: Dictionary = terrain.intersect_rock(rock, from, forward)
+		var miss: float = 0.0
+		if hit.is_empty():
+			# Si pasa rozando, o por un hueco ya abierto, vale la superficie más cercana.
+			var near: Vector3 = from + forward * maxf((middle - from).dot(forward), 0.0)
+			miss = near.distance_to(middle) - rock.radius
+			var way: Vector3 = near.direction_to(middle)
+			hit = terrain.intersect_rock(rock, middle - way * rock.scale * 2.0, way)
+		if hit.is_empty() or miss > OBJECT_SNAP_M:
+			continue
+		var score: float = from.distance_to(hit["position"]) + maxf(miss, 0.0) * MISS_WEIGHT
+		if score < best:
+			best = score
+			aimed_obstacle = rock
+			aimed_point = hit["position"]
+			aimed_normal = hit["normal"]
 
 
-func _draw_ring() -> void:
-	var mesh: ImmediateMesh = _ring.mesh
-	mesh.clear_surfaces()
-	var on_object: bool = current.needs_object()
-	var found: bool = aimed_obstacle != null or aimed_log != null
-	var center: Vector3 = _use_target if _using else (aimed_point if on_object and found else target)
-	var radius: float = _used.radius if _using else current.radius
-	var allowed: bool = _using or (on_object and found) or (not on_object and has_target and terrain.deformation.get_place_problem(
-			Vector2(center.x, center.z), radius).is_empty())
-	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	for i: int in RING_POINTS + 1:
-		var angle: float = TAU * i / RING_POINTS
-		var point: Vector3 = center + Vector3(cos(angle), 0.0, sin(angle)) * radius
-		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
-		point.y = (surface.height if surface != null else center.y) + 0.03
-		mesh.surface_set_color(VALID_COLOR if allowed else BLOCKED_COLOR)
-		mesh.surface_add_vertex(point)
-	mesh.surface_end()
+func _aim_at_wood(from: Vector3, forward: Vector3) -> void:
+	var best: float = INF
+	for obstacle: Obstacle in terrain.obstacles.obstacles:
+		if not obstacle.is_tree() or not _is_near(obstacle.position, obstacle.radius) \
+				or not (obstacle.is_standing_tree() or Timber.can_lower(obstacle)):
+			continue
+		var ground: Vector3 = terrain.get_obstacle_ground(obstacle)
+		var top: float = Timber.TREE_LENGTH_M * obstacle.scale if obstacle.is_standing_tree() \
+				else obstacle.cut_height
+		var aim: Vector2 = _aim_at_cylinder(from, forward, ground, Vector3.UP, top, obstacle.radius)
+		if aim.y < best:
+			best = aim.y
+			aimed_obstacle = obstacle
+			var highest: float = Forest.MAX_CUT_HEIGHT_M if obstacle.is_standing_tree() \
+					else obstacle.cut_height - Timber.MIN_PIECE_M
+			aimed_along = clampf(aim.x, Forest.STUMP_HEIGHT_M, highest)
+			aimed_point = ground + Vector3.UP * aimed_along
+	for wood: WoodLog in terrain.timber.logs:
+		var base: Vector3 = wood.get_ends()[0]
+		var axis: Vector3 = wood.global_basis.y
+		var aim: Vector2 = _aim_at_cylinder(from, forward, base, axis, wood.length, wood.radius)
+		if aim.y < best and _is_near(_flatten(base + axis * aim.x), wood.radius):
+			best = aim.y
+			aimed_obstacle = null
+			aimed_log = wood
+			aimed_along = Timber.get_cut_length(wood, aim.x) if Timber.can_cut(wood) else wood.length * 0.5
+			aimed_point = base + axis * aimed_along
+
+
+## Dónde encuentra un rayo a un cilindro. X es la distancia desde la base a lo largo del
+## eje; Y, lo bueno que es el acierto: menos es mejor, e INF si pasa lejos.
+static func _aim_at_cylinder(from: Vector3, direction: Vector3, base: Vector3, axis: Vector3,
+		length: float, radius: float) -> Vector2:
+	var offset: Vector3 = from - base
+	var start: float = offset.dot(axis)
+	var slope: float = direction.dot(axis)
+	var flat: Vector3 = direction - axis * slope
+	var side: Vector3 = offset - axis * start
+	var a: float = flat.length_squared()
+	if a < 1e-6:
+		return Vector2(0.0, INF)
+	var middle: float = -side.dot(flat) / a
+	var inside: float = side.dot(flat) * side.dot(flat) - a * (side.length_squared() - radius * radius)
+	var half: float = sqrt(maxf(inside, 0.0)) / a
+	var enter: float = start + slope * (middle - half)
+	var leave: float = start + slope * (middle + half)
+	# Por encima o por debajo de los extremos.
+	var miss: float = maxf(maxf(minf(enter, leave) - length, -maxf(enter, leave)), 0.0)
+	if inside < 0.0:
+		miss += (side + flat * middle).length() - radius
+	if middle - half < 0.0 or miss > OBJECT_SNAP_M:
+		return Vector2(0.0, INF)
+	return Vector2(clampf(enter, 0.0, length), middle - half + miss * MISS_WEIGHT)
+
+
+func _is_near(point: Vector2, radius: float) -> bool:
+	return _flatten(player.global_position).distance_to(point) - radius <= OBJECT_REACH_M
+
+
+static func _flatten(point: Vector3) -> Vector2:
+	return Vector2(point.x, point.z)
+
+
+## Enseña dónde actuará: un círculo en el suelo, un círculo pequeño sobre la roca o una
+## línea que cruza el tronco justo por donde se cortará.
+func _draw_marker() -> void:
+	var tool: ToolDefinition = _used if _using else current
+	var eye: Vector3 = player.camera.global_position
+	var center: Vector3 = _use_target if _using else target
+	if not tool.needs_object():
+		var allowed: bool = _using or (has_target and terrain.deformation.get_place_problem(
+				_flatten(center), tool.radius).is_empty())
+		_marker.draw_on_ground(center, tool.radius, terrain.service,
+				VALID_COLOR if allowed else BLOCKED_COLOR, eye)
+		return
+	var found: bool = aimed_obstacle != null or is_instance_valid(aimed_log)
+	if tool.action == ToolDefinition.Action.BREAK:
+		if found:
+			_marker.draw_circle(aimed_point, aimed_normal, tool.radius, VALID_COLOR, eye)
+		else:
+			_marker.draw_on_ground(target, tool.radius, terrain.service, BLOCKED_COLOR, eye)
+		return
+	if not found:
+		var right: Vector3 = player.camera.global_basis.x * tool.radius
+		_marker.draw_line(target - right + Vector3.UP * 0.03, target + right + Vector3.UP * 0.03,
+				BLOCKED_COLOR, eye)
+		return
+	var axis: Vector3 = Vector3.UP
+	var radius: float = 0.0
+	if is_instance_valid(aimed_log):
+		axis = aimed_log.global_basis.y
+		radius = aimed_log.radius
+		# Un tronco puede moverse mientras se corta.
+		aimed_point = aimed_log.get_ends()[0] + axis * aimed_along
+	else:
+		radius = aimed_obstacle.radius
+	var toward: Vector3 = (eye - aimed_point).slide(axis).normalized()
+	var across: Vector3 = axis.cross(toward) * (radius + LINE_MARGIN_M)
+	var front: Vector3 = aimed_point + toward * radius
+	var valid: bool = aimed_log == null or Timber.can_cut(aimed_log)
+	_marker.draw_line(front - across, front + across, VALID_COLOR if valid else BLOCKED_COLOR, eye)
 
 
 func _set_message(text: String) -> void:
