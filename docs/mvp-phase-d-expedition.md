@@ -79,7 +79,7 @@ Sigue la regla del [HUD](hud.md): solo lo que sirve para decidir.
 
 - **Una línea con el encargo:** qué hay que hacer y a qué distancia está el destino.
 - **Una marca en el borde de la pantalla** hacia el destino, que desaparece al mirarlo de cerca.
-- El dinero solo aparece en el tablón y al cobrar.
+- El dinero disponible se ve en todo momento, arriba a la derecha. Lo pidió el usuario al probar D5.
 - Sin minimapa: el camino tiene que leerse en el propio terreno.
 
 ### 3.5 Medidas del camino (D1 y D2)

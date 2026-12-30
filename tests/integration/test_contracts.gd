@@ -36,11 +36,21 @@ func test_d06_first_contract() -> void:
 	check(_objective() == "Mira el tablón del refugio", _objective())
 	await _tap("interact")
 	check(_buttons() == PackedStringArray(["Terminar y cobrar 150 €", "Cerrar"]), "%s" % _buttons())
+	_check_money("0 €", "en el tablón")
 	_press(0)
 	await _wait(3)
 	check(_session.contracts.get_state(_session.contracts.contracts[0]) == ContractBook.State.DONE, "hecho")
 	check(_session.contracts.money == 150 and not _session.collect_payment() and _session.contracts.money == 150,
 			"se cobra una vez")
+	_check_money("150 €", "a pie")
+	_session.menu.open(false)
+	await _wait(2)
+	_check_money("150 €", "en el menú de pausa")
+	_session.menu.close()
+	for mode: SpikeSession.Mode in [SpikeSession.Mode.OBSERVING, SpikeSession.Mode.DRIVING]:
+		_session.set_mode(mode)
+		await _wait(2)
+		_check_money("150 €", "en el modo %d" % mode)
 	check(_session.get_destination() == _cabin, "toca volver a por el siguiente")
 	await _close()
 
@@ -283,7 +293,14 @@ func test_testing_ground_has_no_contracts() -> void:
 	tree.root.add_child(_session)
 	await _wait(10)
 	check(_session.get_destination() == null and not _shown("%Contract"), "la zona de pruebas sigue igual")
+	check(not (_session.hud.get_node("Money") as MoneyView).visible, "ni dinero")
 	await _close()
+
+
+func _check_money(text: String, place: String) -> void:
+	var view: MoneyView = _session.hud.get_node("Money")
+	var label: Label = view.get_node("%Amount")
+	check(view.visible and label.is_visible_in_tree() and label.text == text, "dinero %s: %s" % [place, label.text])
 
 
 ## Con los primeros encargos hechos, a pie ante el tablón de la cabaña.

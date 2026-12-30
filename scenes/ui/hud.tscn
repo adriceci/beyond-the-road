@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
@@ -7,9 +7,32 @@
 [ext_resource type="Script" path="res://scripts/ui/wheel_gauge.gd" id="5_gauge"]
 [ext_resource type="Script" path="res://scripts/ui/work_ring.gd" id="6_ring"]
 [ext_resource type="Script" path="res://scripts/ui/destination_mark.gd" id="7_mark"]
+[ext_resource type="Script" path="res://scripts/ui/money_view.gd" id="8_money"]
 
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
+
+[node name="Money" type="CanvasLayer" parent="." node_paths=PackedStringArray("hud")]
+process_mode = 3
+layer = 11
+script = ExtResource("8_money")
+hud = NodePath("..")
+
+[node name="Amount" type="Label" parent="Money"]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -28.0
+offset_top = 28.0
+offset_right = -28.0
+offset_bottom = 28.0
+grow_horizontal = 0
+mouse_filter = 2
+theme = ExtResource("2_theme")
+theme_type_variation = &"Notice"
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 2
 
 [node name="Screen" type="Control" parent="."]
 layout_mode = 3
@@ -72,9 +95,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -28.0
-offset_top = 28.0
+offset_top = 78.0
 offset_right = -28.0
-offset_bottom = 28.0
+offset_bottom = 78.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 8

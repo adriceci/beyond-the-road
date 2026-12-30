@@ -16,7 +16,6 @@ const STATE_NAMES: Dictionary[ContractBook.State, String] = {
 }
 
 @onready var _title: Label = %Title
-@onready var _money: Label = %Money
 @onready var _rows: VBoxContainer = %Rows
 @onready var _answers: VBoxContainer = %Answers
 
@@ -36,7 +35,6 @@ func open(place: Place, session: SpikeSession) -> void:
 	HudStyle.clear(_answers)
 	_title.text = "Encargos %s" % place.get_name_with_of() if place.gives_contracts \
 			else "Entregas en %s" % place.display_name
-	_money.text = "Tienes %d €" % book.money
 	if place.gives_contracts:
 		for contract: ContractDefinition in book.contracts:
 			_add_contract(contract, book.get_state(contract))
