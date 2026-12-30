@@ -24,6 +24,9 @@ var layer_material: PackedInt32Array
 var layer_mass: PackedFloat64Array
 var layer_compaction: PackedFloat32Array
 var layer_moisture: PackedFloat32Array
+## Cuánta hierba hay, de 0 a 255. No se deduce del suelo: rodar sobre tierra firme no
+## la deforma, pero sí aplasta la hierba.
+var grass: PackedByteArray
 
 ## Cachés derivadas de los campos anteriores, por muestra.
 ## Altura de la superficie, en metros.
@@ -58,6 +61,7 @@ func _init(id: Vector2i, samples_per_axis: int, spacing: float) -> void:
 	layer_mass.resize(count * TerrainColumn.MAX_LAYERS)
 	layer_compaction.resize(count * TerrainColumn.MAX_LAYERS)
 	layer_moisture.resize(count * TerrainColumn.MAX_LAYERS)
+	grass.resize(count)
 	heights.resize(count)
 	surface_material.resize(count)
 	surface_moisture.resize(count)
@@ -138,6 +142,21 @@ func write_column(index: int, column: TerrainColumn) -> void:
 		# cargar da exactamente el mismo resultado.
 		layer.compaction = layer_compaction[slot + i]
 	_update_caches(index, column)
+
+
+## La hierba no asoma por encima del material suelto ni crece en otro que no sea el suyo.
+## Devuelve true si ha cambiado.
+func bury_grass(index: int, grass_material: int) -> bool:
+	if grass[index] == 0:
+		return false
+	var room: float = 1.0 - minf(loose_depth[index] / COVER_M, 1.0)
+	if surface_material[index] != grass_material:
+		room = minf(room, 1.0 - surface_cover[index])
+	var limit: int = roundi(room * 255.0)
+	if grass[index] <= limit:
+		return false
+	grass[index] = limit
+	return true
 
 
 ## Comprueba todas las muestras y recalcula sus cachés, por ejemplo al cargar una

@@ -39,8 +39,8 @@ func _run() -> void:
 	var terrain: TerrainWorld = _session.terrain
 	var data: TerrainChunkData = terrain.service.get_chunk_data(Vector2i.ZERO)
 	var samples: int = data.heights.size()
-	# Roca, cuatro capas (id, masa, compactación y humedad) y nueve cachés.
-	var bytes: int = samples * (4 + 4 * (4 + 8 + 4 + 4) + 9 * 4)
+	# Roca, hierba, cuatro capas (id, masa, compactación y humedad) y nueve cachés.
+	var bytes: int = samples * (4 + 1 + 4 * (4 + 8 + 4 + 4) + 9 * 4)
 	print("\n| Dato | Valor |\n|---|---|")
 	print("| Actualizaciones por segundo al conducir | %.0f |" % (_apply_ms.size() / DRIVE_SECONDS))
 	print("| Chunks | %d de %.0f m, %d x %d muestras |" % [

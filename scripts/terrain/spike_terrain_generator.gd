@@ -3,6 +3,9 @@ extends Resource
 ## Estado inicial del terreno de prueba. Depende solo de la posición en el mundo,
 ## de modo que los chunks vecinos coinciden en el borde.
 
+## Diferencia de grosor por debajo de la cual se considera que nadie ha tocado el suelo.
+const UNTOUCHED_M: float = 0.005
+
 @export var material: MaterialDefinition
 ## Desnivel a lo largo del eje Z, en metros por metro.
 @export_range(-0.3, 0.3, 0.005) var slope: float = 0.03
@@ -25,6 +28,10 @@ extends Resource
 @export_group("Resto del terreno")
 @export_range(0.0, 1.0, 0.01) var ground_moisture: float = 0.15
 @export_range(0.0, 1.0, 0.01) var ground_compaction: float = 0.55
+
+@export_group("Hierba")
+## Hierba fuera del camino, de 0 a 1. Con 0 no hay.
+@export_range(0.0, 1.0, 0.01) var grass_cover: float = 0.0
 
 @export_group("Derrumbe de grava")
 ## Sin material no hay derrumbe. Está al pie de una ladera.
@@ -55,7 +62,22 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 		if gravel > 0.0:
 			column.add_loose(landslide_material, gravel * area * landslide_material.loose_density, 0.1)
 		data.write_column(i, column)
+		data.grass[i] = roundi(_get_grass(point, lane, mud) * 255.0)
+		data.bury_grass(i, material.material_id)
 	return data
+
+
+## Pone hierba en un terreno guardado antes de que existiera. Solo donde el suelo sigue
+## como al principio.
+func plant_grass(data: TerrainChunkData) -> void:
+	data.grass.resize(data.heights.size())
+	for i: int in data.heights.size():
+		var grid: Vector2i = data.chunk_id * (data.resolution - 1) + data.get_sample_coords(i)
+		var point: Vector2 = Vector2(grid) * data.sample_spacing - Vector2.ONE * data.get_size() * 0.5
+		var untouched: bool = absf(data.heights[i] - data.bedrock[i] - soil_depth) < UNTOUCHED_M
+		data.grass[i] = roundi(_get_grass(point, _get_lane(point.x), _get_mud(point)) * 255.0) \
+				if untouched else 0
+		data.bury_grass(i, material.material_id)
 
 
 ## Altura inicial de la superficie. point es la posición (X, Z) en el mundo.
@@ -81,6 +103,15 @@ func _get_mud(point: Vector2) -> float:
 		distance += 0.08 * sin(point.x * 1.9 + stretch.x) + 0.06 * sin(point.x * 4.3 - point.y * 2.1)
 		mud = maxf(mud, 1.0 - smoothstep(0.75, 1.1, distance))
 	return mud
+
+
+## Hierba inicial, de 0 a 1: menos en los bordes del camino y con claros irregulares.
+func _get_grass(point: Vector2, lane: float, mud: float) -> float:
+	if grass_cover <= 0.0:
+		return 0.0
+	var patches: float = 0.8 + 0.2 * sin(point.x * 1.3 + sin(point.y * 0.9) * 2.0) \
+			* sin(point.y * 1.1 + sin(point.x * 0.7) * 2.0)
+	return clampf(grass_cover * patches * (1.0 - lane) * (1.0 - smoothstep(0.0, 0.3, mud)), 0.0, 1.0)
 
 
 func _get_hill_height(point: Vector2) -> float:

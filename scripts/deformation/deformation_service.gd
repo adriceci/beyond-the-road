@@ -20,6 +20,15 @@ const PLASTIC_LIMIT: float = 0.3
 const MIN_SLIP_M: float = 0.002
 ## Desnivel entre cordón y surco a partir del cual el material vuelve a caer dentro.
 const MAX_RUT_DEPTH_M: float = 0.45
+## Hierba que quita el paso de una rueda. Cada pasada del vehículo son dos ruedas, así
+## que desaparece a la tercera.
+const GRASS_WEAR_PER_PASS: float = 0.17
+## Hierba que arranca cada metro de patinazo.
+const GRASS_WEAR_PER_SLIP_M: float = 2.0
+## Hierba que quita un golpe del compactador en su centro.
+const GRASS_WEAR_COMPACTOR: float = 0.4
+## Al excavar o nivelar solo queda hierba en el borde mismo de la zona.
+const GRASS_WEAR_DIGGING: float = 8.0
 
 var _terrain: TerrainService
 
@@ -67,6 +76,7 @@ func excavate(center: Vector2, radius: float, mass: float) -> MutationResult:
 	var result: MutationResult = _terrain.apply_mutation(mutation)
 	if result.ok:
 		result.moisture = clampf(moisture_mass / mass, 0.0, 1.0)
+		_wear_grass(mutation.columns, center, radius, GRASS_WEAR_DIGGING)
 	return result
 
 
@@ -161,7 +171,10 @@ func level(center: Vector2, radius: float, strength: float) -> MutationResult:
 		if excesses[i] < 0.0:
 			mutation.columns[i].add_loose(material, moved * -excesses[i] / room_total,
 					clampf(moisture_mass / moved, 0.0, 1.0))
-	return _terrain.apply_mutation(mutation)
+	var result: MutationResult = _terrain.apply_mutation(mutation)
+	if result.ok:
+		_wear_grass(mutation.columns, center, radius, GRASS_WEAR_DIGGING)
+	return result
 
 
 ## Apisona un círculo: asienta lo suelto y compacta lo firme. El efecto se reduce en
@@ -185,7 +198,10 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 			var compaction: float = _get_firm_compaction(column, i)
 			column.compact_layer(i, layer_effect, maxf(compaction,
 					lerpf(compaction, TOOL_MAX_COMPACTION, layer_effect * 0.5)))
-	return _terrain.apply_mutation(mutation)
+	var result: MutationResult = _terrain.apply_mutation(mutation)
+	if result.ok:
+		_wear_grass(mutation.columns, center, radius, GRASS_WEAR_COMPACTOR * minf(strength, 1.0))
+	return result
 
 
 ## Paso de una rueda. Comprime el suelo hasta que aguanta la presión y desplaza
@@ -197,14 +213,13 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 	var reach := Vector2(half_width + RIM_WIDTH_M, half_length + spacing)
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.WHEEL)
 	var side := Vector2(-contact.forward.y, contact.forward.x)
+	var grass_wear: float = contact.passes * GRASS_WEAR_PER_PASS \
+			+ contact.slip_distance * GRASS_WEAR_PER_SLIP_M
 
 	var rut: Array[TerrainColumn] = []
 	var rut_weights := PackedFloat64Array()
-	# De los cordones basta la altura mientras no reciban material.
-	var rim: Array[Vector2i] = []
-	var rim_weights := PackedFloat64Array()
-	var rim_total: float = 0.0
-	var rim_height: float = 0.0
+	var beside: Array[Vector2i] = []
+	var beside_weights := PackedFloat64Array()
 	for grid: Vector2i in _terrain.get_grids_in_box(contact.center, contact.forward, reach):
 		var offset: Vector2 = _terrain.grid_to_world(grid) - contact.center
 		var across: float = absf(offset.dot(side))
@@ -213,6 +228,8 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 			continue
 		var inside: float = _get_coverage(across, half_width, spacing) * along
 		if inside > 0.0:
+			# También en suelo firme: la hierba se aplasta aunque la tierra no ceda.
+			_terrain.wear_grass(grid, grass_wear * inside)
 			# Rodar por suelo firme no lo cambia, así que no se lee ni se rehace.
 			if contact.slip_distance < MIN_SLIP_M \
 					and _terrain.is_firm(grid, contact.pressure_kpa, PLASTIC_LIMIT):
@@ -222,13 +239,24 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 				rut.append(column)
 				rut_weights.append(inside)
 		elif across < reach.x:
-			var weight: float = sin(PI * (across - half_width) / RIM_WIDTH_M) * along
-			var height: float = _terrain.get_grid_height(grid)
-			if weight > 0.0 and not is_nan(height):
-				rim.append(grid)
-				rim_weights.append(weight)
-				rim_total += weight
-				rim_height += weight * height
+			beside.append(grid)
+			beside_weights.append(sin(PI * (across - half_width) / RIM_WIDTH_M) * along)
+	if rut.is_empty():
+		return MutationResult.failure("El suelo aguanta")
+
+	# De los cordones basta la altura mientras no reciban material.
+	var rim: Array[Vector2i] = []
+	var rim_weights := PackedFloat64Array()
+	var rim_total: float = 0.0
+	var rim_height: float = 0.0
+	for i: int in beside.size():
+		var weight: float = beside_weights[i]
+		var height: float = _terrain.get_grid_height(beside[i])
+		if weight > 0.0 and not is_nan(height):
+			rim.append(beside[i])
+			rim_weights.append(weight)
+			rim_total += weight
+			rim_height += weight * height
 
 	# Solo se desplaza un material, el que ocupa más huella.
 	var material: MaterialDefinition = _find_main_material(rut, rut_weights)
@@ -252,6 +280,14 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 					clampf(moisture_mass / moved, 0.0, 1.0))
 			mutation.columns.append(column)
 	return _terrain.apply_mutation(mutation)
+
+
+## amount es la hierba que se quita en el centro, de 0 a 1 o más; se reduce hacia el borde.
+func _wear_grass(columns: Array[TerrainColumn], center: Vector2, radius: float,
+		amount: float) -> void:
+	for column: TerrainColumn in columns:
+		_terrain.wear_grass(column.grid,
+				amount * get_falloff(_terrain.grid_to_world(column.grid), center, radius))
 
 
 ## Asienta cada capa hacia la compactación que soporta la presión que le llega.

@@ -28,12 +28,14 @@ func test_ut008_chunk_round_trip() -> void:
 	check(copy.layer_compaction == original.layer_compaction, "compactación")
 	check(copy.layer_moisture == original.layer_moisture, "humedad")
 	check(copy.loose_depth == original.loose_depth, "cachés")
+	check(copy.grass == original.grass, "hierba")
 
 
 func test_corrupt_chunk_is_rejected() -> void:
 	var data: TerrainChunkData = TerrainFixture.flat_generator().generate(Vector2i.ZERO, 9, 0.25)
 	for change: Array in [["layer_mass", PackedFloat64Array([1.0])], ["resolution", 10],
-			["layer_material", null], ["sample_spacing", -1.0]]:
+			["layer_material", null], ["sample_spacing", -1.0],
+			["grass", PackedByteArray([1])]]:
 		var source: Dictionary = TerrainChunkSerializer.to_dictionary(data)
 		source[change[0]] = change[1]
 		check(TerrainChunkSerializer.from_dictionary(source, TerrainFixture.PALETTE) == null,
@@ -50,6 +52,7 @@ func test_version_2_terrain_keeps_shape_and_mass() -> void:
 	var saved: Dictionary = bytes_to_var(file.get_buffer(file.get_length() - 4) \
 			.decompress(size, FileAccess.COMPRESSION_ZSTD))
 	check(SaveVersionMigrator.split_chunk_layers(saved["chunk"]), "se convierte")
+	saved["chunk"]["grass"] = PackedByteArray()
 	var data: TerrainChunkData = TerrainChunkSerializer.from_dictionary(saved["chunk"], TerrainFixture.PALETTE)
 	check(data != null, "se puede leer")
 	check(data.heights == saved["heights"], "alturas idénticas")

@@ -15,18 +15,22 @@ static func to_dictionary(data: TerrainChunkData) -> Dictionary:
 		"layer_mass": data.layer_mass,
 		"layer_compaction": data.layer_compaction,
 		"layer_moisture": data.layer_moisture,
+		"grass": data.grass,
 	}
 
 
-## Devuelve null si los datos no son coherentes.
-static func from_dictionary(source: Dictionary, palette: MaterialPalette) -> TerrainChunkData:
+## Devuelve null si los datos no son coherentes. Una partida antigua trae la hierba vacía:
+## la planta generator, si se indica.
+static func from_dictionary(source: Dictionary, palette: MaterialPalette,
+		generator: SpikeTerrainGenerator = null) -> TerrainChunkData:
 	if not (source.get("chunk_id") is Vector2i and source.get("resolution") is int
 			and source.get("sample_spacing") is float and source.get("revision") is int
 			and source.get("bedrock") is PackedFloat32Array
 			and source.get("layer_material") is PackedInt32Array
 			and source.get("layer_mass") is PackedFloat64Array
 			and source.get("layer_compaction") is PackedFloat32Array
-			and source.get("layer_moisture") is PackedFloat32Array):
+			and source.get("layer_moisture") is PackedFloat32Array
+			and source.get("grass") is PackedByteArray):
 		return null
 	var resolution: int = source["resolution"]
 	var spacing: float = source["sample_spacing"]
@@ -40,9 +44,16 @@ static func from_dictionary(source: Dictionary, palette: MaterialPalette) -> Ter
 	data.layer_mass = source["layer_mass"]
 	data.layer_compaction = source["layer_compaction"]
 	data.layer_moisture = source["layer_moisture"]
+	var needs_grass: bool = (source["grass"] as PackedByteArray).is_empty()
+	if not needs_grass:
+		data.grass = source["grass"]
 	var slots: int = count * TerrainColumn.MAX_LAYERS
 	if data.bedrock.size() != count or data.layer_material.size() != slots \
 			or data.layer_mass.size() != slots or data.layer_compaction.size() != slots \
-			or data.layer_moisture.size() != slots:
+			or data.layer_moisture.size() != slots or data.grass.size() != count:
 		return null
-	return data if data.rebuild_caches(palette.get_by_id()) else null
+	if not data.rebuild_caches(palette.get_by_id()):
+		return null
+	if needs_grass and generator != null:
+		generator.plant_grass(data)
+	return data

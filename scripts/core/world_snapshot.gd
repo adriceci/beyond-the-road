@@ -49,7 +49,8 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 	loaded.resize(saved_chunks.size())
 	TerrainWorld.run_parallel(saved_chunks.size(), func(i: int) -> void:
 		if saved_chunks[i] is Dictionary:
-			loaded[i] = TerrainChunkSerializer.from_dictionary(saved_chunks[i], terrain.palette))
+			loaded[i] = TerrainChunkSerializer.from_dictionary(
+					saved_chunks[i], terrain.palette, terrain.generator))
 	for data: TerrainChunkData in loaded:
 		if data == null:
 			return "El terreno guardado no es válido"
@@ -101,7 +102,8 @@ static func get_digest(state: Dictionary) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
 	for chunk: Dictionary in state["chunks"]:
-		for key: String in ["bedrock", "layer_material", "layer_mass", "layer_compaction", "layer_moisture"]:
+		for key: String in ["bedrock", "layer_material", "layer_mass", "layer_compaction", "layer_moisture",
+				"grass"]:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	return context.finish().hex_encode()

@@ -11,6 +11,8 @@ extends RefCounted
 
 ## Descuadre máximo admitido entre las columnas y mass_delta, en kg.
 const MASS_TOLERANCE_KG: float = 1e-6
+## Material en el que crece la hierba: la tierra.
+const GRASS_MATERIAL: int = 1
 
 var _chunks: Dictionary[Vector2i, TerrainChunkData] = {}
 var _materials: Dictionary[int, MaterialDefinition] = {}
@@ -22,6 +24,8 @@ var _next_sequence: int = 0
 ## Muestras globales modificadas desde la última recogida, por chunk. Incluye las
 ## que tocan el chunk desde fuera, porque afectan a sus normales.
 var _dirty: Dictionary[Vector2i, Array] = {}
+## Chunks en los que solo hay que volver a dibujar la hierba.
+var _dirty_grass: Dictionary[Vector2i, bool] = {}
 
 
 func _init(resolution: int, spacing: float, palette: MaterialPalette) -> void:
@@ -39,6 +43,7 @@ func add_chunk(data: TerrainChunkData) -> void:
 			"Chunk incompatible")
 	_chunks[data.chunk_id] = data
 	_mark_dirty(get_chunk_grid_rect(data.chunk_id))
+	_dirty_grass[data.chunk_id] = true
 
 
 ## Devuelve null si el chunk no está cargado.
@@ -156,13 +161,12 @@ func get_grids_in_box(center: Vector2, forward: Vector2,
 	var extent: Vector2 = side.abs() * half_size.x + forward.abs() * half_size.y
 	var first := Vector2i(world_to_grid(center - extent).ceil())
 	var last := Vector2i(world_to_grid(center + extent).floor())
+	var shift: Vector2 = Vector2.ONE * _chunk_size * 0.5
 	for z: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
-			var grid := Vector2i(x, z)
-			var offset: Vector2 = grid_to_world(grid) - center
-			if absf(offset.dot(side)) >= half_size.x or absf(offset.dot(forward)) >= half_size.y:
-				continue
-			result.append(grid)
+			var offset: Vector2 = Vector2(x, z) * _spacing - shift - center
+			if absf(offset.dot(side)) < half_size.x and absf(offset.dot(forward)) < half_size.y:
+				result.append(Vector2i(x, z))
 	return result
 
 
@@ -201,10 +205,9 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 	for column: TerrainColumn in mutation.columns:
 		if _is_on_border(column.grid):
 			for data: TerrainChunkData in _find_holders(column.grid):
-				data.write_column(_get_index(data, column.grid), column)
+				_write_column(data, column)
 		else:
-			var data: TerrainChunkData = _find_owner(column.grid)
-			data.write_column(_get_index(data, column.grid), column)
+			_write_column(_find_owner(column.grid), column)
 		region.position = region.position.min(column.grid)
 		last = last.max(column.grid)
 	region.end = last + Vector2i.ONE
@@ -216,6 +219,39 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 	result.mass_delta = mutation.mass_delta
 	result.material_id = mutation.material_id
 	_next_sequence += 1
+	return result
+
+
+## Hierba de una muestra global, de 0 a 1.
+func get_grass(grid: Vector2i) -> float:
+	var data: TerrainChunkData = _find_owner(grid)
+	return 0.0 if data == null else data.grass[_get_index(data, grid)] / 255.0
+
+
+## Quita hierba de una muestra global. amount va de 0 a 1. No cambia el suelo, así que no
+## obliga a rehacer la malla ni la colisión.
+func wear_grass(grid: Vector2i, amount: float) -> void:
+	var owner: TerrainChunkData = _find_owner(grid)
+	if owner == null:
+		return
+	var index: int = _get_index(owner, grid)
+	var current: int = owner.grass[index]
+	if current == 0 or amount <= 0.0:
+		return
+	var left: int = maxi(current - ceili(amount * 255.0), 0)
+	if not _is_on_border(grid):
+		owner.grass[index] = left
+		_dirty_grass[owner.chunk_id] = true
+		return
+	for data: TerrainChunkData in _find_holders(grid):
+		data.grass[_get_index(data, grid)] = left
+		_dirty_grass[data.chunk_id] = true
+
+
+## Entrega los chunks cuya hierba ha cambiado y los olvida.
+func take_dirty_grass() -> Array[Vector2i]:
+	var result: Array[Vector2i] = _dirty_grass.keys()
+	_dirty_grass.clear()
 	return result
 
 
@@ -246,6 +282,13 @@ func get_total_mass(material_id: int = 0) -> float:
 					if material_id == 0 or data.layer_material[i] == material_id:
 						total += data.layer_mass[i]
 	return total
+
+
+func _write_column(data: TerrainChunkData, column: TerrainColumn) -> void:
+	var index: int = _get_index(data, column.grid)
+	data.write_column(index, column)
+	if data.bury_grass(index, GRASS_MATERIAL):
+		_dirty_grass[data.chunk_id] = true
 
 
 func _mark_dirty(region: Rect2i) -> void:

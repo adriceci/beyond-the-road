@@ -49,6 +49,7 @@ ssao_intensity = 1.6
 script = ExtResource("5_generator")
 material = ExtResource("8_earth")
 mud_stretches = Array[Vector2]([Vector2(0, 5), Vector2(-14, 4)])
+grass_cover = 1.0
 landslide_material = ExtResource("21_gravel")
 
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial_1"]

@@ -3,7 +3,7 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-const CURRENT: int = 3
+const CURRENT: int = 4
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -16,6 +16,8 @@ static func migrate(state: Dictionary, version: int) -> String:
 	if version < 2:
 		_add_shovel(state)
 	if version < 3 and not _split_layers(state):
+		return "El terreno guardado no es válido"
+	if version < 4 and not _add_grass(state):
 		return "El terreno guardado no es válido"
 	return ""
 
@@ -35,6 +37,19 @@ static func _split_layers(state: Dictionary) -> bool:
 	for chunk: Variant in chunks:
 		if not chunk is Dictionary or not split_chunk_layers(chunk):
 			return false
+	return true
+
+
+## Versión 4: cada muestra guarda su hierba. Aquí solo se marca que falta, con una lista
+## vacía; WorldSnapshot la planta, porque depende del terreno inicial del mundo.
+static func _add_grass(state: Dictionary) -> bool:
+	var chunks: Variant = state.get("chunks")
+	if not chunks is Array:
+		return false
+	for chunk: Variant in chunks:
+		if not chunk is Dictionary:
+			return false
+		chunk["grass"] = PackedByteArray()
 	return true
 
 
