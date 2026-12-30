@@ -86,6 +86,7 @@ static func restore(session: SpikeSession, state: Dictionary) -> String:
 		return "El bosque guardado no es válido"
 
 	# A partir de aquí nada puede fallar.
+	session.tools.cancel_use()
 	session.wheel_deformation.clear()
 	for data: TerrainChunkData in chunks:
 		terrain.service.add_chunk(data)

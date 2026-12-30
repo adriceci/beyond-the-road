@@ -36,6 +36,8 @@ var _stumps: Dictionary[Obstacle, Array] = {}
 var _models: Dictionary[Obstacle, RockModel] = {}
 var _model_nodes: Dictionary[Obstacle, MeshInstance3D] = {}
 var _carved: Dictionary[Obstacle, int] = {}
+var _last_hit: Dictionary[Obstacle, Vector4] = {}
+var _cut_models: Dictionary[Obstacle, Array] = {}
 ## Para saber a qué punto de una roca se apunta.
 var _aim_meshes: Dictionary[Obstacle, TriangleMesh] = {}
 var _whole_rock: TriangleMesh
@@ -108,11 +110,31 @@ func refresh_obstacle(obstacle: Obstacle) -> void:
 	var lift: float = TRUNK_HEIGHT_M * 0.5 - BURIED_M if obstacle.is_tree() else 0.0
 	_shapes[obstacle.index].transform = Transform3D(turn, ground + Vector3.UP * lift)
 	_shapes[obstacle.index].disabled = not intact
+	refresh_cuts(obstacle)
 	for node: Node in _stumps.get(obstacle, []):
 		node.queue_free()
 	_stumps.erase(obstacle)
 	if obstacle.state == Obstacle.State.STUMP:
 		_add_stump(obstacle, ground)
+
+
+## Enseña los cortes a medias de un árbol o un tocón.
+func refresh_cuts(obstacle: Obstacle) -> void:
+	for node: Node in _cut_models.get(obstacle, []):
+		node.queue_free()
+	_cut_models.erase(obstacle)
+	if obstacle.cuts.is_empty():
+		return
+	var models: Array = []
+	for wood_cut: Vector3 in obstacle.cuts:
+		var model := MeshInstance3D.new()
+		model.mesh = ForestMeshes.build_kerf(obstacle.radius, wood_cut.y, wood_cut.z)
+		model.transform = Transform3D(Basis(Vector3.UP, obstacle.yaw),
+				get_ground(obstacle) + Vector3.UP * wood_cut.x)
+		model.material_override = _material
+		add_child(model)
+		models.append(model)
+	_cut_models[obstacle] = models
 
 
 ## Transform de una roca: de sus medidas a las del mundo.
@@ -153,12 +175,14 @@ func _refresh_rock(rock: Obstacle, damaged: bool) -> void:
 		_model_nodes[rock] = node
 		_carved[rock] = 0
 	_model_nodes[rock].transform = get_rock_transform(rock)
-	if _carved[rock] == rock.hits.size():
+	if _carved[rock] == rock.hits.size() and _last_hit[rock] == rock.hits[-1]:
 		return
-	for i: int in range(_carved[rock], rock.hits.size()):
+	# El último golpe puede haber crecido: se repite, que no quita nada de más.
+	for i: int in range(maxi(_carved[rock] - 1, 0), rock.hits.size()):
 		var hit: Vector4 = rock.hits[i]
 		_models[rock].carve(Vector3(hit.x, hit.y, hit.z), hit.w)
 	_carved[rock] = rock.hits.size()
+	_last_hit[rock] = rock.hits[-1]
 	var mesh: ArrayMesh = _models[rock].build_mesh()
 	_model_nodes[rock].mesh = mesh
 	_aim_meshes[rock] = mesh.generate_triangle_mesh()

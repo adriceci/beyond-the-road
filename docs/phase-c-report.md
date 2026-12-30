@@ -1,7 +1,7 @@
 # MVP, fase C — Informe
 
 **Fecha:** 30-12-2026  
-**Estado:** Corregida tras la primera evaluación manual; pendiente de la segunda  
+**Estado:** Corregida tras dos evaluaciones manuales; pendiente de la siguiente  
 **Relacionado con:** [especificación](mvp-phase-c-clearing.md), [ADR-0009](decisions/ADR-0009-clearing.md)
 
 ## Resultado
@@ -49,7 +49,7 @@ La mejora viene de calcular las huellas de las cuatro ruedas a la vez.
 
 ## Pruebas de aceptación
 
-129 pruebas automáticas, todas en verde.
+134 pruebas automáticas, todas en verde.
 
 | ID | Resultado |
 |---|---|
@@ -62,7 +62,7 @@ La mejora viene de calcular las huellas de las cuatro ruedas a la vez.
 | C-13 | Cumplida, también con la copia de una partida real |
 | C-14 | **Sin confirmar**, ver el apartado anterior |
 | C-15 | Cumplida. La reparación con grava da los mismos tiempos que en la fase A |
-| C-18, C-19 | Cumplidas |
+| C-18, C-19, C-20 | Cumplidas |
 | C-16, C-17 | Pendientes de la evaluación manual |
 
 ## Corregido en la primera evaluación
@@ -79,6 +79,10 @@ La mejora viene de calcular las huellas de las cuatro ruedas a la vez.
 - Talados a alturas de 0,6 a 1,6 m, los 180 abetos se paran en 5,6 s como máximo. 21 quedan apoyados en otro árbol.
 - El tronco de los árboles en pie se veía más fino que el tronco caído. Ahora miden lo mismo.
 - Un golpe de pico cuesta hasta 7 ms, una sola vez por golpe.
+
+## Corregido en la segunda evaluación
+
+**Las herramientas terminaban solas aunque se soltara el clic.** Ahora trabajan mientras se mantiene y, al soltarlo, se quedan a medias: el corte sin acabar, el hueco más pequeño o media palada. Los cortes a medias se ven, se guardan con la partida y se pueden continuar.
 
 ## Cambios respecto a la especificación
 

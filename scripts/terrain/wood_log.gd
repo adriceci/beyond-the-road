@@ -23,6 +23,11 @@ var radius: float
 var has_branches: bool
 ## Altura a la que estaba su base en el árbol, en metros. Coloca las ramas.
 var base_height: float
+## Cortes a medias, como en Obstacle, pero X es la distancia a la base.
+var cuts: PackedVector3Array = []:
+	set(value):
+		cuts = value
+		_show_cuts()
 ## Lo lleva el personaje, que decide su movimiento.
 var held: bool = false
 ## Encajado en el suelo: no se mueve hasta que se corta.
@@ -34,6 +39,8 @@ var stuck: bool = false:
 var _moving: float = 0.0
 var _resting: float = 0.0
 var _hold: int = 0
+var _material: Material
+var _cut_models: Array[MeshInstance3D] = []
 
 
 static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: float,
@@ -66,6 +73,7 @@ static func create(from_kind: Obstacle.Kind, from_scale: float, log_length: floa
 	model.position.y = -log_length * 0.5
 	model.material_override = material
 	result.add_child(model)
+	result._material = material
 	return result
 
 
@@ -130,6 +138,19 @@ func get_flat_distance(point: Vector2) -> float:
 	var ends: PackedVector3Array = get_ends()
 	return point.distance_to(Geometry2D.get_closest_point_to_segment(point,
 			Vector2(ends[0].x, ends[0].z), Vector2(ends[1].x, ends[1].z))) - radius
+
+
+func _show_cuts() -> void:
+	for model: MeshInstance3D in _cut_models:
+		model.queue_free()
+	_cut_models.clear()
+	for wood_cut: Vector3 in cuts:
+		var model := MeshInstance3D.new()
+		model.mesh = ForestMeshes.build_kerf(radius, wood_cut.y, wood_cut.z)
+		model.position.y = wood_cut.x - length * 0.5
+		model.material_override = _material
+		add_child(model)
+		_cut_models.append(model)
 
 
 func _on_sleeping_changed() -> void:

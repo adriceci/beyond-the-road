@@ -5,6 +5,9 @@ extends RefCounted
 const SIDES: int = 7
 ## Hasta dónde llega el tronco de un árbol en pie. Por encima lo tapa la copa.
 const TRUNK_TOP_M: float = 2.3
+const KERF_HEIGHT_M: float = 0.06
+## Lo que asoma la ranura, respecto al grosor del tronco.
+const KERF_SCALE: float = 1.04
 const BARK := Color(0.33, 0.23, 0.15)
 const CUT_WOOD := Color(0.72, 0.56, 0.36)
 const STONE := Color(0.47, 0.45, 0.41)
@@ -34,6 +37,45 @@ static func build_log(kind: Obstacle.Kind, length: float, branches: bool,
 	_add_trunk(tool, 0.0, length)
 	if branches:
 		_add_branches(tool, kind, cut_height)
+	return tool.commit()
+
+
+## Ranura de un corte a medias, centrada en el origen. depth va de 0 a 1 y angle dice por qué
+## lado entra. Es madera clara que asoma un poco del tronco. Las medidas son metros reales.
+static func build_kerf(radius: float, depth: float, angle: float) -> ArrayMesh:
+	var outline := PackedVector2Array()
+	for i: int in SIDES:
+		outline.append(Vector2.from_angle(i * TAU / SIDES) * radius * KERF_SCALE)
+	var reach: float = radius * KERF_SCALE
+	var way: Vector2 = Vector2.from_angle(angle)
+	var side: Vector2 = way.orthogonal() * reach * 2.0
+	var near: Vector2 = way * reach * 1.1
+	var far: Vector2 = way * reach * (1.0 - 2.0 * clampf(depth, 0.02, 1.0))
+	var parts: Array[PackedVector2Array] = Geometry2D.intersect_polygons(outline,
+			PackedVector2Array([near - side, near + side, far + side, far - side]))
+	if parts.is_empty():
+		return null
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := Vector3.UP * KERF_HEIGHT_M * 0.5
+	var part: PackedVector2Array = parts[0]
+	var middle := Vector2.ZERO
+	for point: Vector2 in part:
+		middle += point / part.size()
+	var center := Vector3(middle.x, 0.0, middle.y)
+	for i: int in part.size():
+		var a := Vector3(part[i].x, 0.0, part[i].y)
+		var next: Vector2 = part[(i + 1) % part.size()]
+		var b := Vector3(next.x, 0.0, next.y)
+		# El sentido del contorno depende del recorte.
+		if (a - center).cross(b - center).y > 0.0:
+			var swap: Vector3 = a
+			a = b
+			b = swap
+		_add_face(tool, a + half, a - half, b - half, CUT_WOOD)
+		_add_face(tool, a + half, b - half, b + half, CUT_WOOD)
+		_add_face(tool, center + half, a + half, b + half, CUT_WOOD)
+		_add_face(tool, center - half, b - half, a - half, CUT_WOOD)
 	return tool.commit()
 
 

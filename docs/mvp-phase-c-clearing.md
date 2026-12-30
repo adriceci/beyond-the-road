@@ -78,6 +78,17 @@ Cada herramienta enseña antes dónde va a actuar, y actúa exactamente ahí. Ve
 | Pico | Círculo pequeño sobre la roca, del tamaño del hueco |
 | Motosierra | Línea que cruza el tronco por donde se cortará |
 
+**Se trabaja mientras se mantiene el clic.** Al soltarlo, el trabajo se queda donde estaba:
+
+| Herramienta | Al soltar a medias |
+|---|---|
+| Motosierra | Queda una ranura y la línea muestra en naranja lo ya cortado. Volviendo a esa línea se sigue por donde iba. Nada cae hasta completar el corte |
+| Pico | Queda un hueco más pequeño |
+| Pala y relleno | Se mueve solo la parte de la carga ya trabajada |
+| Compactador y rastrillo | Hacen solo parte del efecto |
+
+Tras completar un corte o romper una roca hace falta otro clic, para no empezar sin querer con el tocón.
+
 ### 3.6 Trabajar el suelo cerca de un tronco
 
 No se puede excavar, depositar, nivelar ni compactar debajo de un tronco o un trozo suelto. Primero hay que apartarlo. La pantalla dice por qué, como con los árboles.
@@ -91,7 +102,7 @@ Los dos desvíos y el derrumbe no cambian.
 
 ## 4. Partidas guardadas
 
-El esquema pasa a la versión 5, y a la 6 tras la primera evaluación, para guardar la altura de cada corte y los golpes a las rocas. Se guardan solo los cambios: qué árboles y rocas faltan, y la posición de cada tronco y trozo. Los árboles se identifican por su posición, no por su número, para que un ajuste futuro del bosque no confunda uno con otro.
+El esquema pasa a la versión 5, y a la 6 tras la primera evaluación, para guardar la altura de cada corte y los golpes a las rocas. La versión 7 añade los cortes a medias. Se guardan solo los cambios: qué árboles y rocas faltan, y la posición de cada tronco y trozo. Los árboles se identifican por su posición, no por su número, para que un ajuste futuro del bosque no confunda uno con otro.
 
 Una partida anterior se carga igual que ahora, con todos los árboles en pie.
 
@@ -149,6 +160,7 @@ Un commit por etapa, con todas las pruebas en verde.
 | C-15 | Todas las pruebas de las fases A y B siguen pasando |
 | C-18 | Un árbol, un tocón y un tronco caído se cortan por la línea que se ve |
 | C-19 | Una roca pierde material en el punto golpeado y en ningún otro |
+| C-20 | Al soltar el clic, cada herramienta se para donde está, y el corte se puede continuar |
 | C-16 | **Evaluación manual del juego:** talar y apartar resulta claro, y abrir un atajo compensa a veces, no siempre |
 | C-17 | **Evaluación manual del aspecto:** la caída resulta creíble y se distinguen tocones, troncos y trozos entre la hierba |
 

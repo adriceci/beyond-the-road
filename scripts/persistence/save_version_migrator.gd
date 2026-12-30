@@ -3,7 +3,7 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-const CURRENT: int = 6
+const CURRENT: int = 7
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -23,6 +23,8 @@ static func migrate(state: Dictionary, version: int) -> String:
 		# Versión 5: cambios del bosque. Vacío significa que está como al principio.
 		state["forest"] = {}
 	elif version < 6 and not _add_cut_points(state):
+		return "El bosque guardado no es válido"
+	if version < 7 and not _add_half_cuts(state):
 		return "El bosque guardado no es válido"
 	return ""
 
@@ -55,6 +57,22 @@ static func _add_grass(state: Dictionary) -> bool:
 		if not chunk is Dictionary:
 			return false
 		chunk["grass"] = PackedByteArray()
+	return true
+
+
+## Versión 7: los cortes a medias.
+static func _add_half_cuts(state: Dictionary) -> bool:
+	var forest: Variant = state.get("forest")
+	if not forest is Dictionary:
+		return false
+	for key: String in ["changed", "logs"]:
+		var entries: Variant = forest.get(key, [])
+		if not entries is Array:
+			return false
+		for entry: Variant in entries:
+			if not entry is Dictionary:
+				return false
+			entry["cuts"] = PackedVector3Array()
 	return true
 
 

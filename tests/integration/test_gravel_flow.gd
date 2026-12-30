@@ -73,8 +73,9 @@ func test_choose_material() -> void:
 	await _wait(10)
 	Input.action_press("deposit")
 	await _wait(3)
-	Input.action_release("deposit")
 	await _wait_until(func() -> bool: return not _session.tools.is_using(), 200)
+	Input.action_release("deposit")
+	await _wait(2)
 	check_near(_session.pack.get_mass(GRAVEL_ID), 20.0, 1e-6, "deposita grava")
 	check_near(_session.pack.get_mass(EARTH_ID), 40.0, 1e-6, "la tierra no")
 	# No vuelca otro material distinto del elegido.

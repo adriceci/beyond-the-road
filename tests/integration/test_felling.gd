@@ -335,6 +335,82 @@ func test_c19_rock_breaks_from_the_hit_point() -> void:
 	await _close()
 
 
+## C-20: al soltar el botón el árbol queda a medio talar, y se sigue por el mismo corte.
+func test_c20_half_felled_tree_waits() -> void:
+	await _open()
+	var trunk: Obstacle = _find_tree_with_room()
+	await _stand_facing(trunk.position, 1.4)
+	_session.tools.select(4)
+	var ground: Vector3 = _session.terrain.get_obstacle_ground(trunk)
+	await _look_at(ground + Vector3.UP * 0.9, trunk.radius)
+	await _hold(90)
+	check(trunk.is_standing_tree() and trunk.cuts.size() == 1, "sigue en pie con un corte")
+	var half: Vector3 = trunk.cuts[0]
+	check(half.y > 0.45 and half.y < 0.55, "a medias: %.2f" % half.y)
+	await TerrainFixture.wait_ticks(tree, 120)
+	check(trunk.is_standing_tree() and trunk.cuts[0] == half, "no sigue solo")
+	# Un poco más arriba se sigue el mismo corte.
+	await _look_at(ground + Vector3.UP * 0.94, trunk.radius)
+	check_near(_session.tools.aimed_along, half.x, 0.001, "la línea se pega al corte")
+	await _hold(60)
+	check(trunk.is_standing_tree() and trunk.cuts.size() == 1 and trunk.cuts[0].y > 0.75, "avanza")
+	await _hold(300)
+	check(trunk.state == Obstacle.State.STUMP, "cae al completarlo")
+	check_near(trunk.cut_height, half.x, 0.001, "por el corte empezado")
+	check(trunk.cuts.is_empty(), "el tocón no se empieza a cortar solo")
+	await _close()
+
+
+func test_c20_half_cut_log_waits() -> void:
+	await _open()
+	var timber: Timber = _session.terrain.timber
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	var ground: float = _session.terrain.service.get_surface_sample(Vector3(0, 0, 5)).height
+	var wood: WoodLog = timber.add_log(Obstacle.Kind.SLIM_FIR, 1.2, 3.0, false,
+			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, ground + 0.2, 5)))
+	await _wait_until_still(wood)
+	var point: Vector3 = wood.get_ends()[0] + wood.global_basis.y * 1.2
+	var feet := Vector3(point.x, 0.0, point.z + 1.4)
+	feet.y = _session.terrain.service.get_surface_sample(feet).height
+	_session.player.place(feet, 0.0)
+	_session.tools.select(4)
+	await _look_at(point, wood.radius, wood.global_basis.y)
+	await _hold(45)
+	check(timber.logs.size() == 1 and wood.cuts.size() == 1, "un corte a medias")
+	check(wood.cuts[0].y > 0.4 and wood.cuts[0].y < 0.6, "a medias: %.2f" % wood.cuts[0].y)
+	var along: float = wood.cuts[0].x
+	# Otro corte lejos: el primero se queda en su trozo.
+	var pieces: Array[WoodLog] = timber.cut(wood, wood.get_ends()[0] + wood.global_basis.y * 0.5)
+	check(pieces[0].cuts.is_empty() and pieces[1].cuts.size() == 1, "pasa al trozo que le toca")
+	check_near(pieces[1].cuts[0].x, along - 0.5, 0.001, "en el mismo sitio")
+	await _close()
+
+
+func test_c20_half_hit_rock_waits() -> void:
+	await _open()
+	var rock: Obstacle = _find_rock()
+	await _stand_facing(rock.position, 1.5)
+	_session.tools.select(5)
+	await _look_at(_session.terrain.get_obstacle_ground(rock) + Vector3.UP * 0.25, 0.0)
+	await _hold(45)
+	check(rock.hits.size() == 1, "un hueco")
+	check(rock.damage > 0.04 and rock.damage < 0.06, "medio golpe: %.3f" % rock.damage)
+	var radius: float = rock.hits[0].w * rock.scale
+	check(radius > 0.16 and radius < 0.19, "más pequeño: %.2f m" % radius)
+	var damage: float = rock.damage
+	await TerrainFixture.wait_ticks(tree, 60)
+	check(rock.damage == damage, "no sigue solo")
+	await _close()
+
+
+## Mantiene el botón izquierdo unos pasos y lo suelta.
+func _hold(ticks: int) -> void:
+	Input.action_press("use_tool")
+	await TerrainFixture.wait_ticks(tree, ticks)
+	Input.action_release("use_tool")
+	await TerrainFixture.wait_ticks(tree, 3)
+
+
 ## Distancia del centro de una roca a su superficie en una dirección.
 func _get_depth(rock: Obstacle, middle: Vector3, way: Vector3) -> float:
 	var hit: Dictionary = _session.terrain.intersect_rock(rock, middle + way * 3.0, -way)

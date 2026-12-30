@@ -19,6 +19,8 @@ const EDGE_MARGIN_M: float = 1.0
 ## El trozo más corto que se puede separar.
 const MIN_PIECE_M: float = 0.15
 const CUT_SPEED: float = 0.5
+## Apuntando así de cerca de un corte a medias, se sigue ese.
+const SAME_CUT_M: float = 0.06
 ## Velocidad con la que cae lo que se quita de un tocón.
 const STUMP_PUSH: float = 0.8
 
@@ -43,6 +45,8 @@ func fell(obstacle: Obstacle, direction: Vector2,
 		return null
 	obstacle.state = Obstacle.State.STUMP
 	obstacle.cut_height = clampf(height, Forest.STUMP_HEIGHT_M, Forest.MAX_CUT_HEIGHT_M)
+	var cuts: PackedVector3Array = obstacle.cuts
+	obstacle.cuts = _pick_cuts(cuts, 0.0, obstacle.cut_height)
 	_forest.refresh_obstacle(obstacle)
 	var foot: Vector3 = _forest.get_ground(obstacle) + Vector3.UP * (obstacle.cut_height + 0.01)
 	var length: float = TREE_LENGTH_M * obstacle.scale + Forest.STUMP_HEIGHT_M - obstacle.cut_height
@@ -50,6 +54,7 @@ func fell(obstacle: Obstacle, direction: Vector2,
 	var fallen: WoodLog = add_log(obstacle.kind, obstacle.scale, length, crowned,
 			Transform3D(Basis(Vector3.UP, obstacle.yaw), foot + Vector3.UP * length * 0.5),
 			obstacle.cut_height)
+	fallen.cuts = _pick_cuts(cuts, obstacle.cut_height, INF)
 	var way: Vector2 = find_fall_direction(obstacle, direction)
 	var spin: Vector3 = Vector3.UP.cross(Vector3(way.x, 0.0, way.y)) * FALL_SPIN
 	fallen.angular_velocity = spin
@@ -64,14 +69,55 @@ func lower_stump(obstacle: Obstacle, direction: Vector2, height: float) -> WoodL
 		return null
 	var old: float = obstacle.cut_height
 	obstacle.cut_height = clampf(height, Forest.STUMP_HEIGHT_M, old - MIN_PIECE_M)
+	var cuts: PackedVector3Array = obstacle.cuts
+	obstacle.cuts = _pick_cuts(cuts, 0.0, obstacle.cut_height)
 	_forest.refresh_obstacle(obstacle)
 	var length: float = old - obstacle.cut_height
 	var piece: WoodLog = add_log(obstacle.kind, obstacle.scale, length, false,
 			Transform3D(Basis(Vector3.UP, obstacle.yaw), _forest.get_ground(obstacle)
 			+ Vector3.UP * (obstacle.cut_height + 0.01 + length * 0.5)), obstacle.cut_height)
+	piece.cuts = _pick_cuts(cuts, obstacle.cut_height, old)
 	var way: Vector2 = direction.normalized()
 	piece.linear_velocity = Vector3(way.x, 0.0, way.y) * STUMP_PUSH
 	return piece
+
+
+## Índice del corte a medias que se seguiría apuntando a along, o -1.
+static func find_cut(cuts: PackedVector3Array, along: float) -> int:
+	var best: int = -1
+	var nearest: float = SAME_CUT_M
+	for i: int in cuts.size():
+		if absf(cuts[i].x - along) < nearest:
+			nearest = absf(cuts[i].x - along)
+			best = i
+	return best
+
+
+## Deja un corte a medias en along, o hace avanzar el que ya hay.
+static func deepen(cuts: PackedVector3Array, along: float, depth: float,
+		angle: float) -> PackedVector3Array:
+	var result: PackedVector3Array = cuts.duplicate()
+	var index: int = find_cut(cuts, along)
+	if index < 0:
+		result.append(Vector3(along, depth, angle))
+	else:
+		result[index].y = maxf(result[index].y, depth)
+	return result
+
+
+func saw_tree(obstacle: Obstacle, along: float, depth: float, angle: float) -> void:
+	obstacle.cuts = deepen(obstacle.cuts, along, depth, angle)
+	_forest.refresh_cuts(obstacle)
+
+
+## Cortes a medias que quedan entre dos puntos, medidos desde el primero. Los que están
+## pegados a un extremo se pierden: ya no se podría seguir por ahí.
+static func _pick_cuts(cuts: PackedVector3Array, from: float, to: float) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for wood_cut: Vector3 in cuts:
+		if wood_cut.x > from + MIN_PIECE_M - 0.001 and wood_cut.x < to - MIN_PIECE_M + 0.001:
+			result.append(Vector3(wood_cut.x - from, wood_cut.y, wood_cut.z))
+	return result
 
 
 static func can_lower(obstacle: Obstacle) -> bool:
@@ -107,6 +153,7 @@ func cut(wood: WoodLog, point: Vector3) -> Array[WoodLog]:
 	for part: Vector2 in [Vector2(0.0, first), Vector2(first, wood.length - first)]:
 		pieces.append(add_log(wood.kind, wood.tree_scale, part.y, crowned and part.x > 0.0,
 				Transform3D(wood.basis, base + axis * (part.x + part.y * 0.5)), wood.base_height + part.x))
+		pieces[-1].cuts = _pick_cuts(wood.cuts, part.x, part.x + part.y)
 	# Se separan un poco, para que se vea el corte.
 	pieces[0].linear_velocity = -axis * CUT_SPEED
 	pieces[1].linear_velocity = axis * CUT_SPEED

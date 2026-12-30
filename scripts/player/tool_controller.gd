@@ -21,6 +21,11 @@ const MISS_WEIGHT: float = 10.0
 const LINE_MARGIN_M: float = 0.12
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
+## Partes en que avanza cada golpe de pico mientras se mantiene el clic.
+const PICK_STEP: float = 0.25
+## Lo que avanza el corte entre dos dibujos de la ranura.
+const SAW_STEP: float = 0.02
+const OTHER_MATERIAL_MESSAGE: String = "En la pala llevas otro material. Deposítalo antes"
 const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
 const NO_TREE_MESSAGE: String = "Apunta a un árbol o a un tronco caído"
 const NO_ROCK_MESSAGE: String = "Apunta a una roca"
@@ -66,6 +71,10 @@ var _used: ToolDefinition
 var _use_obstacle: Obstacle
 var _use_log: WoodLog
 var _use_duration: float = 1.0
+## Parte del uso que ya se ha llevado al mundo.
+var _applied: float = 0.0
+## Se ha terminado de cortar o de romper algo: hace falta otro clic para seguir.
+var _done: bool = false
 var _message: String = ""
 
 @onready var _marker: ToolMarker = $Marker
@@ -81,7 +90,7 @@ func set_active(active: bool) -> void:
 	_active = active
 	visible = active
 	set_physics_process(active)
-	_cancel()
+	stop_use()
 
 
 func select(index: int) -> void:
@@ -97,9 +106,30 @@ func find_tool(action: ToolDefinition.Action) -> ToolDefinition:
 	return null
 
 
-## Empieza a usar la herramienta elegida. Se completa al pasar su duración.
-func start_use() -> void:
-	_start(current)
+## Empieza a usar la herramienta elegida. Se completa al pasar su duración, y stop_use la
+## para antes. new_click es false si el botón sigue pulsado desde el uso anterior.
+func start_use(new_click: bool = true) -> void:
+	if new_click:
+		_done = false
+	if not _done:
+		_start(current)
+
+
+## Para donde esté: lo que ya se ha hecho se queda hecho.
+func stop_use() -> void:
+	if not _using:
+		return
+	if progress > _applied:
+		_advance()
+	cancel_use()
+
+
+## Para sin aplicar nada más.
+func cancel_use() -> void:
+	_using = false
+	progress = 0.0
+	_applied = 0.0
+	player.using_tool = false
 
 
 ## Deposita material sin cambiar de herramienta.
@@ -125,6 +155,9 @@ func _start(tool: ToolDefinition) -> void:
 	_use_duration = tool.duration * (LOG_CUT_TIME if tool.action == ToolDefinition.Action.SAW and (aimed_log != null
 			or aimed_obstacle.state == Obstacle.State.STUMP) else 1.0)
 	progress = 0.0
+	if tool.action == ToolDefinition.Action.SAW:
+		progress = get_cut_depth()
+	_applied = progress
 	player.using_tool = true
 
 
@@ -137,30 +170,39 @@ func _physics_process(delta: float) -> void:
 	if not _using:
 		_update_object()
 	if _using:
-		progress += delta / _use_duration
+		progress = minf(progress + delta / _use_duration, 1.0)
+		if progress >= 1.0 or progress - _applied >= _get_step():
+			_advance()
 		if progress >= 1.0:
-			_finish_use()
+			cancel_use()
+		if not _using:
 			# Lo que se ha cortado ya no existe: se vuelve a apuntar.
 			_update_object()
 	_draw_marker()
 
 
-func _cancel() -> void:
-	_using = false
-	progress = 0.0
-	player.using_tool = false
+## Cada cuánto se lleva el avance al mundo. En el suelo, solo al terminar o al parar.
+func _get_step() -> float:
+	match _used.action:
+		ToolDefinition.Action.SAW:
+			return SAW_STEP
+		ToolDefinition.Action.BREAK:
+			return PICK_STEP
+	return 1.0
 
 
-func _finish_use() -> void:
-	var center := Vector2(_use_target.x, _use_target.z)
-	last_result = _execute(center)
+## Lleva al mundo lo avanzado desde la última vez.
+func _advance() -> void:
+	last_result = _work_object() if _used.needs_object() \
+			else _work_ground(_flatten(_use_target), progress - _applied)
+	_applied = progress
 	_set_message(last_result.error)
-	_cancel()
+	if not last_result.ok:
+		cancel_use()
 
 
-func _execute(center: Vector2) -> MutationResult:
-	if _used.needs_object():
-		return _work_object()
+## part es la parte de un uso completo, de 0 a 1.
+func _work_ground(center: Vector2, part: float) -> MutationResult:
 	# La carga pudo cambiar durante el uso.
 	var problem: String = _get_problem(_used)
 	if not problem.is_empty():
@@ -171,25 +213,46 @@ func _execute(center: Vector2) -> MutationResult:
 			var into: MaterialInventory = inventory if _has_room(inventory) else shovel
 			# En la pala solo cabe un material.
 			if into == shovel and not shovel.is_empty():
-				return MutationResult.failure(FULL_MESSAGE)
-			return terrain.materials.extract_up_to(center, _used.radius, _used.mass_per_use, into)
+				var material: MaterialDefinition = terrain.deformation.find_surface_material(
+						center, _used.radius)
+				if material != null and shovel.get_mass(material.material_id) <= 0.0:
+					return MutationResult.failure(OTHER_MATERIAL_MESSAGE)
+			return terrain.materials.extract_up_to(center, _used.radius, _used.mass_per_use * part, into)
 		ToolDefinition.Action.DEPOSIT:
 			var id: int = get_deposit_material()
 			var from: MaterialInventory = shovel if shovel.get_mass(id) > 0.0 else inventory
-			var mass: float = minf(_used.mass_per_use, from.get_mass(id))
+			var mass: float = minf(_used.mass_per_use * part, from.get_mass(id))
 			return terrain.materials.deposit(center, _used.radius, mass, id, from)
 		ToolDefinition.Action.COMPACT:
-			return terrain.deformation.compact(center, _used.radius, _used.strength)
+			return terrain.deformation.compact(center, _used.radius, _get_strength(part))
 		_:
-			return terrain.deformation.level(center, _used.radius, _used.strength)
+			return terrain.deformation.level(center, _used.radius, _get_strength(part))
 
 
-## Usa la herramienta sobre el árbol, el tronco o la roca elegidos al empezar.
+## Intensidad de una parte del uso. Dos mitades hacen lo mismo que uno entero.
+func _get_strength(part: float) -> float:
+	return _used.strength if part >= 1.0 else 1.0 - pow(1.0 - _used.strength, part)
+
+
+## Hace avanzar el trabajo sobre el árbol, el tronco o la roca elegidos al empezar.
 func _work_object() -> MutationResult:
 	if _used.action == ToolDefinition.Action.BREAK:
 		if _use_obstacle == null:
 			return MutationResult.failure(NO_ROCK_MESSAGE)
-		return terrain.hit_rock(_use_obstacle, _use_target, _used.radius, _used.strength, RUBBLE_ID)
+		# El volumen del hueco crece con el tiempo.
+		var result: MutationResult = terrain.hit_rock(_use_obstacle, _use_target,
+				_used.radius * pow(progress, 1.0 / 3.0), _used.strength * (progress - _applied),
+				RUBBLE_ID, _applied > 0.0)
+		if _use_obstacle.state != Obstacle.State.INTACT:
+			_done = true
+			progress = 1.0
+		return result
+	if _use_obstacle == null and not is_instance_valid(_use_log):
+		return MutationResult.failure(NO_TREE_MESSAGE)
+	if progress < 1.0:
+		_deepen_cut()
+		return _succeed()
+	_done = true
 	if is_instance_valid(_use_log):
 		if terrain.timber.cut(_use_log, aimed_point).is_empty():
 			return MutationResult.failure(SHORT_LOG_MESSAGE)
@@ -204,6 +267,31 @@ func _work_object() -> MutationResult:
 	return _succeed()
 
 
+## Deja a la vista lo cortado hasta ahora.
+func _deepen_cut() -> void:
+	var on_log: bool = is_instance_valid(_use_log)
+	var frame: Basis = _use_log.global_basis if on_log else Basis(Vector3.UP, _use_obstacle.yaw)
+	var side: Vector3 = frame.inverse() * (player.camera.global_position - aimed_point)
+	var angle: float = atan2(side.z, side.x)
+	if on_log:
+		_use_log.cuts = Timber.deepen(_use_log.cuts, aimed_along, progress, angle)
+	else:
+		terrain.timber.saw_tree(_use_obstacle, aimed_along, progress, angle)
+
+
+## Lo que ya está cortado en la línea señalada, de 0 a 1.
+func get_cut_depth() -> float:
+	var cuts: PackedVector3Array = _get_aimed_cuts()
+	var index: int = Timber.find_cut(cuts, aimed_along)
+	return cuts[index].y if index >= 0 else 0.0
+
+
+func _get_aimed_cuts() -> PackedVector3Array:
+	if is_instance_valid(aimed_log):
+		return aimed_log.cuts
+	return aimed_obstacle.cuts if aimed_obstacle != null else PackedVector3Array()
+
+
 ## Resultado de una acción que no cambia el suelo.
 func _succeed() -> MutationResult:
 	var result := MutationResult.new()
@@ -215,7 +303,7 @@ func _succeed() -> MutationResult:
 func _get_problem(tool: ToolDefinition) -> String:
 	match tool.action:
 		ToolDefinition.Action.EXTRACT:
-			if not _has_room(inventory) and not shovel.is_empty():
+			if not _has_room(inventory) and not _has_room(shovel):
 				return FULL_MESSAGE
 		ToolDefinition.Action.DEPOSIT:
 			if get_deposit_material() == 0:
@@ -349,6 +437,13 @@ func _aim_at_wood(from: Vector3, forward: Vector3) -> void:
 			aimed_log = wood
 			aimed_along = Timber.get_cut_length(wood, aim.x) if Timber.can_cut(wood) else wood.length * 0.5
 			aimed_point = base + axis * aimed_along
+	# Junto a un corte a medias, se sigue ese.
+	var cuts: PackedVector3Array = _get_aimed_cuts()
+	var index: int = Timber.find_cut(cuts, aimed_along)
+	if index >= 0:
+		var axis: Vector3 = aimed_log.global_basis.y if aimed_log != null else Vector3.UP
+		aimed_point += axis * (cuts[index].x - aimed_along)
+		aimed_along = cuts[index].x
 
 
 ## Dónde encuentra un rayo a un cilindro. X es la distancia desde la base a lo largo del
@@ -422,7 +517,8 @@ func _draw_marker() -> void:
 	var across: Vector3 = axis.cross(toward) * (radius + LINE_MARGIN_M)
 	var front: Vector3 = aimed_point + toward * radius
 	var valid: bool = aimed_log == null or Timber.can_cut(aimed_log)
-	_marker.draw_line(front - across, front + across, VALID_COLOR if valid else BLOCKED_COLOR, eye)
+	_marker.draw_line(front - across, front + across, VALID_COLOR if valid else BLOCKED_COLOR, eye,
+			progress if _using else get_cut_depth())
 
 
 func _set_message(text: String) -> void:

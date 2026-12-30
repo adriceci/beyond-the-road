@@ -66,8 +66,10 @@ func test_version_5_save_keeps_stumps_and_logs() -> void:
 	for entry: Dictionary in state["forest"]["changed"]:
 		entry.erase("cut_height")
 		entry.erase("hits")
+		entry.erase("cuts")
 	for entry: Dictionary in state["forest"]["logs"]:
 		entry.erase("base_height")
+		entry.erase("cuts")
 	check(not ForestSerializer.is_valid(state["forest"]), "le faltan datos")
 	check(SaveVersionMigrator.migrate(state, 5).is_empty(), "se actualiza")
 	check(WorldSnapshot.restore(_session, state).is_empty(), "se restaura")
@@ -85,7 +87,7 @@ func test_invalid_forest_is_rejected() -> void:
 	var good: Dictionary = ForestSerializer.capture(_session.terrain)
 	check(ForestSerializer.is_valid(good) and ForestSerializer.is_valid({}), "lo normal es válido")
 	for change: Array in [["length", -1.0], ["length", NAN], ["kind", 2], ["tree_scale", 0.0],
-			["transform", Transform3D(Basis(), Vector3(INF, 0, 0))], ["branches", null], ["stuck", 1]]:
+			["transform", Transform3D(Basis(), Vector3(INF, 0, 0))], ["branches", null], ["stuck", 1], ["cuts", PackedVector3Array([Vector3(1, 2, 0)])]]:
 		var bad: Dictionary = good.duplicate(true)
 		bad["logs"][0][change[0]] = change[1]
 		check(not ForestSerializer.is_valid(bad), "%s = %s" % change)
@@ -219,6 +221,8 @@ func _change_forest() -> void:
 	var fallen: WoodLog = terrain.timber.fell(trees[90], Vector2.LEFT)
 	await _wait(400)
 	check(terrain.timber.cut(fallen, fallen.position).size() == 2, "cortar")
+	terrain.timber.saw_tree(trees[50], 0.8, 0.4, 1.0)
+	terrain.timber.logs[0].cuts = Timber.deepen(terrain.timber.logs[0].cuts, 1.0, 0.6, 2.0)
 	check(_hit(rocks[0], 0.3).ok, "golpear")
 	check(_hit(rocks[1], 1.0).ok, "romper")
 	await _wait(500)

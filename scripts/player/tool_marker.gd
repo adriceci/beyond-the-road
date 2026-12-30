@@ -5,6 +5,7 @@ extends MeshInstance3D
 
 const WIDTH_M: float = 0.025
 const CIRCLE_POINTS: int = 32
+const DONE_COLOR := Color(1.0, 0.6, 0.15)
 
 
 func _ready() -> void:
@@ -32,8 +33,9 @@ func draw_circle(center: Vector3, normal: Vector3, radius: float, color: Color, 
 	_draw_ribbon(_get_circle(center + facing * 0.02, facing, radius), color, eye)
 
 
-func draw_line(from: Vector3, to: Vector3, color: Color, eye: Vector3) -> void:
-	_draw_ribbon(PackedVector3Array([from, to]), color, eye)
+## Con done, de 0 a 1, esa parte de la línea sale en naranja: es lo que ya está cortado.
+func draw_line(from: Vector3, to: Vector3, color: Color, eye: Vector3, done: float = 0.0) -> void:
+	_draw_ribbon(PackedVector3Array([from, from.lerp(to, done), to]), color, eye, 1 if done > 0.0 else 0)
 
 
 func _get_circle(center: Vector3, normal: Vector3, radius: float) -> PackedVector3Array:
@@ -46,12 +48,13 @@ func _get_circle(center: Vector3, normal: Vector3, radius: float) -> PackedVecto
 	return points
 
 
-func _draw_ribbon(points: PackedVector3Array, color: Color, eye: Vector3) -> void:
+func _draw_ribbon(points: PackedVector3Array, color: Color, eye: Vector3,
+		done_segments: int = 0) -> void:
 	var target: ImmediateMesh = mesh
 	target.clear_surfaces()
 	target.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	target.surface_set_color(color)
 	for i: int in points.size() - 1:
+		target.surface_set_color(DONE_COLOR if i < done_segments else color)
 		var a: Vector3 = points[i]
 		var b: Vector3 = points[i + 1]
 		var side: Vector3 = (b - a).cross(eye - a).normalized() * WIDTH_M * 0.5

@@ -60,6 +60,52 @@ func test_dig_carry_fill_and_compact() -> void:
 	await _finish()
 
 
+## Al soltar el botón a medias se lleva solo la parte ya cavada, y al revés al depositar.
+func test_releasing_the_button_leaves_half_a_load() -> void:
+	await _start()
+	await _tap("interact")
+	await _aim(-0.6)
+	var service: MaterialService = _session.terrain.materials
+	var total: float = service.get_total_mass()
+	await _hold("use_tool", 15)
+	var load_kg: float = _session.pack.get_total_mass()
+	check(load_kg > 8.0 and load_kg < 12.0, "media palada: %.1f kg" % load_kg)
+	await _wait(60)
+	check(not _session.tools.is_using(), "parada")
+	check_near(_session.pack.get_total_mass(), load_kg, 1e-9, "no sigue sola")
+	await _hold("deposit", 6)
+	var left: float = _session.pack.get_total_mass()
+	check(left > load_kg - 7.0 and left < load_kg - 3.0, "deposita una parte: quedan %.1f kg" % left)
+	check_near(service.get_total_mass(), total, 1e-6, "masa del sistema")
+
+	# Media palada en las manos: se puede completar, pero no pasar del máximo.
+	_session.pack.add(1, _session.pack.get_free_capacity(), 0.2)
+	await _hold("use_tool", 15)
+	check(_session.shovel.get_total_mass() > 8.0 and _session.shovel.get_total_mass() < 12.0, "media en la pala")
+	await _hold("use_tool", 60)
+	check_near(_session.shovel.get_total_mass(), 20.0, 0.02, "pala llena")
+	await _finish()
+
+
+## Dos medias pasadas de rastrillo o compactador hacen lo mismo que una entera.
+func test_half_strengths_add_up() -> void:
+	await _start()
+	await _tap("interact")
+	var tools: ToolController = _session.tools
+	tools._used = tools.find_tool(ToolDefinition.Action.COMPACT)
+	var half: float = tools._get_strength(0.5)
+	check_near(1.0 - (1.0 - half) * (1.0 - half), tools._used.strength, 1e-6, "compactador")
+	check(half > 0.0 and half < tools._used.strength, "la mitad hace menos")
+	await _finish()
+
+
+func _hold(button: String, ticks: int) -> void:
+	Input.action_press(button)
+	await _wait(ticks)
+	Input.action_release(button)
+	await _wait(3)
+
+
 func test_full_pack_leaves_one_shovelful_in_hands() -> void:
 	await _start()
 	await _tap("interact")
@@ -236,15 +282,16 @@ func _use_tool(times: int) -> void:
 			await tree.physics_frame
 
 
-## Un clic derecho, hasta que termina.
+## Mantiene el botón derecho hasta que termina una palada.
 func _deposit_once() -> void:
 	Input.action_press("deposit")
 	await tree.physics_frame
 	await tree.physics_frame
-	Input.action_release("deposit")
 	check(_session.tools.is_using(), "empieza a depositar")
 	while _session.tools.is_using():
 		await tree.physics_frame
+	Input.action_release("deposit")
+	await tree.physics_frame
 
 
 func _height(point: Vector3) -> float:

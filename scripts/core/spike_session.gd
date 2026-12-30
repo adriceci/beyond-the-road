@@ -31,6 +31,8 @@ var pack: MaterialInventory
 var cargo: MaterialInventory
 ## Palada que se lleva en las manos.
 var shovel: MaterialInventory
+## Botón de herramienta que está pulsado, o vacío.
+var _tool_button: StringName = &""
 var saves := SaveGameService.new()
 
 ## Modo al que se vuelve al dejar de observar.
@@ -79,16 +81,29 @@ func _physics_process(_delta: float) -> void:
 			player.move_input = Input.get_vector(
 					"move_left", "move_right", "move_forward", "move_back")
 			player.running = Input.is_action_pressed("run")
-			if carrier.is_holding():
-				pass
-			elif Input.is_action_pressed("use_tool"):
-				tools.start_use()
-			elif Input.is_action_pressed("deposit"):
-				tools.start_deposit()
+			_update_tool_button()
 			if player.global_position.y < FALL_LIMIT_M:
 				player.place(_find_exit_point(), vehicle.global_rotation.y)
 	if vehicle.global_position.y < FALL_LIMIT_M:
 		respawn_vehicle()
+
+
+## La herramienta trabaja mientras se mantiene su botón. Al soltarlo se para donde esté.
+func _update_tool_button() -> void:
+	var button: StringName = &""
+	if not carrier.is_holding():
+		if Input.is_action_pressed("use_tool"):
+			button = &"use_tool"
+		elif Input.is_action_pressed("deposit"):
+			button = &"deposit"
+	var changed: bool = button != _tool_button
+	if changed and _tool_button != &"":
+		tools.stop_use()
+	_tool_button = button
+	if button == &"use_tool":
+		tools.start_use(changed)
+	elif button == &"deposit":
+		tools.start_deposit()
 
 
 func _unhandled_input(event: InputEvent) -> void:

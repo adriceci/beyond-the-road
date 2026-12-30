@@ -25,7 +25,7 @@
 
 ## Consecuencias
 
-- El esquema de guardado pasa a la versión 5, y a la 6 con las alturas de corte y los golpes. Una partida anterior se carga con todos los árboles en pie y con el tronco del camino.
+- El esquema de guardado pasa a la versión 5, y a la 6 con las alturas de corte y los golpes, y a la 7 con los cortes a medias. Una partida anterior se carga con todos los árboles en pie y con el tronco del camino.
 - Si cambia la posición de un árbol talado, en las partidas guardadas vuelve a estar en pie.
 - El motor despierta los cuerpos al cargarlos. `WoodLog.rest_here` los vuelve a parar; se desplazan una décima de milímetro.
 - Un tronco puede quedar apoyado en otro árbol. Se puede volver a cortar.

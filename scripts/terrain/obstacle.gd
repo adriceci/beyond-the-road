@@ -23,6 +23,9 @@ var state: State = State.INTACT
 var damage: float = 0.0
 ## Golpes a una roca: centro y radio de cada hueco, en las medidas de una roca de tamaño 1.
 var hits: PackedVector4Array = []
+## Cortes a medias. X es la altura en metros; Y, lo cortado, de 0 a 1; Z, el ángulo del
+## lado por el que entra la sierra.
+var cuts: PackedVector3Array = []
 ## Altura a la que se cortó un árbol, en metros. Solo cuenta si es un tocón.
 var cut_height: float = Forest.STUMP_HEIGHT_M
 ## Posición en ObstacleMap.obstacles.
@@ -46,6 +49,7 @@ func reset() -> void:
 	state = State.INTACT
 	damage = 0.0
 	hits.clear()
+	cuts.clear()
 	cut_height = Forest.STUMP_HEIGHT_M
 
 

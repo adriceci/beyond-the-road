@@ -68,6 +68,8 @@ func _get_status_lines() -> PackedStringArray:
 
 ## Qué quedará si se corta por la línea, para saber si se podrá arrastrar.
 func _append_cut(lines: PackedStringArray, tools: ToolController) -> void:
+	if tools.get_cut_depth() > 0.0 and not tools.is_using():
+		lines.append("Cortado al %d %%" % roundi(tools.get_cut_depth() * 100.0))
 	if is_instance_valid(tools.aimed_log):
 		var wood: WoodLog = tools.aimed_log
 		if Timber.can_cut(wood):

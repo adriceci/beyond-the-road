@@ -158,14 +158,19 @@ func intersect_rock(rock: Obstacle, from: Vector3, direction: Vector3) -> Dictio
 
 
 ## Golpea una roca en point y le quita un hueco de radius metros. amount va de 0 a 1; al
-## llegar a 1 se rompe y su masa queda en el sitio como material suelto.
+## llegar a 1 se rompe y su masa queda en el sitio como material suelto. Con grow no es un
+## golpe nuevo: crece el hueco del último.
 func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
-		material_id: int) -> MutationResult:
+		material_id: int, grow: bool = false) -> MutationResult:
 	if rock.is_tree() or rock.state != Obstacle.State.INTACT:
 		return MutationResult.failure("Aquí no hay ninguna roca")
 	rock.damage = minf(rock.damage + amount, 1.0)
 	var local: Vector3 = _forest.get_rock_transform(rock).affine_inverse() * point
-	rock.hits.append(Vector4(local.x, local.y, local.z, radius / rock.scale))
+	var hit := Vector4(local.x, local.y, local.z, radius / rock.scale)
+	if grow and not rock.hits.is_empty():
+		rock.hits[-1] = hit
+	else:
+		rock.hits.append(hit)
 	var result := MutationResult.new()
 	result.ok = true
 	if rock.damage >= 0.999:

@@ -51,7 +51,7 @@ A pie:
 | 5 | Motosierra: corta un árbol, un tocón o un tronco justo por la línea |
 | 6 | Pico: abre un hueco en la roca donde está el círculo. Al romperse deja grava |
 | X | Arrastrar un trozo de tronco, soltarlo |
-| Clic (mantener para repetir) | Usar la herramienta donde está la marca verde |
+| Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
 | Q | Elegir qué material depositar o volcar |
 | F, G | Dejar material en el vehículo, cogerlo |
