@@ -28,13 +28,13 @@ func excavate(center: Vector2, radius: float, mass: float) -> MutationResult:
 	if not error.is_empty():
 		return MutationResult.failure(error)
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.EXCAVATE)
-	mutation.columns = _terrain.read_columns_in_radius(center, radius)
+	var material: MaterialDefinition = find_surface_material(center, radius)
 	var available: float = 0.0
-	for column: TerrainColumn in mutation.columns:
-		if column.material != mutation.columns[0].material:
-			return MutationResult.failure("El spike no admite mezclar materiales")
-		available += column.get_total_mass()
-	if available < mass:
+	for column: TerrainColumn in _terrain.read_columns_in_radius(center, radius):
+		if material != null and _has_surface(column, material):
+			mutation.columns.append(column)
+			available += column.get_surface_mass()
+	if available <= 0.0 or available < mass:
 		return MutationResult.failure("No hay suficiente material en la zona")
 
 	# Primero se reparte según la distancia al centro. Lo que las columnas agotadas
@@ -42,26 +42,53 @@ func excavate(center: Vector2, radius: float, mass: float) -> MutationResult:
 	var weights: PackedFloat64Array = _get_weights(mutation.columns, center, radius)
 	var pending: float = mass
 	var moisture_mass: float = 0.0
+	var left := PackedFloat64Array()
 	for i: int in mutation.columns.size():
 		var column: TerrainColumn = mutation.columns[i]
-		var taken: float = minf(mass * weights[i], column.get_total_mass())
-		column.remove_mass(taken)
-		moisture_mass += taken * column.moisture
+		var surface_mass: float = column.get_surface_mass()
+		var taken: float = minf(mass * weights[i], surface_mass)
+		moisture_mass += column.remove_mass(taken)
+		left.append(surface_mass - taken)
 		pending -= taken
 	if pending > 0.0:
 		var remaining: float = available - (mass - pending)
-		for column: TerrainColumn in mutation.columns:
-			var taken: float = minf(pending * column.get_total_mass() / maxf(remaining, pending),
-					column.get_total_mass())
-			column.remove_mass(taken)
-			moisture_mass += taken * column.moisture
+		for i: int in mutation.columns.size():
+			moisture_mass += mutation.columns[i].remove_mass(
+					minf(pending * left[i] / maxf(remaining, pending), left[i]))
 
 	mutation.mass_delta = -mass
+	mutation.material_id = material.material_id
 	var result: MutationResult = _terrain.apply_mutation(mutation)
 	if result.ok:
-		result.material_id = mutation.columns[0].material.material_id
 		result.moisture = clampf(moisture_mass / mass, 0.0, 1.0)
 	return result
+
+
+## Material que sacaría una excavación: el de la superficie en el centro o, si allí
+## asoma la roca, el más abundante de la zona. Null si no queda ninguno.
+func find_surface_material(center: Vector2, radius: float) -> MaterialDefinition:
+	var column: TerrainColumn = _terrain.read_column(Vector2i(_terrain.world_to_grid(center).round()))
+	if column != null and column.get_top() != null:
+		return column.get_top().material
+	var best: MaterialDefinition = null
+	var masses: Dictionary[MaterialDefinition, float] = {}
+	for other: TerrainColumn in _terrain.read_columns_in_radius(center, radius):
+		if other.get_top() == null:
+			continue
+		var material: MaterialDefinition = other.get_top().material
+		masses[material] = masses.get(material, 0.0) + other.get_surface_mass()
+		if best == null or masses[material] > masses[best]:
+			best = material
+	return best
+
+
+## Masa de ese material que se puede excavar en la zona sin atravesar otro, en kg.
+func get_available_mass(center: Vector2, radius: float, material: MaterialDefinition) -> float:
+	var total: float = 0.0
+	for column: TerrainColumn in _terrain.read_columns_in_radius(center, radius):
+		if _has_surface(column, material):
+			total += column.get_surface_mass()
+	return total
 
 
 ## Añade mass kg de material suelto en un círculo.
@@ -70,14 +97,16 @@ func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 	var error: String = _validate(radius, mass)
 	if not error.is_empty():
 		return MutationResult.failure(error)
+	var material: MaterialDefinition = _terrain.get_material(material_id)
+	if material == null:
+		return MutationResult.failure("Material desconocido")
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.DEPOSIT)
 	mutation.columns = _terrain.read_columns_in_radius(center, radius)
 	var weights: PackedFloat64Array = _get_weights(mutation.columns, center, radius)
 	for i: int in mutation.columns.size():
-		if mutation.columns[i].material.material_id != material_id:
-			return MutationResult.failure("El spike no admite mezclar materiales")
-		mutation.columns[i].add_loose(mass * weights[i], moisture)
+		mutation.columns[i].add_loose(material, mass * weights[i], moisture)
 	mutation.mass_delta = mass
+	mutation.material_id = material_id
 	return _terrain.apply_mutation(mutation)
 
 
@@ -93,32 +122,43 @@ func level(center: Vector2, radius: float, strength: float) -> MutationResult:
 		return MutationResult.failure("No hay terreno en la zona")
 
 	var plane: Plane = _fit_plane(mutation.columns, center)
-	var moved: float = 0.0
-	var moisture_mass: float = 0.0
+	var excesses := PackedFloat64Array()
+	var excess_mass: Dictionary[MaterialDefinition, float] = {}
+	var material: MaterialDefinition = null
 	var room_total: float = 0.0
-	var room := PackedFloat64Array()
 	for column: TerrainColumn in mutation.columns:
 		var point: Vector2 = _terrain.grid_to_world(column.grid)
 		var target: float = plane.intersects_ray(
 				Vector3(point.x - center.x, 1000.0, point.y - center.y), Vector3.DOWN).y
 		var excess: float = (column.get_height() - target) * minf(strength, 1.0) \
 				* get_falloff(point, center, radius)
-		if excess > 0.0:
-			var taken: float = minf(column.get_mass_in_top(excess), column.get_total_mass())
-			column.remove_mass(taken)
-			moved += taken
-			moisture_mass += taken * column.moisture
-		room.append(maxf(-excess, 0.0))
+		excesses.append(excess)
 		room_total += maxf(-excess, 0.0)
+		if excess > 0.0 and column.get_top() != null:
+			var top: MaterialDefinition = column.get_top().material
+			excess_mass[top] = excess_mass.get(top, 0.0) + column.get_mass_in_top(excess)
+			if material == null or excess_mass[top] > excess_mass[material]:
+				material = top
+
+	# Solo se mueve un material, el que más sobresale, para no mezclar capas.
+	var moved: float = 0.0
+	var moisture_mass: float = 0.0
+	for i: int in mutation.columns.size():
+		var column: TerrainColumn = mutation.columns[i]
+		if excesses[i] > 0.0 and _has_surface(column, material):
+			var taken: float = column.get_mass_in_top(excesses[i])
+			moisture_mass += column.remove_mass(taken)
+			moved += taken
 	if moved <= 0.0 or room_total <= 0.0:
 		return MutationResult.failure("La zona ya está nivelada")
 	for i: int in mutation.columns.size():
-		if room[i] > 0.0:
-			mutation.columns[i].add_loose(moved * room[i] / room_total, moisture_mass / moved)
+		if excesses[i] < 0.0:
+			mutation.columns[i].add_loose(material, moved * -excesses[i] / room_total,
+					clampf(moisture_mass / moved, 0.0, 1.0))
 	return _terrain.apply_mutation(mutation)
 
 
-## Apisona un círculo: asienta la capa suelta y aumenta la compactación de la firme.
+## Apisona la superficie de un círculo: asienta lo suelto y compacta lo firme.
 ## strength va de 0 a 1. Conserva la masa.
 func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 	var error: String = _validate(radius, strength)
@@ -129,8 +169,10 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 	for column: TerrainColumn in mutation.columns:
 		var effect: float = minf(strength, 1.0) \
 				* get_falloff(_terrain.grid_to_world(column.grid), center, radius)
-		column.compact(effect, maxf(column.compaction,
-				lerpf(column.compaction, TOOL_MAX_COMPACTION, effect * 0.5)))
+		for i: int in _get_surface_indices(column):
+			var compaction: float = _get_firm_compaction(column, i)
+			column.compact_layer(i, effect, maxf(compaction,
+					lerpf(compaction, TOOL_MAX_COMPACTION, effect * 0.5)))
 	return _terrain.apply_mutation(mutation)
 
 
@@ -168,45 +210,81 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 				rim_total += weight
 				rim_height += weight * column.get_height()
 
+	# Solo se desplaza un material, el que ocupa más huella.
+	var material: MaterialDefinition = _find_main_material(rut, rut_weights)
 	var moved: float = 0.0
 	var moisture_mass: float = 0.0
 	for i: int in rut.size():
 		var column: TerrainColumn = rut[i]
 		_compress(column, contact, rut_weights[i])
-		if rim.is_empty() or rim_height / rim_total - column.get_height() > MAX_RUT_DEPTH_M:
+		if not _has_surface(column, material) or rim.is_empty() \
+				or rim_height / rim_total - column.get_height() > MAX_RUT_DEPTH_M:
 			continue
-		var depth: float = _get_displaced_depth(column, contact) * rut_weights[i]
-		var taken: float = minf(column.get_mass_in_top(depth), column.get_total_mass())
-		column.remove_mass(taken)
+		var depth: float = _get_displaced_depth(column.get_top(), contact) * rut_weights[i]
+		var taken: float = column.get_mass_in_top(depth)
+		moisture_mass += column.remove_mass(taken)
 		moved += taken
-		moisture_mass += taken * column.moisture
 	mutation.columns = rut
 	if moved > 0.0:
 		for i: int in rim.size():
-			rim[i].add_loose(moved * rim_weights[i] / rim_total,
+			rim[i].add_loose(material, moved * rim_weights[i] / rim_total,
 					clampf(moisture_mass / moved, 0.0, 1.0))
 		mutation.columns.append_array(rim)
 	return _terrain.apply_mutation(mutation)
 
 
-## Asienta la columna hacia la compactación que soporta la presión del neumático.
+## Asienta la superficie hacia la compactación que soporta la presión del neumático.
 func _compress(column: TerrainColumn, contact: WheelContact, weight: float) -> void:
-	var material: MaterialDefinition = column.material
 	var passes: float = contact.passes * weight
-	var full_strength: float = maxf(material.get_strength_kpa(1.0, column.moisture), 0.001)
-	var balance: float = minf(contact.pressure_kpa / full_strength, WHEEL_MAX_COMPACTION)
-	var target: float = column.compaction
-	if balance > target:
-		target = lerpf(target, balance, 1.0 - exp(-passes * material.compaction_rate))
-	column.compact(1.0 - exp(-2.0 * passes), target)
+	for i: int in _get_surface_indices(column):
+		var layer: TerrainLayer = column.layers[i]
+		var full_strength: float = maxf(layer.material.get_strength_kpa(1.0, layer.moisture), 0.001)
+		var balance: float = minf(contact.pressure_kpa / full_strength, WHEEL_MAX_COMPACTION)
+		var target: float = _get_firm_compaction(column, i)
+		if balance > target:
+			target = lerpf(target, balance, 1.0 - exp(-passes * layer.material.compaction_rate))
+		column.compact_layer(i, 1.0 - exp(-2.0 * passes), target)
 
 
-func _get_displaced_depth(column: TerrainColumn, contact: WheelContact) -> float:
-	var material: MaterialDefinition = column.material
-	var flow: float = material.plastic_flow * contact.passes * column.moisture * column.moisture \
+## Capas de la superficie, de arriba abajo. Recorrerlas en este orden permite
+## compactarlas sin que cambie la posición de las que faltan.
+func _get_surface_indices(column: TerrainColumn) -> Array:
+	return [] if column.layers.is_empty() \
+			else range(column.layers.size() - 1, column.get_surface_start() - 1, -1)
+
+
+## Compactación de partida de una capa. Lo suelto se asienta sobre la capa firme del
+## mismo material, si la hay.
+func _get_firm_compaction(column: TerrainColumn, index: int) -> float:
+	var layer: TerrainLayer = column.layers[index]
+	if layer.is_loose() and index > 0 and column.layers[index - 1].material == layer.material:
+		return column.layers[index - 1].compaction
+	return layer.compaction
+
+
+func _has_surface(column: TerrainColumn, material: MaterialDefinition) -> bool:
+	return not column.layers.is_empty() and column.layers[-1].material == material
+
+
+func _find_main_material(columns: Array[TerrainColumn], weights: PackedFloat64Array) -> MaterialDefinition:
+	var best: MaterialDefinition = null
+	var totals: Dictionary[MaterialDefinition, float] = {}
+	for i: int in columns.size():
+		if columns[i].layers.is_empty():
+			continue
+		var material: MaterialDefinition = columns[i].layers[-1].material
+		totals[material] = totals.get(material, 0.0) + weights[i]
+		if best == null or totals[material] > totals[best]:
+			best = material
+	return best
+
+
+func _get_displaced_depth(layer: TerrainLayer, contact: WheelContact) -> float:
+	var material: MaterialDefinition = layer.material
+	var flow: float = material.plastic_flow * contact.passes * layer.moisture * layer.moisture \
 			* contact.pressure_kpa / 50.0
 	var shear: float = material.shear_rate * contact.slip_distance \
-			* lerpf(0.3, 1.0, column.moisture)
+			* lerpf(0.3, 1.0, layer.moisture)
 	return minf(flow + shear, MAX_DISPLACED_DEPTH_M)
 
 

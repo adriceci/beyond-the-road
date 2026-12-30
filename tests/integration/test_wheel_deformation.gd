@@ -30,6 +30,29 @@ func test_it003_ruts_accumulate_and_conserve_mass() -> void:
 	await TerrainFixture.free_nodes(tree, [system, vehicle, world])
 
 
+## A-03: con solo tierra, los surcos son los del modelo sin capas del spike.
+func test_earth_ruts_match_the_spike() -> void:
+	for expected: Array in [[0.0, [81.01, 123.47, 154.07]], [400.0, [102.73, 153.98, 187.76]]]:
+		var world: TerrainWorld = await TerrainFixture.spawn_world(
+				tree, TerrainFixture.flat_generator(), 129, 0.125)
+		var vehicle: TestVehicleController = await TerrainFixture.spawn_vehicle(
+				tree, world, Vector2(0, START_Z), expected[0])
+		var system: WheelDeformationSystem = TerrainFixture.attach_wheel_deformation(tree, world, vehicle)
+		var before: float = _fine_rut_height(world)
+		for depth: float in expected[1]:
+			await _drive(world, vehicle)
+			var actual: float = (before - _fine_rut_height(world)) * 1000.0
+			check_near(actual, depth, depth * 0.05, "surco con %.0f kg (mm)" % expected[0])
+		await TerrainFixture.free_nodes(tree, [system, vehicle, world])
+
+
+func _fine_rut_height(world: TerrainWorld) -> float:
+	var total: float = 0.0
+	for i: int in range(-12, 13):
+		total += world.service.get_surface_sample(Vector3(RUT_X, 0, i * 0.125)).height
+	return total / 25.0
+
+
 func test_load_and_moisture_change_the_result() -> void:
 	var light: float = await _measure_rut(MUD, 0.0)
 	var heavy: float = await _measure_rut(MUD, 400.0)

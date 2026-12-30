@@ -99,7 +99,7 @@ static func get_digest(state: Dictionary) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
 	for chunk: Dictionary in state["chunks"]:
-		for key: String in ["bedrock", "firm_mass", "loose_mass", "compaction", "moisture", "material_ids"]:
+		for key: String in ["bedrock", "layer_material", "layer_mass", "layer_compaction", "layer_moisture"]:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	return context.finish().hex_encode()

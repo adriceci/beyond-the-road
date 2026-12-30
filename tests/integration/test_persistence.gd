@@ -23,21 +23,39 @@ func test_ut008_chunk_round_trip() -> void:
 			bytes_to_var(bytes), TerrainFixture.PALETTE)
 	check(copy != null, "se puede leer")
 	check(copy.heights == original.heights, "alturas idénticas sin haberlas guardado")
-	check(copy.firm_mass == original.firm_mass and copy.loose_mass == original.loose_mass, "masas")
-	check(copy.compaction == original.compaction and copy.moisture == original.moisture, "propiedades")
+	check(copy.layer_material == original.layer_material, "materiales")
+	check(copy.layer_mass == original.layer_mass, "masas")
+	check(copy.layer_compaction == original.layer_compaction, "compactación")
+	check(copy.layer_moisture == original.layer_moisture, "humedad")
+	check(copy.loose_depth == original.loose_depth, "cachés")
 
 
 func test_corrupt_chunk_is_rejected() -> void:
 	var data: TerrainChunkData = TerrainFixture.flat_generator().generate(Vector2i.ZERO, 9, 0.25)
-	for change: Array in [["firm_mass", PackedFloat64Array([1.0])], ["resolution", 10],
-			["material_ids", null], ["sample_spacing", -1.0]]:
+	for change: Array in [["layer_mass", PackedFloat64Array([1.0])], ["resolution", 10],
+			["layer_material", null], ["sample_spacing", -1.0]]:
 		var source: Dictionary = TerrainChunkSerializer.to_dictionary(data)
 		source[change[0]] = change[1]
 		check(TerrainChunkSerializer.from_dictionary(source, TerrainFixture.PALETTE) == null,
 				"%s no válido" % change[0])
-	data.firm_mass[3] = -1.0
+	data.layer_mass[3 * TerrainColumn.MAX_LAYERS] = -1.0
 	check(TerrainChunkSerializer.from_dictionary(TerrainChunkSerializer.to_dictionary(data),
 			TerrainFixture.PALETTE) == null, "masa negativa")
+
+
+## A-09: un terreno guardado de verdad con la versión 2 conserva forma y masa.
+func test_version_2_terrain_keeps_shape_and_mass() -> void:
+	var file: FileAccess = FileAccess.open("res://tests/fixtures/chunk_v2.bin", FileAccess.READ)
+	var size: int = file.get_32()
+	var saved: Dictionary = bytes_to_var(file.get_buffer(file.get_length() - 4) \
+			.decompress(size, FileAccess.COMPRESSION_ZSTD))
+	check(SaveVersionMigrator.split_chunk_layers(saved["chunk"]), "se convierte")
+	var data: TerrainChunkData = TerrainChunkSerializer.from_dictionary(saved["chunk"], TerrainFixture.PALETTE)
+	check(data != null, "se puede leer")
+	check(data.heights == saved["heights"], "alturas idénticas")
+	var service := TerrainService.new(data.resolution, data.sample_spacing, TerrainFixture.PALETTE)
+	service.add_chunk(data)
+	check_near(service.get_total_mass(), saved["total_mass"], 1e-6, "masa")
 
 
 func test_it007_survives_restart() -> void:
@@ -124,12 +142,30 @@ func test_version_1_save_still_loads() -> void:
 	var state: Dictionary = WorldSnapshot.capture(_session)
 	state["inventories"].erase("shovel")
 	_session.shovel.add(1, 20.0, 0.2)
-	check(SaveVersionMigrator.migrate(state, 1).is_empty(), "se actualiza")
+	check(SaveVersionMigrator.migrate(_to_version_2(state), 1).is_empty(), "se actualiza")
 	var error: String = WorldSnapshot.restore(_session, state)
 	check(error.is_empty(), "se restaura: %s" % error)
 	check_near(_session.pack.get_total_mass(), 50.0, 1e-6, "mochila")
 	check_near(_session.shovel.get_total_mass(), 0.0, 1e-6, "pala vacía")
 	await _finish()
+
+
+## Deshace la división en capas, válida mientras haya un solo material.
+func _to_version_2(state: Dictionary) -> Dictionary:
+	for chunk: Dictionary in state["chunks"]:
+		var count: int = chunk["bedrock"].size()
+		var firm := PackedFloat64Array()
+		var values := PackedFloat32Array()
+		var ids := PackedInt32Array()
+		for i: int in count:
+			firm.append(chunk["layer_mass"][i * 4])
+			values.append(chunk["layer_compaction"][i * 4])
+			ids.append(chunk["layer_material"][i * 4])
+		var loose := PackedFloat64Array()
+		loose.resize(count)
+		chunk.merge({"firm_mass": firm, "loose_mass": loose, "compaction": values,
+			"moisture": values, "material_ids": ids})
+	return state
 
 
 func test_incompatible_saves_are_rejected() -> void:

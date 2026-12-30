@@ -4,7 +4,7 @@ extends TestCase
 
 func test_plane_is_exact() -> void:
 	var data := TerrainChunkData.new(Vector2i.ZERO, 9, 0.5)
-	data.material_ids.fill(1)
+	data.surface_material.fill(1)
 	for i: int in data.heights.size():
 		var p: Vector2 = data.sample_to_local(data.get_sample_coords(i))
 		data.heights[i] = 1.0 + 0.5 * p.x - 0.25 * p.y

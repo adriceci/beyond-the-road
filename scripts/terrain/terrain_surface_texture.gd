@@ -21,13 +21,11 @@ func _init(resolution: int) -> void:
 
 
 ## region está en muestras globales y puede incluir el margen.
-func update(terrain: TerrainService, data: TerrainChunkData, material: MaterialDefinition,
-		region: Rect2i) -> void:
+func update(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> void:
 	var inner: Rect2i = terrain.get_chunk_grid_rect(data.chunk_id)
 	# El margen sin vecino se extrapola de la fila interior: también se rehace.
 	var area: Rect2i = region.grow(1).intersection(inner.grow(1))
 	var origin: Vector2i = inner.position - Vector2i.ONE
-	var loose_scale: float = 1.0 / (data.sample_spacing * data.sample_spacing * material.loose_density)
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
 			var grid := Vector2i(x, z)
@@ -35,9 +33,9 @@ func update(terrain: TerrainService, data: TerrainChunkData, material: MaterialD
 			if inner.has_point(grid):
 				var index: int = data.get_sample_index(grid - inner.position)
 				_values[write] = data.heights[index]
-				_values[write + 1] = data.moisture[index]
-				_values[write + 2] = data.compaction[index]
-				_values[write + 3] = data.loose_mass[index] * loose_scale
+				_values[write + 1] = data.surface_moisture[index]
+				_values[write + 2] = data.surface_compaction[index]
+				_values[write + 3] = data.loose_depth[index]
 			else:
 				_values[write] = _get_margin_height(terrain, data, inner, grid)
 	texture.update(_create_image())

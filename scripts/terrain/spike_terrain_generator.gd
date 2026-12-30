@@ -25,15 +25,17 @@ extends Resource
 func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChunkData:
 	var data := TerrainChunkData.new(chunk_id, resolution, spacing)
 	var area: float = spacing * spacing
+	var materials: Dictionary[int, MaterialDefinition] = {material.material_id: material}
 	for i: int in data.heights.size():
 		var grid: Vector2i = chunk_id * (resolution - 1) + data.get_sample_coords(i)
 		var point: Vector2 = Vector2(grid) * spacing - Vector2.ONE * data.get_size() * 0.5
 		var in_lane: bool = absf(point.x) <= lane_width * 0.5
 		data.bedrock[i] = get_height(point) - soil_depth
-		var column: TerrainColumn = data.read_column(i, material)
-		column.compaction = lane_compaction if in_lane else ground_compaction
-		column.moisture = lane_moisture if in_lane else ground_moisture
-		column.firm_mass = soil_depth * area * material.get_density(column.compaction)
+		var column: TerrainColumn = data.read_column(i, materials)
+		var compaction: float = lane_compaction if in_lane else ground_compaction
+		column.layers.append(TerrainLayer.create(material,
+				soil_depth * area * material.get_density(compaction), compaction,
+				lane_moisture if in_lane else ground_moisture))
 		data.write_column(i, column)
 	return data
 

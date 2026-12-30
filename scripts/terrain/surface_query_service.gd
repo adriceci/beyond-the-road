@@ -39,15 +39,10 @@ func sample(data: TerrainChunkData, local: Vector2) -> SurfaceSample:
 	result.normal = Vector3(-slope.x, data.sample_spacing, -slope.y).normalized()
 
 	var nearest: int = data.get_sample_index(Vector2i(grid.round()))
-	result.material = _palette.find(data.material_ids[nearest])
-	result.moisture = _bilinear(data.moisture, i00, i10, i01, i11, f)
-	result.compaction = _bilinear(data.compaction, i00, i10, i01, i11, f)
-	if result.material != null:
-		var loose: float = lerpf(
-				lerpf(data.loose_mass[i00], data.loose_mass[i10], f.x),
-				lerpf(data.loose_mass[i01], data.loose_mass[i11], f.x), f.y)
-		var area: float = data.sample_spacing * data.sample_spacing
-		result.loose_depth = loose / (area * result.material.loose_density)
+	result.material = _palette.find(data.surface_material[nearest])
+	result.moisture = _bilinear(data.surface_moisture, i00, i10, i01, i11, f)
+	result.compaction = _bilinear(data.surface_compaction, i00, i10, i01, i11, f)
+	result.loose_depth = _bilinear(data.loose_depth, i00, i10, i01, i11, f)
 	return result
 
 

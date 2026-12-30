@@ -3,80 +3,166 @@ extends RefCounted
 ## Copia editable del suelo que hay bajo una muestra. Las operaciones modifican
 ## columnas y las entregan en una TerrainMutation; nunca tocan los datos del chunk.
 ##
-## De abajo arriba: roca (fija), capa firme y capa suelta. La altura se deriva de
-## la masa de cada capa, por lo que no se puede cambiar sin mover material.
+## Es una pila de capas sobre la roca (ver ADR-0007). La altura se deriva de la masa
+## de cada capa, por lo que no se puede cambiar sin mover material.
+##
+## Se llama «superficie» a las capas superiores seguidas del mismo material:
+## normalmente una firme y otra suelta encima.
 
-## Grosor con el que se mezcla la humedad del material añadido.
+const MAX_LAYERS: int = 4
+## Grosor con el que se mezcla la humedad al unir material suelto a la capa firme.
 const MOISTURE_LAYER_M: float = 0.15
+## Una capa suelta más fina que esto se une entera a la firme al compactar.
+const MIN_LOOSE_M: float = 0.0001
 
 ## Coordenadas globales de la muestra.
 var grid: Vector2i
-var material: MaterialDefinition
 ## Superficie que representa la muestra, en m².
 var area: float
 ## Altura de la roca, en metros.
 var bedrock: float
-## Masa seca de cada capa, en kg.
-var firm_mass: float
-var loose_mass: float
-## Compactación de la capa firme, de 0 a 1. La capa suelta siempre es 0.
-var compaction: float
-## Humedad de la superficie, de 0 a 1.
-var moisture: float
+## De abajo arriba. Sin capas, la roca queda a la vista.
+var layers: Array[TerrainLayer] = []
+
+
+## Null si solo queda roca.
+func get_top() -> TerrainLayer:
+	return null if layers.is_empty() else layers[-1]
 
 
 func get_total_mass() -> float:
-	return firm_mass + loose_mass
-
-
-func get_firm_depth() -> float:
-	return firm_mass / (area * material.get_density(compaction))
-
-
-func get_loose_depth() -> float:
-	return loose_mass / (area * material.loose_density)
+	var total: float = 0.0
+	for layer: TerrainLayer in layers:
+		total += layer.mass
+	return total
 
 
 func get_height() -> float:
-	return bedrock + get_firm_depth() + get_loose_depth()
+	var height: float = bedrock
+	for layer: TerrainLayer in layers:
+		height += layer.mass / (area * layer.material.get_density(layer.compaction))
+	return height
 
 
-## Quita masa empezando por la capa suelta. No comprueba que haya suficiente.
-func remove_mass(mass: float) -> void:
-	var from_loose: float = minf(mass, loose_mass)
-	loose_mass -= from_loose
-	firm_mass -= mass - from_loose
+func get_depth(layer: TerrainLayer) -> float:
+	return layer.get_volume() / area
 
 
-## Masa que hay que quitar para bajar la superficie esa distancia, en kg.
+## Posición en layers de la capa más baja de la superficie, o -1 si no hay.
+func get_surface_start() -> int:
+	var index: int = layers.size() - 1
+	while index > 0 and layers[index - 1].material == layers[index].material:
+		index -= 1
+	return index
+
+
+## Masa que se puede sacar sin llegar a otro material, en kg.
+func get_surface_mass() -> float:
+	var total: float = 0.0
+	if not layers.is_empty():
+		for i: int in range(get_surface_start(), layers.size()):
+			total += layers[i].mass
+	return total
+
+
+## Masa de la superficie que hay que quitar para bajar esa distancia, en kg.
 func get_mass_in_top(depth: float) -> float:
-	var loose_depth: float = get_loose_depth()
-	if depth <= loose_depth:
-		return depth * area * material.loose_density
-	var firm: float = (depth - loose_depth) * area * material.get_density(compaction)
-	return loose_mass + minf(firm, firm_mass)
+	var total: float = 0.0
+	var pending: float = depth
+	if layers.is_empty():
+		return 0.0
+	for i: int in range(layers.size() - 1, get_surface_start() - 1, -1):
+		var layer: TerrainLayer = layers[i]
+		var layer_depth: float = get_depth(layer)
+		if pending <= layer_depth:
+			return total + pending * area * layer.material.get_density(layer.compaction)
+		total += layer.mass
+		pending -= layer_depth
+	return total
 
 
-func add_loose(mass: float, added_moisture: float) -> void:
-	var layer: float = MOISTURE_LAYER_M * area * material.loose_density
-	moisture = lerpf(moisture, added_moisture, mass / (mass + layer))
-	loose_mass += mass
+## Quita masa de arriba abajo y devuelve la suma de masa por humedad de lo quitado.
+## No comprueba que haya suficiente.
+func remove_mass(mass: float) -> float:
+	var moisture_mass: float = 0.0
+	var pending: float = mass
+	while pending > 0.0 and not layers.is_empty():
+		var layer: TerrainLayer = layers[-1]
+		moisture_mass += minf(pending, layer.mass) * layer.moisture
+		if layer.mass > pending:
+			layer.mass -= pending
+			break
+		pending -= layer.mass
+		layers.pop_back()
+	return moisture_mass
 
 
-## Integra parte de la capa suelta (de 0 a 1) en la firme y aumenta la compactación
-## de esta hasta target. Conserva la masa; solo reduce volumen.
-func compact(loose_fraction: float, target: float) -> void:
-	var moved: float = loose_mass * loose_fraction
-	if moved > 0.0:
-		var volume: float = firm_mass / material.get_density(compaction) \
-				+ moved / material.get_density(target)
-		firm_mass += moved
-		loose_mass -= moved
-		compaction = material.get_compaction(firm_mass / volume)
-	compaction = maxf(compaction, target)
+func add_loose(material: MaterialDefinition, mass: float, moisture: float) -> void:
+	if mass <= 0.0:
+		return
+	var top: TerrainLayer = get_top()
+	if top != null and top.material == material and top.is_loose():
+		top.moisture = lerpf(top.moisture, moisture, mass / (top.mass + mass))
+		top.mass += mass
+		return
+	layers.append(TerrainLayer.create(material, mass, 0.0, moisture))
+	_limit_layers()
+
+
+## Compacta una capa hasta target. Si está suelta, solo asienta una parte (de 0 a 1),
+## que pasa a la capa firme de debajo. Conserva la masa y no toca las capas inferiores.
+func compact_layer(index: int, loose_fraction: float, target: float) -> void:
+	var layer: TerrainLayer = layers[index]
+	if not layer.is_loose():
+		layer.compaction = maxf(layer.compaction, target)
+		return
+	var moved: float = layer.mass * loose_fraction
+	if (layer.mass - moved) / (area * layer.material.loose_density) < MIN_LOOSE_M:
+		moved = layer.mass
+	if moved <= 0.0 or target <= 0.0:
+		return
+	var below: TerrainLayer = layers[index - 1] if index > 0 else null
+	if below != null and below.material == layer.material and not below.is_loose():
+		var volume: float = below.get_volume() + moved / layer.material.get_density(target)
+		var active: float = minf(below.mass, MOISTURE_LAYER_M * area * layer.material.loose_density)
+		below.moisture = lerpf(below.moisture, layer.moisture, moved / (moved + active))
+		below.mass += moved
+		below.compaction = layer.material.get_compaction(below.mass / volume)
+	else:
+		layers.insert(index, TerrainLayer.create(layer.material, moved, target, layer.moisture))
+	layer.mass -= moved
+	if layer.mass <= 0.0:
+		layers.erase(layer)
+	_limit_layers()
 
 
 func is_valid() -> bool:
-	return is_finite(firm_mass) and is_finite(loose_mass) and is_finite(compaction) \
-			and is_finite(moisture) and firm_mass >= 0.0 and loose_mass >= 0.0 \
-			and compaction >= 0.0 and compaction <= 1.0 and moisture >= 0.0 and moisture <= 1.0
+	for layer: TerrainLayer in layers:
+		if not layer.is_valid():
+			return false
+	return layers.size() <= MAX_LAYERS
+
+
+## Si sobran capas, une las dos más próximas del mismo material. La superior se
+## respeta mientras haya otra pareja, para no ocultar lo recién depositado.
+func _limit_layers() -> void:
+	while layers.size() > MAX_LAYERS:
+		if not _merge_closest(layers.size() - 1) and not _merge_closest(layers.size()):
+			return
+
+
+func _merge_closest(count: int) -> bool:
+	for distance: int in range(1, count):
+		for i: int in count - distance:
+			var lower: TerrainLayer = layers[i]
+			var upper: TerrainLayer = layers[i + distance]
+			if lower.material != upper.material:
+				continue
+			var volume: float = lower.get_volume() + upper.get_volume()
+			var mass: float = lower.mass + upper.mass
+			lower.moisture = lerpf(lower.moisture, upper.moisture, upper.mass / mass)
+			lower.mass = mass
+			lower.compaction = lower.material.get_compaction(mass / volume)
+			layers.remove_at(i + distance)
+			return true
+	return false

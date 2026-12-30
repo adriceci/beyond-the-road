@@ -104,8 +104,11 @@ func _check_shared_samples(world: TerrainWorld) -> void:
 			var coords: Vector2i = data.get_sample_coords(i)
 			if coords.x % (RESOLUTION - 1) != 0 and coords.y % (RESOLUTION - 1) != 0:
 				continue
-			var values: Array = [data.heights[i], data.firm_mass[i], data.loose_mass[i],
-					data.compaction[i], data.moisture[i]]
+			var slot: int = i * TerrainColumn.MAX_LAYERS
+			var end: int = slot + TerrainColumn.MAX_LAYERS
+			var values: Array = [data.heights[i], data.layer_material.slice(slot, end),
+					data.layer_mass.slice(slot, end), data.layer_compaction.slice(slot, end),
+					data.layer_moisture.slice(slot, end)]
 			var grid: Vector2i = id * (RESOLUTION - 1) + coords
 			if seen.has(grid) and seen[grid] != values:
 				problems.append("muestra %s distinta en %s" % [grid, id])

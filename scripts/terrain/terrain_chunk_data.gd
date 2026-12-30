@@ -1,6 +1,6 @@
 class_name TerrainChunkData
 extends RefCounted
-## Estado canónico de un chunk (ver ADR-0002). La malla, la colisión y las
+## Estado canónico de un chunk (ver ADR-0002 y ADR-0007). La malla, la colisión y las
 ## consultas se derivan de aquí; ninguna de ellas es fuente de verdad.
 ##
 ## El origen local está en el centro del chunk. Las muestras se guardan por filas:
@@ -14,17 +14,24 @@ var resolution: int
 var sample_spacing: float
 ## Altura de la roca, en metros. No cambia.
 var bedrock: PackedFloat32Array
-## Masa seca por muestra, en kg. Doble precisión para que las sumas sean estables.
-var firm_mass: PackedFloat64Array
-var loose_mass: PackedFloat64Array
-## De 0 (suelto) a 1 (compactado al máximo). Solo de la capa firme.
-var compaction: PackedFloat32Array
-## De 0 (seco) a 1 (saturado).
-var moisture: PackedFloat32Array
-## MaterialDefinition.material_id de cada muestra.
-var material_ids: PackedInt32Array
-## Altura de la superficie, en metros. Caché derivada de los campos anteriores.
+## Capas de cada muestra, de abajo arriba. La capa n de la muestra i está en
+## i * TerrainColumn.MAX_LAYERS + n. Un material 0 indica que no hay más capas.
+var layer_material: PackedInt32Array
+## Masa seca, en kg. Doble precisión para que las sumas sean estables.
+var layer_mass: PackedFloat64Array
+var layer_compaction: PackedFloat32Array
+var layer_moisture: PackedFloat32Array
+
+## Cachés derivadas de los campos anteriores, por muestra.
+## Altura de la superficie, en metros.
 var heights: PackedFloat32Array
+## Material de la superficie, o 0 si es roca.
+var surface_material: PackedInt32Array
+var surface_moisture: PackedFloat32Array
+## Compactación de la parte firme de la superficie. 0 si todo está suelto.
+var surface_compaction: PackedFloat32Array
+## Grosor suelto de la superficie, en metros.
+var loose_depth: PackedFloat32Array
 ## Aumenta con cada modificación aplicada.
 var revision: int = 0
 
@@ -37,12 +44,15 @@ func _init(id: Vector2i, samples_per_axis: int, spacing: float) -> void:
 	sample_spacing = spacing
 	var count: int = resolution * resolution
 	bedrock.resize(count)
-	firm_mass.resize(count)
-	loose_mass.resize(count)
-	compaction.resize(count)
-	moisture.resize(count)
-	material_ids.resize(count)
+	layer_material.resize(count * TerrainColumn.MAX_LAYERS)
+	layer_mass.resize(count * TerrainColumn.MAX_LAYERS)
+	layer_compaction.resize(count * TerrainColumn.MAX_LAYERS)
+	layer_moisture.resize(count * TerrainColumn.MAX_LAYERS)
 	heights.resize(count)
+	surface_material.resize(count)
+	surface_moisture.resize(count)
+	surface_compaction.resize(count)
+	loose_depth.resize(count)
 
 
 ## Lado del chunk, en metros.
@@ -79,44 +89,75 @@ func local_to_sample(local: Vector2) -> Vector2i:
 	return Vector2i(local_to_grid(local).round())
 
 
-func read_column(index: int, material: MaterialDefinition) -> TerrainColumn:
+## materials relaciona cada material_id con su definición.
+func read_column(index: int, materials: Dictionary[int, MaterialDefinition]) -> TerrainColumn:
 	var column := TerrainColumn.new()
-	column.material = material
 	column.area = sample_spacing * sample_spacing
 	column.bedrock = bedrock[index]
-	column.firm_mass = firm_mass[index]
-	column.loose_mass = loose_mass[index]
-	column.compaction = compaction[index]
-	column.moisture = moisture[index]
+	var slot: int = index * TerrainColumn.MAX_LAYERS
+	for i: int in TerrainColumn.MAX_LAYERS:
+		var id: int = layer_material[slot + i]
+		if id == 0:
+			break
+		column.layers.append(TerrainLayer.create(materials[id], layer_mass[slot + i],
+				layer_compaction[slot + i], layer_moisture[slot + i]))
 	return column
 
 
-## Escribe la columna y actualiza la altura. Solo debe llamarlo TerrainService o
+## Escribe la columna y actualiza las cachés. Solo debe llamarlo TerrainService o
 ## quien esté creando el chunk.
 func write_column(index: int, column: TerrainColumn) -> void:
-	firm_mass[index] = column.firm_mass
-	loose_mass[index] = column.loose_mass
-	compaction[index] = column.compaction
-	moisture[index] = column.moisture
-	material_ids[index] = column.material.material_id
-	# Se usa el valor ya redondeado a 32 bits: así, recalcular la altura al cargar
-	# da exactamente el mismo resultado.
-	column.compaction = compaction[index]
-	heights[index] = column.get_height()
+	var slot: int = index * TerrainColumn.MAX_LAYERS
+	for i: int in TerrainColumn.MAX_LAYERS:
+		if i >= column.layers.size():
+			layer_material[slot + i] = 0
+			layer_mass[slot + i] = 0.0
+			layer_compaction[slot + i] = 0.0
+			layer_moisture[slot + i] = 0.0
+			continue
+		var layer: TerrainLayer = column.layers[i]
+		layer_material[slot + i] = layer.material.material_id
+		layer_mass[slot + i] = layer.mass
+		layer_compaction[slot + i] = layer.compaction
+		layer_moisture[slot + i] = layer.moisture
+		# Se usa el valor ya redondeado a 32 bits: así, recalcular la altura al
+		# cargar da exactamente el mismo resultado.
+		layer.compaction = layer_compaction[slot + i]
+	_update_caches(index, column)
 
 
-## Comprueba todas las muestras y recalcula sus alturas, por ejemplo al cargar una
+## Comprueba todas las muestras y recalcula sus cachés, por ejemplo al cargar una
 ## partida. Devuelve false si alguna no es válida.
-func rebuild_heights(palette: MaterialPalette) -> bool:
-	var materials: Dictionary[int, MaterialDefinition] = {}
-	for definition: MaterialDefinition in palette.materials:
-		materials[definition.material_id] = definition
+func rebuild_caches(materials: Dictionary[int, MaterialDefinition]) -> bool:
 	for i: int in heights.size():
-		var material: MaterialDefinition = materials.get(material_ids[i])
-		if material == null:
+		var slot: int = i * TerrainColumn.MAX_LAYERS
+		var ended: bool = false
+		for n: int in TerrainColumn.MAX_LAYERS:
+			var id: int = layer_material[slot + n]
+			if id == 0:
+				ended = true
+			elif ended or not materials.has(id):
+				return false
+		var column: TerrainColumn = read_column(i, materials)
+		if not column.is_valid() or not is_finite(column.bedrock):
 			return false
-		var column: TerrainColumn = read_column(i, material)
-		if not column.is_valid():
-			return false
-		heights[i] = column.get_height()
+		_update_caches(i, column)
 	return true
+
+
+func _update_caches(index: int, column: TerrainColumn) -> void:
+	heights[index] = column.get_height()
+	var top: TerrainLayer = column.get_top()
+	if top == null:
+		surface_material[index] = 0
+		surface_moisture[index] = 0.0
+		surface_compaction[index] = 1.0
+		loose_depth[index] = 0.0
+		return
+	surface_material[index] = top.material.material_id
+	surface_moisture[index] = top.moisture
+	loose_depth[index] = column.get_depth(top) if top.is_loose() else 0.0
+	var firm: TerrainLayer = top
+	if top.is_loose() and column.layers.size() > 1 and column.layers[-2].material == top.material:
+		firm = column.layers[-2]
+	surface_compaction[index] = firm.compaction

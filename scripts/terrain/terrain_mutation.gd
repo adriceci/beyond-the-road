@@ -10,6 +10,8 @@ var operation: Operation
 var columns: Array[TerrainColumn] = []
 ## Masa que entra (+) o sale (-) del terreno, en kg. Debe cuadrar con las columnas.
 var mass_delta: float = 0.0
+## Material al que se refiere mass_delta. Los demás no pueden cambiar de masa.
+var material_id: int = 0
 var source_id: String = ""
 var target_id: String = ""
 

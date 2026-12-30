@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+material_id = 0
+display_name = "Roca"
+surface_color = Color(0.5, 0.47, 0.43, 1)
+loose_density = 2600.0
+dense_density = 2600.0
+bearing_strength_kpa = 1000.0
+moisture_sensitivity = 0.0
+friction = 0.8

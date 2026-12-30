@@ -30,8 +30,7 @@ func _init(resolution: int, spacing: float, palette: MaterialPalette) -> void:
 	_spacing = spacing
 	_chunk_size = (resolution - 1) * spacing
 	_query = SurfaceQueryService.new(palette)
-	for definition: MaterialDefinition in palette.materials:
-		_materials[definition.material_id] = definition
+	_materials = palette.get_by_id()
 
 
 ## Añade o sustituye un chunk y lo marca para regenerar junto con sus vecinos.
@@ -104,13 +103,18 @@ func get_grid_height(grid: Vector2i) -> float:
 	return data.heights[_get_index(data, grid)]
 
 
+## Null si el identificador no está en la paleta.
+func get_material(material_id: int) -> MaterialDefinition:
+	return _materials.get(material_id)
+
+
 ## Copia editable de una muestra global, o null si no está cargada.
 func read_column(grid: Vector2i) -> TerrainColumn:
 	var data: TerrainChunkData = _find_owner(grid)
 	if data == null:
 		return null
 	var index: int = _get_index(data, grid)
-	var column: TerrainColumn = data.read_column(index, _materials[data.material_ids[index]])
+	var column: TerrainColumn = data.read_column(index, _materials)
 	column.grid = grid
 	return column
 
@@ -158,7 +162,8 @@ func read_columns_in_box(center: Vector2, forward: Vector2,
 func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 	if mutation.columns.is_empty():
 		return MutationResult.failure("No hay terreno en la zona")
-	var balance: float = 0.0
+	# Diferencia de masa por material: cada uno se conserva por separado.
+	var balance: Dictionary[int, float] = {mutation.material_id: -mutation.mass_delta}
 	var seen: Dictionary[Vector2i, bool] = {}
 	for column: TerrainColumn in mutation.columns:
 		if not column.is_valid():
@@ -169,10 +174,18 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 		var data: TerrainChunkData = _find_owner(column.grid)
 		if data == null:
 			return MutationResult.failure("La operación sale del terreno cargado")
-		var index: int = _get_index(data, column.grid)
-		balance += column.get_total_mass() - data.firm_mass[index] - data.loose_mass[index]
-	if absf(balance - mutation.mass_delta) > MASS_TOLERANCE_KG:
-		return MutationResult.failure("La operación no conserva la masa")
+		for layer: TerrainLayer in column.layers:
+			balance[layer.material.material_id] = \
+					balance.get(layer.material.material_id, 0.0) + layer.mass
+		var slot: int = _get_index(data, column.grid) * TerrainColumn.MAX_LAYERS
+		for i: int in range(slot, slot + TerrainColumn.MAX_LAYERS):
+			var id: int = data.layer_material[i]
+			if id == 0:
+				break
+			balance[id] = balance.get(id, 0.0) - data.layer_mass[i]
+	for difference: float in balance.values():
+		if absf(difference) > MASS_TOLERANCE_KG:
+			return MutationResult.failure("La operación no conserva la masa")
 
 	var region := Rect2i(mutation.columns[0].grid, Vector2i.ONE)
 	for column: TerrainColumn in mutation.columns:
@@ -189,6 +202,7 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 	result.ok = true
 	result.sequence = _next_sequence
 	result.mass_delta = mutation.mass_delta
+	result.material_id = mutation.material_id
 	_next_sequence += 1
 	return result
 
@@ -204,8 +218,8 @@ func take_dirty_regions() -> Dictionary[Vector2i, Rect2i]:
 	return result
 
 
-## Masa seca de todo el terreno cargado, en kg.
-func get_total_mass() -> float:
+## Masa seca de todo el terreno cargado, en kg. Con material_id, solo la de ese material.
+func get_total_mass(material_id: int = 0) -> float:
 	var total: float = 0.0
 	for data: TerrainChunkData in _chunks.values():
 		var origin: Vector2i = get_chunk_grid_rect(data.chunk_id).position
@@ -214,8 +228,10 @@ func get_total_mass() -> float:
 				var is_border: bool = x == 0 or z == 0 or x == _resolution - 1 or z == _resolution - 1
 				if is_border and _find_owner(origin + Vector2i(x, z)) != data:
 					continue
-				var index: int = z * _resolution + x
-				total += data.firm_mass[index] + data.loose_mass[index]
+				var slot: int = (z * _resolution + x) * TerrainColumn.MAX_LAYERS
+				for i: int in range(slot, slot + TerrainColumn.MAX_LAYERS):
+					if material_id == 0 or data.layer_material[i] == material_id:
+						total += data.layer_mass[i]
 	return total
 
 

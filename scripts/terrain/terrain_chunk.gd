@@ -11,7 +11,6 @@ var last_collision_ms: float = 0.0
 
 var _surface: TerrainSurfaceTexture
 var _collision: TerrainCollisionBuilder
-var _material: MaterialDefinition
 
 @onready var _mesh_instance: MeshInstance3D = $Mesh
 @onready var _collision_node: CollisionShape3D = $Body/Collision
@@ -19,7 +18,6 @@ var _material: MaterialDefinition
 
 ## grid_mesh es la malla plana común. El nodo debe estar en el árbol.
 func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, material: MaterialDefinition) -> void:
-	_material = material
 	_surface = TerrainSurfaceTexture.new(data.resolution)
 	_collision = TerrainCollisionBuilder.new(_collision_node, data.resolution, data.sample_spacing)
 	_mesh_instance.mesh = grid_mesh
@@ -45,7 +43,7 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, material: MaterialDefin
 ## globales y puede salirse una muestra del chunk.
 func refresh(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> void:
 	var start: int = Time.get_ticks_usec()
-	_surface.update(terrain, data, _material, region)
+	_surface.update(terrain, data, region)
 	last_mesh_ms = (Time.get_ticks_usec() - start) / 1000.0
 	last_collision_ms = 0.0
 	var inner: Rect2i = terrain.get_chunk_grid_rect(data.chunk_id)

@@ -79,7 +79,7 @@ func test_full_pack_leaves_one_shovelful_in_hands() -> void:
 		await tree.physics_frame
 		check(not _session.tools.is_using(), "no empieza otra palada")
 	Input.action_release("use_tool")
-	check(_session.terrain.service.get_total_mass() == terrain_mass, "el terreno no cambia")
+	check_near(_session.terrain.service.get_total_mass(), terrain_mass, 1e-6, "el terreno no cambia")
 
 	# Se lleva a otro sitio y se deposita con el botón derecho.
 	Input.action_press("move_left")

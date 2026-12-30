@@ -3,7 +3,8 @@ extends Resource
 ## Propiedades configurables de un material de superficie. Los valores son
 ## provisionales: órdenes de magnitud razonables, no medidas de un suelo real.
 
-## Identificador estable; es el valor que se guarda en el terreno.
+## Identificador estable; es el valor que se guarda en el terreno. Empieza en 1: el 0
+## indica que no hay material.
 @export var material_id: int = 0
 @export var display_name: String = ""
 @export var surface_color: Color = Color.WHITE

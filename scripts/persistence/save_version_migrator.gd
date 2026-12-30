@@ -3,7 +3,7 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-const CURRENT: int = 2
+const CURRENT: int = 3
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -15,6 +15,8 @@ static func migrate(state: Dictionary, version: int) -> String:
 		return "Versión de esquema no válida (%d)" % version
 	if version < 2:
 		_add_shovel(state)
+	if version < 3 and not _split_layers(state):
+		return "El terreno guardado no es válido"
 	return ""
 
 
@@ -23,3 +25,61 @@ static func _add_shovel(state: Dictionary) -> void:
 	var inventories: Variant = state.get("inventories")
 	if inventories is Dictionary:
 		inventories["shovel"] = {"mass": {}, "moisture": {}}
+
+
+## Versión 3: las partes firme y suelta de cada muestra pasan a ser capas.
+static func _split_layers(state: Dictionary) -> bool:
+	var chunks: Variant = state.get("chunks")
+	if not chunks is Array:
+		return false
+	for chunk: Variant in chunks:
+		if not chunk is Dictionary or not split_chunk_layers(chunk):
+			return false
+	return true
+
+
+## Convierte un chunk de la versión 2. Devuelve false si le faltan datos.
+static func split_chunk_layers(chunk: Dictionary) -> bool:
+	if not (chunk.get("firm_mass") is PackedFloat64Array
+			and chunk.get("loose_mass") is PackedFloat64Array
+			and chunk.get("compaction") is PackedFloat32Array
+			and chunk.get("moisture") is PackedFloat32Array
+			and chunk.get("material_ids") is PackedInt32Array):
+		return false
+	var firm: PackedFloat64Array = chunk["firm_mass"]
+	var loose: PackedFloat64Array = chunk["loose_mass"]
+	var compaction: PackedFloat32Array = chunk["compaction"]
+	var moisture: PackedFloat32Array = chunk["moisture"]
+	var ids: PackedInt32Array = chunk["material_ids"]
+	var count: int = firm.size()
+	if loose.size() != count or compaction.size() != count or moisture.size() != count \
+			or ids.size() != count:
+		return false
+	var materials := PackedInt32Array()
+	var masses := PackedFloat64Array()
+	var compactions := PackedFloat32Array()
+	var moistures := PackedFloat32Array()
+	# Cuatro capas por muestra: el valor que tenía la versión 3 al crearse.
+	materials.resize(count * 4)
+	masses.resize(count * 4)
+	compactions.resize(count * 4)
+	moistures.resize(count * 4)
+	for i: int in count:
+		var slot: int = i * 4
+		if firm[i] != 0.0:
+			materials[slot] = ids[i]
+			masses[slot] = firm[i]
+			compactions[slot] = compaction[i]
+			moistures[slot] = moisture[i]
+			slot += 1
+		if loose[i] != 0.0:
+			materials[slot] = ids[i]
+			masses[slot] = loose[i]
+			moistures[slot] = moisture[i]
+	chunk["layer_material"] = materials
+	chunk["layer_mass"] = masses
+	chunk["layer_compaction"] = compactions
+	chunk["layer_moisture"] = moistures
+	for key: String in ["firm_mass", "loose_mass", "compaction", "moisture", "material_ids"]:
+		chunk.erase(key)
+	return true
