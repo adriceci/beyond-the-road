@@ -1,7 +1,7 @@
 # Technical Spike 01 — Informe de salida
 
 **Fecha:** 30-12-2026  
-**Estado:** Pendiente de evaluación manual
+**Estado:** Aprobado tras la evaluación manual
 
 ## Recomendación: GO WITH CHANGES
 
@@ -12,7 +12,7 @@ Godot 4.8 soporta el terreno que necesita Beyond the Road: se deforma, colisiona
 3. **Chunks de 16 m con una muestra cada 12,5 cm** ([ADR-0003](decisions/ADR-0003-chunking.md)).
 4. **Los cambios de las ruedas se agrupan** 20 veces por segundo ([ADR-0006](decisions/ADR-0006-wheel-deformation.md)).
 
-La recomendación es técnica. Si conducir, hundirse y reparar resulta divertido solo puede decidirlo la evaluación manual.
+La recomendación es técnica. La evaluación manual se completó el 30-12-2026 con resultado positivo.
 
 ![Surcos de tres pasadas, un hoyo y un montículo sobre el límite entre chunks](images/spike-01-ruts.png)
 
@@ -48,7 +48,7 @@ El presupuesto provisional era de 5 ms por actualización. Se cumple salvo en el
 
 ## Criterios de aceptación
 
-Todos se comprueban con las 54 pruebas automáticas, salvo que se indique otra cosa.
+Todos se comprueban con las 59 pruebas automáticas, salvo que se indique otra cosa.
 
 | Criterio | Resultado |
 |---|---|

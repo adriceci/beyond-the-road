@@ -1,6 +1,6 @@
 # ADR-0001 — Representación del terreno
 
-**Estado:** Recomendada al terminar el spike, pendiente de evaluación manual.  
+**Estado:** Aceptada tras la evaluación manual del spike.  
 **Fecha:** 30-12-2026  
 **Relacionado con:** HYP-001 a HYP-004 de la [especificación](../technical-spike-01.md)
 

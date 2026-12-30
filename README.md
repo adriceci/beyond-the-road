@@ -18,7 +18,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 4 | Deformación por rueda | Hecha |
 | 5 | Personaje y herramientas | Hecha |
 | 6 | Guardado y carga | Hecha |
-| 7 | Chunks y medición | Hecha, pendiente de evaluación manual |
+| 7 | Chunks y medición | Hecha |
 
 La escena muestra un terreno de 48 × 48 m con una franja de barro y un vehículo de prueba del que se puede bajar.
 
