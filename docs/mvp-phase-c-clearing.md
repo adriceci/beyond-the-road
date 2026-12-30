@@ -1,0 +1,156 @@
+# MVP, fase C — Talar y despejar
+
+**Fecha:** 30-12-2026  
+**Estado:** Propuesta, pendiente de aprobación. No hay nada programado.  
+**Relacionado con:** apartados 6, 11 y 13 del [GDD](GDD.md), [ADR-0008](decisions/ADR-0008-vegetation.md) e [informe de la fase B](phase-b-report.md)
+
+## 1. Objetivo
+
+Que el bosque deje de ser un decorado fijo y el jugador pueda abrirse paso. Al terminar podrá:
+
+1. Talar un árbol, verlo caer y cortar el tronco en trozos.
+2. Apartar los trozos a mano o empujarlos con el vehículo.
+3. Romper una roca y convertirla en grava.
+4. Abrir un atajo propio donde el bosque estaba cerrado.
+5. Guardar, cerrar y encontrar cada tocón y cada trozo donde los dejó.
+
+El barro se podrá seguir rodeando en vehículo por los desvíos actuales, sin talar nada.
+
+## 2. Decisiones que te tocan
+
+| # | Pregunta | Propuesta | Alternativa |
+|---|---|---|---|
+| D1 | ¿Qué se hace con la madera? | **Solo se aparta.** Los trozos se arrastran o se empujan, pero no se guardan en la mochila ni en el vehículo | Que sea un recurso para cargar y usar, por ejemplo para cubrir el barro con troncos. Es un sistema propio, para más adelante |
+| D2 | ¿Qué pasa con las rocas? | **Se rompen con un pico y dejan grava** en el sitio, que sirve para reparar. Es lento: unos 15 s por roca | Que sigan fijas en esta fase |
+| D3 | ¿Puede hacer daño un árbol al caer? | **No.** Empuja al personaje y al vehículo, sin heridas ni averías | Añadir daños. El GDD deja los accidentes sin decidir, y las averías del vehículo son otra fase |
+| D4 | ¿Gasta algo la motosierra? | **No.** Solo cuesta tiempo | Combustible. Tiene sentido cuando haya garaje y preparación del viaje |
+
+## 3. Cómo funcionará
+
+### 3.1 Talar
+
+La motosierra es la herramienta 5. Se apunta a un tronco y se mantiene el clic.
+
+| Paso | Tiempo | Resultado |
+|---|---|---|
+| Cortar un árbol en pie | 3 s | Cae hacia el lado contrario al jugador. Queda un tocón de 15 cm |
+| Cortar un tronco caído | 1,5 s por corte | Se separa un trozo de 1,2 m. Las ramas desaparecen con el primer corte |
+
+- El árbol cae con física real y puede empujar cosas o quedar cruzado en el camino.
+- **Si otros árboles lo sujetan**, se puede volver a cortar hasta que baje.
+- La dirección se corrige un poco para buscar un hueco. En una prueba en este bosque, 4 de 18 árboles quedaron apoyados en otros.
+- **El tocón es permanente.** El vehículo pasa por encima, pero no se puede trabajar el suelo a su alrededor.
+
+### 3.2 Apartar
+
+- Con la tecla **X** se agarra el trozo más cercano y se arrastra andando despacio. Con X otra vez se suelta.
+- Un trozo pesa entre 40 y 105 kg, según el grosor del árbol. Un tronco entero no se puede arrastrar: hay que cortarlo.
+- El vehículo puede empujar los trozos.
+
+### 3.3 Las ruedas y los troncos
+
+Ahora las ruedas solo detectan el terreno: un tronco fino en el suelo se atraviesa como si no existiera. Habrá que hacer que lo pisen. Con un prototipo, a fondo y contra un tronco entero de 5 m:
+
+| Grosor del tronco | Tumbado de través | En diagonal |
+|---|---|---|
+| 24 cm | Pasa, casi sin notarlo | Pasa |
+| 30 cm | Pasa con una sacudida | Pasa frenando |
+| 40 cm | Pasa a la mitad de velocidad, con una sacudida fuerte | **Se queda parado** |
+
+Los árboles del bosque miden entre 24 y 40 cm de grosor, así que un tronco cruzado será un problema real, pero no siempre un muro. Mientras una rueda pisa un tronco, no deforma el suelo.
+
+### 3.4 Romper rocas
+
+El pico es la herramienta 6. Al terminar, la roca desaparece y su masa queda en el sitio como grava suelta. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
+
+Solo hay 9 rocas en el escenario: ayudan, pero no sustituyen al derrumbe.
+
+### 3.5 Trabajar el suelo cerca de un tronco
+
+No se puede excavar, depositar, nivelar ni compactar debajo de un tronco o un trozo suelto. Primero hay que apartarlo. La pantalla dice por qué, como con los árboles.
+
+### 3.6 Cambios en el escenario
+
+- **Atajo posible:** al lado de cada tramo de barro hay una fila de árboles que cierra el paso. Talando dos o tres se abre un camino más corto que el desvío.
+- **Un tronco grande cruzado** al final del camino, después del segundo tramo. Es demasiado grueso para pasarlo y sirve para aprender a despejar.
+
+Los dos desvíos y el derrumbe no cambian.
+
+## 4. Partidas guardadas
+
+El esquema pasa a la versión 5. Se guardan solo los cambios: qué árboles y rocas faltan, y la posición de cada tronco y trozo. Los árboles se identifican por su posición, no por su número, para que un ajuste futuro del bosque no confunda uno con otro.
+
+Una partida anterior se carga igual que ahora, con todos los árboles en pie.
+
+## 5. Coste previsto
+
+Coste de la física en cada paso, medido sin dibujar nada en el mismo PC:
+
+| Situación | Coste por paso |
+|---|---|
+| 25 trozos cayendo a la vez | 0,16 ms |
+| 25 trozos en reposo | Inapreciable |
+| 75 trozos amontonados | 1,65 ms al caer, 0,37 ms después |
+
+Hay 16,7 ms por paso, así que no es un problema para este escenario.
+
+| Medida | Fase B | Límite en la fase C |
+|---|---|---|
+| Dibujar un frame | 2,8 ms | 3,5 ms, sin cambios |
+| Actualizar el terreno al conducir | 4,5 ms en la tabla del informe; hasta 6,2 ms otro día, con el PC más lento | 5 ms, sin cambios |
+| Carga inicial | 1,2 s | 1,5 s, sin cambios |
+
+**El segundo límite ya está al borde.** Por eso la fase empieza por aligerar ese cálculo, antes de añadir nada.
+
+## 6. Etapas
+
+Un commit por etapa, con todas las pruebas en verde.
+
+| Etapa | Contenido | Se puede ver jugando |
+|---|---|---|
+| C1 | Aligerar la actualización del terreno. Ruedas que pisan troncos | Apenas |
+| C2 | Motosierra: talar, caída y tocón | Sí |
+| C3 | Cortar en trozos, arrastrar y empujar | Sí |
+| C4 | Pico y rocas que dan grava | Sí |
+| C5 | Guardado y tronco cruzado en el escenario | Sí |
+| C6 | Mediciones e informe | No |
+
+## 7. Pruebas de aceptación
+
+| ID | Se comprueba que… |
+|---|---|
+| C-01 | Un árbol talado deja de bloquear en pie y deja un tocón que el vehículo supera |
+| C-02 | Todos los árboles del escenario, talados de uno en uno, quedan quietos en 6 s como máximo |
+| C-03 | Un árbol apoyado en otro se puede volver a cortar hasta que llega al suelo |
+| C-04 | Al cortar un tronco, los trozos suman la misma longitud y la misma masa |
+| C-05 | Un trozo se puede arrastrar; un tronco entero, no |
+| C-06 | Un tronco o un trozo en reposo no rueda solo ni atraviesa el suelo |
+| C-07 | Las ruedas pisan los troncos y no deforman el suelo mientras tanto |
+| C-08 | Una roca rota deja en grava exactamente su masa |
+| C-09 | Ninguna herramienta modifica el suelo bajo un tronco o un trozo |
+| C-10 | Talando una fila de cierre, el vehículo pasa sin pisar barro |
+| C-11 | Los dos desvíos siguen abiertos sin talar nada |
+| C-12 | Guardar y cargar en un proceso nuevo da los mismos tocones, troncos y trozos |
+| C-13 | Una partida de la versión 4 se carga con el mismo terreno y todos los árboles |
+| C-14 | Se cumplen los tres límites del apartado 5 |
+| C-15 | Todas las pruebas de las fases A y B siguen pasando |
+| C-16 | **Evaluación manual del juego:** talar y apartar resulta claro, y abrir un atajo compensa a veces, no siempre |
+| C-17 | **Evaluación manual del aspecto:** la caída resulta creíble y se distinguen tocones, troncos y trozos entre la hierba |
+
+## 8. Fuera de esta fase
+
+- Cabrestante, planchas de tracción y arrancar tocones.
+- Vallas y señales. Tendrán sentido cuando haya asentamientos y una ruta más larga.
+- Usar la madera, plantar árboles o que vuelvan a crecer.
+- Que el vehículo derribe árboles en pie.
+- Daños al personaje o al vehículo, y sonido.
+
+## 9. Riesgos
+
+| Riesgo | Respuesta |
+|---|---|
+| Un árbol queda enganchado o no deja de moverse. En la prueba, 4 de 18 seguían moviéndose a los 10 s | Buscar hueco al caer, volver a cortar y frenar la física. C-02 lo comprueba con los 180 abetos |
+| Los troncos ruedan solos. Un trozo de prueba no llegó a quedarse quieto en el camino | Más resistencia a rodar, y C-06 |
+| El atajo es tan rápido que nadie repara ni rodea | Comparar los tres tiempos en C5, contando el de talar. Si hace falta, cierres más anchos |
+| Un trozo cae encima del vehículo o lo deja encajado | Siempre se puede cortar, y R devuelve el vehículo al inicio |
+| Seis herramientas complican los controles | Mostrar el nombre de la elegida, como ahora, y preguntarlo en la evaluación |
