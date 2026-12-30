@@ -16,10 +16,12 @@ const EXIT_SPEED: float = 0.5
 ## Distancia al centro del vehículo para subir o mover carga.
 const VEHICLE_REACH_M: float = 2.8
 const TERRAIN_AND_VEHICLE_MASK: int = 3
+const QUICK_SLOT: String = "quick"
 
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
 var cargo: MaterialInventory
+var saves := SaveGameService.new()
 
 ## Modo al que se vuelve al dejar de observar.
 var _previous_mode: Mode = Mode.DRIVING
@@ -73,6 +75,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		respawn_vehicle()
 	elif event.is_action_pressed("release_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("quick_save"):
+		save_game(QUICK_SLOT)
+	elif event.is_action_pressed("quick_load"):
+		load_game(QUICK_SLOT)
 	elif event.is_action_pressed("interact"):
 		if mode == Mode.DRIVING:
 			exit_vehicle()
@@ -103,8 +109,7 @@ func set_mode(value: Mode) -> void:
 	vehicle.brake = 0.0 if mode == Mode.DRIVING else 1.0
 	player.set_active(mode == Mode.WALKING)
 	# Mientras se observa, el personaje sigue en su sitio.
-	player.visible = mode == Mode.WALKING \
-			or (mode == Mode.OBSERVING and _previous_mode == Mode.WALKING)
+	player.visible = is_on_foot()
 	tools.set_active(mode == Mode.WALKING)
 	_inspector.set_active(mode == Mode.OBSERVING)
 	_observer_camera.set_process_unhandled_input(mode == Mode.OBSERVING)
@@ -158,6 +163,34 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 		hud.show_message("No hay material o no cabe más")
 		return false
 	return true
+
+
+## Indica si el jugador está fuera del vehículo, también mientras observa.
+func is_on_foot() -> bool:
+	return mode == Mode.WALKING or (mode == Mode.OBSERVING and _previous_mode == Mode.WALKING)
+
+
+func save_game(slot: String) -> SaveResult:
+	# Lo que las ruedas han acumulado forma parte del estado.
+	wheel_deformation.flush()
+	var result: SaveResult = saves.save(slot, WorldSnapshot.capture(self))
+	hud.show_message("Partida guardada" if result.ok else result.error)
+	return result
+
+
+func load_game(slot: String) -> SaveResult:
+	var result: SaveResult = saves.load_slot(slot)
+	if result.ok:
+		var error: String = WorldSnapshot.restore(self, result.state)
+		if not error.is_empty():
+			result = SaveResult.failure(error)
+	if not result.ok:
+		hud.show_message(result.error)
+	elif result.used_backup:
+		hud.show_message("La última partida estaba dañada. Se ha cargado la anterior")
+	else:
+		hud.show_message("Partida cargada")
+	return result
 
 
 func respawn_vehicle() -> void:

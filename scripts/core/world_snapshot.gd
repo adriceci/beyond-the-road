@@ -1,0 +1,105 @@
+class_name WorldSnapshot
+extends RefCounted
+## Reúne el estado de la escena de prueba en un diccionario y lo restaura.
+## Al restaurar se comprueba todo antes de cambiar nada.
+
+## Identifica el mundo base. Cambia si el terreno inicial deja de ser compatible.
+const WORLD_ID: String = "terrain-spike-1"
+
+
+static func capture(session: SpikeSession) -> Dictionary:
+	var service: TerrainService = session.terrain.service
+	var chunks: Array[Dictionary] = []
+	for id: Vector2i in service.get_chunk_ids():
+		chunks.append(TerrainChunkSerializer.to_dictionary(service.get_chunk_data(id)))
+	var inventories: Dictionary = {}
+	for inventory: MaterialInventory in session.terrain.materials.get_inventories():
+		inventories[inventory.inventory_id] = inventory.to_dictionary()
+	var vehicle: TestVehicleController = session.vehicle
+	return {
+		"world_id": WORLD_ID,
+		"chunks": chunks,
+		"inventories": inventories,
+		"walking": session.is_on_foot(),
+		"vehicle": {
+			"transform": vehicle.global_transform,
+			"linear_velocity": vehicle.linear_velocity,
+			"angular_velocity": vehicle.angular_velocity,
+			"chassis_mass": vehicle.chassis_mass,
+		},
+		"player": {
+			"position": session.player.global_position,
+			"yaw": session.player.get_view_yaw(),
+		},
+	}
+
+
+## Devuelve el motivo si no se puede restaurar, o una cadena vacía. En caso de error
+## la escena no cambia.
+static func restore(session: SpikeSession, state: Dictionary) -> String:
+	if state.get("world_id") != WORLD_ID:
+		return "La partida es de otro mundo"
+	var terrain: TerrainWorld = session.terrain
+	var chunks: Array[TerrainChunkData] = []
+	var ids: Dictionary[Vector2i, bool] = {}
+	var saved_chunks: Variant = state.get("chunks")
+	if not saved_chunks is Array:
+		return "Falta el terreno"
+	for source: Variant in saved_chunks:
+		var data: TerrainChunkData = null
+		if source is Dictionary:
+			data = TerrainChunkSerializer.from_dictionary(source, terrain.palette)
+		if data == null:
+			return "El terreno guardado no es válido"
+		if data.resolution != terrain.resolution \
+				or not is_equal_approx(data.sample_spacing, terrain.sample_spacing) \
+				or terrain.get_chunk(data.chunk_id) == null:
+			return "La partida usa otra configuración de terreno"
+		chunks.append(data)
+		ids[data.chunk_id] = true
+	if ids.size() != terrain.chunk_ids.size() or chunks.size() != ids.size():
+		return "Faltan partes del terreno"
+
+	var inventories: Variant = state.get("inventories")
+	if not inventories is Dictionary:
+		return "Faltan los inventarios"
+	for inventory: MaterialInventory in terrain.materials.get_inventories():
+		if not MaterialInventory.is_valid_state(inventories.get(inventory.inventory_id)):
+			return "El inventario «%s» no es válido" % inventory.inventory_id
+
+	var vehicle: Variant = state.get("vehicle")
+	if not (vehicle is Dictionary and vehicle.get("transform") is Transform3D
+			and vehicle.get("linear_velocity") is Vector3
+			and vehicle.get("angular_velocity") is Vector3
+			and vehicle.get("chassis_mass") is float):
+		return "El vehículo guardado no es válido"
+	var player: Variant = state.get("player")
+	if not (player is Dictionary and player.get("position") is Vector3
+			and player.get("yaw") is float and state.get("walking") is bool):
+		return "El personaje guardado no es válido"
+
+	# A partir de aquí nada puede fallar.
+	session.wheel_deformation.clear()
+	for data: TerrainChunkData in chunks:
+		terrain.service.add_chunk(data)
+	terrain.refresh()
+	for inventory: MaterialInventory in terrain.materials.get_inventories():
+		inventory.restore(inventories[inventory.inventory_id])
+	var body: TestVehicleController = session.vehicle
+	body.chassis_mass = vehicle["chassis_mass"]
+	body.set_cargo_mass(session.cargo.get_total_mass())
+	body.move_to(vehicle["transform"], vehicle["linear_velocity"], vehicle["angular_velocity"])
+	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
+	session.player.place(player["position"], player["yaw"])
+	return ""
+
+
+## Huella del terreno y los inventarios, para comparar dos estados.
+static func get_digest(state: Dictionary) -> String:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	for chunk: Dictionary in state["chunks"]:
+		for key: String in ["bedrock", "firm_mass", "loose_mass", "compaction", "moisture", "material_ids"]:
+			context.update(var_to_bytes(chunk[key]))
+	context.update(var_to_bytes(state["inventories"]))
+	return context.finish().hex_encode()

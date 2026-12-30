@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 	_ticks += 1
 	if _ticks >= interval_ticks:
 		_ticks = 0
-		_apply()
+		flush()
 
 
 ## Olvida lo acumulado, por ejemplo al recolocar el vehículo.
@@ -75,7 +75,8 @@ func _close(wheel: VehicleWheel) -> void:
 	_open.erase(wheel)
 
 
-func _apply() -> void:
+## Aplica ya todo lo acumulado.
+func flush() -> void:
 	for wheel: VehicleWheel in _open.keys():
 		if _open[wheel].passes >= MIN_PASSES:
 			_close(wheel)

@@ -5,8 +5,8 @@ extends CanvasLayer
 const MESSAGE_SECONDS: float = 3.0
 
 const HELP: Dictionary[int, String] = {
-	SpikeSession.Mode.DRIVING: "W/S acelerar y frenar · A/D girar · Espacio freno · E bajar · R recolocar · C observar",
-	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-4 herramienta · Clic usar · F dejar en el vehículo · G coger · E subir · C observar",
+	SpikeSession.Mode.DRIVING: "W/S acelerar y frenar · A/D girar · Espacio freno · E bajar · R recolocar · C observar · F5 guardar · F9 cargar",
+	SpikeSession.Mode.WALKING: "WASD moverse · Mayús correr · 1-4 herramienta · Clic usar · F dejar en el vehículo · G coger · E subir · C observar · F5 guardar · F9 cargar",
 	SpikeSession.Mode.OBSERVING: "Clic excavar · Mayús+clic depositar · Botón derecho girar · Botón central desplazar · Rueda zoom · C volver",
 }
 

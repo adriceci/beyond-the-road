@@ -64,3 +64,32 @@ func remove(material_id: int, mass: float) -> bool:
 	_mass[material_id] -= mass
 	changed.emit()
 	return true
+
+
+func to_dictionary() -> Dictionary:
+	return {"mass": Dictionary(_mass), "moisture": Dictionary(_moisture)}
+
+
+## Comprueba un estado creado con to_dictionary antes de usarlo.
+static func is_valid_state(state: Variant) -> bool:
+	if not (state is Dictionary and state.get("mass") is Dictionary
+			and state.get("moisture") is Dictionary):
+		return false
+	for id: Variant in state["mass"]:
+		var mass: Variant = state["mass"][id]
+		var moisture: Variant = state["moisture"].get(id)
+		if not (id is int and mass is float and moisture is float):
+			return false
+		if not is_finite(mass) or mass < 0.0 or not (moisture >= 0.0 and moisture <= 1.0):
+			return false
+	return true
+
+
+## Sustituye el contenido por un estado ya comprobado.
+func restore(state: Dictionary) -> void:
+	_mass.clear()
+	_moisture.clear()
+	for id: int in state["mass"]:
+		_mass[id] = state["mass"][id]
+		_moisture[id] = state["moisture"][id]
+	changed.emit()

@@ -81,9 +81,14 @@ func get_available_grip() -> float:
 
 ## Coloca el vehículo parado y derecho.
 func reset_to(position_on_ground: Vector3, yaw: float) -> void:
-	global_transform = Transform3D(Basis(Vector3.UP, yaw), position_on_ground + Vector3.UP * 0.75)
-	linear_velocity = Vector3.ZERO
-	angular_velocity = Vector3.ZERO
+	move_to(Transform3D(Basis(Vector3.UP, yaw), position_on_ground + Vector3.UP * 0.75),
+			Vector3.ZERO, Vector3.ZERO)
+
+
+func move_to(new_transform: Transform3D, linear: Vector3, angular: Vector3) -> void:
+	global_transform = new_transform
+	linear_velocity = linear
+	angular_velocity = angular
 	for wheel: VehicleWheel in wheels:
 		wheel.spin_speed = 0.0
 		wheel.compression = 0.0

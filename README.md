@@ -16,7 +16,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 3 | Material y conservación | Hecha |
 | 4 | Deformación por rueda | Hecha |
 | 5 | Personaje y herramientas | Hecha |
-| 6 | Guardado y carga | Pendiente |
+| 6 | Guardado y carga | Hecha |
 | 7 | Chunks y medición | Pendiente |
 
 La escena muestra un terreno de 32 × 32 m con una franja de barro y un vehículo de prueba del que se puede bajar.
@@ -54,6 +54,8 @@ En modo de observación:
 | Botón derecho y arrastrar | Girar la cámara |
 | Botón central y arrastrar | Desplazar la cámara |
 | Rueda | Acercar o alejar |
+
+En cualquier modo, F5 guarda la partida y F9 la carga.
 
 La forma del terreno (pendiente, ondulación, ancho del barro) y su resolución se cambian en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
 
