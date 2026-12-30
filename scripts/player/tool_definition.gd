@@ -2,7 +2,7 @@ class_name ToolDefinition
 extends Resource
 ## Herramienta que usa el personaje. Los valores son de prueba.
 
-enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK }
+enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS }
 
 @export var tool_id: String = ""
 @export var display_name: String = ""

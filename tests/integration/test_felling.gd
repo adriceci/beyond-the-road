@@ -202,8 +202,8 @@ func test_c05_pieces_can_be_dragged_but_trunks_cannot() -> void:
 	await _close()
 
 
-## C-08: con el pico, golpe a golpe, hasta que la roca se convierte en su masa de grava.
-func test_c08_rock_becomes_its_mass_in_gravel() -> void:
+## C-08: con el pico, golpe a golpe, hasta que la roca queda en piedras con su misma masa.
+func test_c08_rock_becomes_its_mass_in_stones() -> void:
 	await _open()
 	var rock: Obstacle = _find_rock()
 	check(rock != null, "hay una roca accesible")
@@ -212,7 +212,7 @@ func test_c08_rock_becomes_its_mass_in_gravel() -> void:
 	await _look_at(_session.terrain.get_obstacle_ground(rock) + Vector3.UP * 0.25, 0.0)
 	check(_session.tools.aimed_obstacle == rock, "apunta a la roca")
 	var service: TerrainService = _session.terrain.service
-	var gravel: float = service.get_total_mass(ToolController.RUBBLE_ID)
+	var before: Array[Stone] = _session.terrain.stones.stones.duplicate()
 	var total: float = service.get_total_mass()
 	var ticks: int = 0
 	while rock.state == Obstacle.State.INTACT and ticks < 1200:
@@ -222,11 +222,13 @@ func test_c08_rock_becomes_its_mass_in_gravel() -> void:
 	check(ticks > 800 and ticks < 1000, "unos 15 s: %.1f" % (ticks / 60.0))
 	check(rock.state == Obstacle.State.GONE, "la roca desaparece")
 	check(rock.get_rock_mass() > 190.0 and rock.get_rock_mass() < 650.0, "masa: %.0f kg" % rock.get_rock_mass())
-	check_near(service.get_total_mass(ToolController.RUBBLE_ID) - gravel, rock.get_rock_mass(), 0.01, "grava")
-	check_near(service.get_total_mass() - total, rock.get_rock_mass(), 0.01, "nada más cambia")
-	check(_session.terrain.materials.extract_up_to(rock.position, 0.5, 20.0, _session.pack).ok
-			or not _session.terrain.deformation.get_place_problem(rock.position, 0.5).is_empty(),
-			"la grava se puede recoger")
+	var mass: float = 0.0
+	for stone: Stone in _session.terrain.stones.stones:
+		if not before.has(stone):
+			mass += stone.get_mass()
+			check(stone.get_mass() < StoneHands.MAX_MASS_KG, "se puede coger: %.0f kg" % stone.get_mass())
+	check_near(mass, rock.get_rock_mass(), 0.01, "todo queda en piedras")
+	check_near(service.get_total_mass(), total, 0.01, "nada de grava")
 	await _close()
 
 

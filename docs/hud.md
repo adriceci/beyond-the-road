@@ -40,7 +40,7 @@ Guardar no detiene el juego: el aviso sale al terminar, en menos de medio segund
 
 ## Pendiente
 
-Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y el jugador elegirá en qué hueco va cada una. Hasta que exista esa progresión, las seis están disponibles desde el principio.
+Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y el jugador elegirá en qué hueco va cada una. Hasta que exista esa progresión, todas están disponibles desde el principio.
 
 ## Dónde se cambia
 

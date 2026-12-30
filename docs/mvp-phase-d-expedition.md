@@ -42,7 +42,7 @@ Un valle estrecho entre laderas, con la cabaña abajo y el refugio arriba. Un ca
 | 5. Barro largo | El peor tramo. El desvío es largo y pesado: una vaguada húmeda, una loma empinada y más piedras | Reparar, rodear, o intentarlo con poca carga |
 | 6. Subida final | Cuesta con piedras y tierra blanda | Elegir trazada o allanarla |
 
-- **Piedras pequeñas por todo el camino**, unas 300, menos en el barro y el derrumbe. Hay pocas y menudas a la salida, y más y mayores hacia el refugio. No cierran el paso: sacuden el vehículo y lo frenan, y se hunden al pisarlas. El pico las convierte en grava.
+- **Piedras pequeñas por todo el camino**, unas 300, menos en el barro y el derrumbe. Hay pocas y menudas a la salida, y más y mayores hacia el refugio. No cierran el paso: sacuden el vehículo y lo frenan, y se hunden al pisarlas. Se apartan a mano, y el pico las convierte en grava.
 - **Siempre se puede llegar sin reparar nada**, aunque sea más lento. Así nadie se queda bloqueado.
 - El camino ya no es una recta. El generador actual solo sabe hacer rectas, y esa es la parte nueva más delicada.
 - Los bordes se cierran con laderas y bosque denso, no con un muro invisible a la vista.
@@ -68,7 +68,7 @@ Se aceptan a pie, en el tablón de la cabaña:
 
 - **Entrega parcial.** Se cobra lo que llegue, en proporción. Al entregar menos, la pantalla dice cuánto falta y deja elegir entre cobrar ya o volver a por más.
 - **Las cajas son carga normal:** pesan, ocupan sitio y se ven en el vehículo. No se pueden echar al suelo ni gastar, así que no se pierden.
-- **La grava puede salir de cualquier sitio:** del derrumbe o de una roca rota. El juego mira lo que se entrega, no de dónde viene.
+- **La grava puede salir de cualquier sitio:** del derrumbe o de picar piedras. El juego mira lo que se entrega, no de dónde viene.
 - **Se pueden llevar varios a la vez**, en cualquier orden, y completarlos juntos. Lo pidió el usuario al probar D5; antes iban de uno en uno. Por eso el orden de la tabla es solo una sugerencia.
 - El de grava se puede repetir después de cobrarlo.
 - **El tablón muestra una hoja de pedido clavada por contrato.** Al elegir una se amplía, con sus puntos como lista de comprobación, y al aceptarla se arranca: queda la tira de papel bajo la chincheta.
@@ -122,7 +122,7 @@ Los bordes se cierran con laderas. Como a pie se podían trepar, arriba hay adem
 
 La región tiene su propio archivo. **La partida actual no se toca ni se sobrescribe**, y se sigue abriendo en la zona de pruebas.
 
-Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8, a la 9 con el dinero a la 10 con varios encargos a la vez y a la 11 con las piedras pequeñas.
+Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8, a la 9 con el dinero, a la 10 con varios encargos a la vez y a la 11 con las piedras pequeñas.
 
 ## 5. Coste previsto
 

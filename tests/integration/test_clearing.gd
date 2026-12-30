@@ -233,7 +233,7 @@ func _change_forest() -> void:
 func _hit(rock: Obstacle, amount: float) -> MutationResult:
 	var top: Vector3 = _session.terrain.get_obstacle_ground(rock) + Vector3.UP * 2.0
 	return _session.terrain.hit_rock(rock, _session.terrain.intersect_rock(rock, top, Vector3.DOWN)["position"],
-			0.22, amount, 2)
+			0.22, amount)
 
 
 ## Punto a una distancia del extremo derecho de un tronco.

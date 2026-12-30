@@ -3,7 +3,7 @@ extends Node3D
 ## Crea los chunks y mantiene su malla y su colisión al día con TerrainService.
 ## El nodo debe estar en el origen del mundo, sin rotación ni escala.
 
-## La grava de una roca rota ocupa algo más que ella.
+## La grava de una piedra rota ocupa algo más que ella.
 const RUBBLE_MARGIN_M: float = 0.25
 const RUBBLE_MOISTURE: float = 0.1
 ## Lo que se hunden los troncos que ya estaban caídos.
@@ -291,10 +291,10 @@ func intersect_rock(rock: Obstacle, from: Vector3, direction: Vector3) -> Dictio
 
 
 ## Golpea una roca en point y le quita un hueco de radius metros. amount va de 0 a 1; al
-## llegar a 1 se rompe y su masa queda en el sitio como material suelto. Con grow no es un
-## golpe nuevo: crece el hueco del último.
+## llegar a 1 desaparece. Todo lo que pierde queda alrededor como piedras pequeñas. Con
+## grow no es un golpe nuevo: crece el hueco del último.
 func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
-		material_id: int, grow: bool = false) -> MutationResult:
+		grow: bool = false) -> MutationResult:
 	if rock.is_tree() or rock.state != Obstacle.State.INTACT:
 		return MutationResult.failure("Aquí no hay ninguna roca")
 	rock.damage = minf(rock.damage + amount, 1.0)
@@ -304,21 +304,12 @@ func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
 		rock.hits[-1] = hit
 	else:
 		rock.hits.append(hit)
-	var result := MutationResult.new()
-	result.ok = true
 	if rock.damage >= 0.999:
 		rock.state = Obstacle.State.GONE
-		result = deformation.deposit(rock.position, rock.radius + RUBBLE_MARGIN_M,
-				rock.get_rock_mass(), material_id, RUBBLE_MOISTURE, true)
-		if not result.ok:
-			rock.state = Obstacle.State.INTACT
-	if rock.state == Obstacle.State.GONE:
-		# Todo lo arrancado acaba siendo grava: ya está contado en la masa de la roca.
-		for stone: Stone in stones.get_chips(rock):
-			stones.remove(stone)
-	else:
-		stones.chip(rock, point)
+	stones.chip(rock, point)
 	_forest.refresh_obstacle(rock)
+	var result := MutationResult.new()
+	result.ok = true
 	return result
 
 

@@ -21,6 +21,7 @@
 [ext_resource type="Resource" path="res://resources/tools/rake.tres" id="19_rake"]
 [ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="30_saw"]
 [ext_resource type="Resource" path="res://resources/tools/pickaxe.tres" id="32_pick"]
+[ext_resource type="Resource" path="res://resources/tools/hands.tres" id="38_hands"]
 [ext_resource type="Script" path="res://scripts/player/log_carrier.gd" id="31_carrier"]
 [ext_resource type="Script" path="res://scripts/player/tool_marker.gd" id="33_marker"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="20_hud"]
@@ -125,7 +126,7 @@ terrain = NodePath("../Terrain")
 
 [node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("player", "terrain")]
 script = ExtResource("14_tools")
-tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("30_saw"), ExtResource("32_pick")])
+tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("30_saw"), ExtResource("32_pick"), ExtResource("38_hands")])
 player = NodePath("../TestPlayer")
 terrain = NodePath("../Terrain")
 

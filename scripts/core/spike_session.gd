@@ -160,7 +160,7 @@ func _update_tool_button() -> void:
 	if button == &"use_tool":
 		tools.start_use(changed)
 	elif button == &"deposit":
-		tools.start_deposit()
+		tools.start_deposit(changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -203,7 +203,7 @@ func _handle_walking_input(event: InputEvent) -> void:
 		select_next_material()
 	elif event.is_action_pressed("dump_cargo"):
 		dump_cargo()
-	elif event.is_action_pressed("drag_log") and not tools.is_using():
+	elif event.is_action_pressed("drag_log") and not tools.is_using() and not tools.hands.is_holding():
 		carrier.toggle()
 	elif event.is_action_pressed("next_tool"):
 		tools.cycle(1)

@@ -53,6 +53,16 @@ static func get_size_for(mass: float) -> float:
 	return pow(mass / Obstacle.ROCK_MASS_KG, 1.0 / 3.0)
 
 
+## En las manos no se ve en el suelo ni la notan las ruedas.
+func set_held(value: bool) -> void:
+	visible = not value
+	collision_layer = 0 if value else LAYER
+
+
+func is_held() -> bool:
+	return not visible
+
+
 func get_mass() -> float:
 	return Obstacle.ROCK_MASS_KG * size * size * size
 

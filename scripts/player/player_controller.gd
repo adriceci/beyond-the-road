@@ -9,6 +9,8 @@ const MOUSE_SENSITIVITY: float = 0.003
 const MIN_PITCH: float = -1.3
 const MAX_PITCH: float = 0.5
 const TURN_SPEED: float = 12.0
+## Dónde lleva una piedra, respecto a los pies.
+const STONE_PLACE := Vector3(0.0, 0.95, -0.5)
 
 @export_range(0.5, 10.0, 0.1, "suffix:m/s") var walk_speed: float = 2.2
 @export_range(0.5, 15.0, 0.1, "suffix:m/s") var run_speed: float = 4.5
@@ -25,6 +27,8 @@ var using_tool: bool = false
 var speed_factor: float = 1.0
 var state: State = State.INACTIVE
 var terrain: TerrainService
+
+var _stone: MeshInstance3D
 
 @onready var camera: Camera3D = $CameraYaw/CameraPitch/SpringArm/Camera
 @onready var _yaw: Node3D = $CameraYaw
@@ -114,6 +118,20 @@ func show_shovel(held: bool, fill: float, color: Color) -> void:
 func show_tool(action: ToolDefinition.Action) -> void:
 	_saw.visible = action == ToolDefinition.Action.SAW
 	_pick.visible = action == ToolDefinition.Action.BREAK
+
+
+## Lleva una piedra delante del pecho, o ninguna si es null.
+func show_stone(stone: Stone) -> void:
+	if is_instance_valid(_stone):
+		_stone.queue_free()
+	_stone = null
+	if stone != null:
+		_stone = MeshInstance3D.new()
+		_stone.mesh = stone.model.mesh
+		_stone.material_override = stone.model.material_override
+		_stone.scale = stone.model.scale
+		_stone.position = STONE_PLACE
+		_model.add_child(_stone)
 
 
 func get_shape() -> Shape3D:

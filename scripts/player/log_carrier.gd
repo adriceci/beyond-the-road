@@ -28,6 +28,8 @@ const WALK_FACTOR: float = 0.55
 ## Null si no se arrastra nada.
 var held: WoodLog
 
+var _pulling: bool = false
+
 
 func _ready() -> void:
 	process_physics_priority = 20
@@ -59,6 +61,7 @@ func grab() -> bool:
 	held.add_collision_exception_with(player)
 	held.wake()
 	player.speed_factor = WALK_FACTOR
+	_pulling = true
 	return true
 
 
@@ -73,7 +76,10 @@ func can_grab(wood: WoodLog) -> bool:
 
 
 func release() -> void:
-	player.speed_factor = 1.0
+	# El personaje también va más despacio con una piedra en las manos.
+	if _pulling:
+		player.speed_factor = 1.0
+	_pulling = false
 	if is_holding():
 		held.held = false
 		held.gravity_scale = 1.0
@@ -85,7 +91,7 @@ func release() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if not is_holding():
-		if player.speed_factor != 1.0:
+		if _pulling:
 			release()
 		return
 	var forward: Vector3 = Basis(Vector3.UP, player.get_view_yaw()) * Vector3.FORWARD

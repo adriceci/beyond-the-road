@@ -23,6 +23,7 @@ const MISS_WEIGHT: float = 10.0
 const LINE_MARGIN_M: float = 0.12
 ## Lo que sobresale el círculo de la pala alrededor de un tocón.
 const STUMP_MARK_M: float = 0.15
+const STONE_MARK_M: float = 0.08
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 ## Partes en que avanza cada golpe de pico mientras se mantiene el clic.
@@ -33,7 +34,7 @@ const OTHER_MATERIAL_MESSAGE: String = "En la pala llevas otro material. Deposí
 const FULL_MESSAGE: String = "Mochila y pala llenas. Deposita con el botón derecho"
 const NO_TREE_MESSAGE: String = "Apunta a un árbol o a un tronco caído"
 const NO_ROCK_MESSAGE: String = "Apunta a una roca"
-## Material en que se convierte una roca.
+## Material en que se convierte una piedra pequeña al romperla.
 const RUBBLE_ID: int = 2
 const SHORT_LOG_MESSAGE: String = "Este trozo ya es muy corto. Pulsa X para arrastrarlo"
 ## Tiempo de cortar un tronco caído respecto a talar un árbol.
@@ -61,7 +62,7 @@ var has_target: bool = false
 ## Árbol o roca elegidos, si la herramienta actúa sobre ellos.
 var aimed_obstacle: Obstacle
 var aimed_log: WoodLog
-## Piedra pequeña elegida con el pico.
+## Piedra pequeña elegida con el pico o con las manos.
 var aimed_stone: Stone
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
@@ -73,6 +74,8 @@ var progress: float = 0.0
 var last_result: MutationResult
 ## Material que se deposita. Si no se lleva, se usa otro que sí.
 var material_id: int = 1
+## Piedra que se lleva en las manos.
+var hands: StoneHands
 
 var _active: bool = false
 var _using: bool = false
@@ -95,6 +98,7 @@ var _message: String = ""
 
 
 func _ready() -> void:
+	hands = StoneHands.new(player, terrain)
 	current = tools[0]
 	_used = current
 	set_active(false)
@@ -105,10 +109,15 @@ func set_active(active: bool) -> void:
 	visible = active
 	set_physics_process(active)
 	stop_use()
+	hands.release()
 
 
 func select(index: int) -> void:
-	if get_tool(index) != null and not _using:
+	if get_tool(index) == null or _using:
+		return
+	if hands.is_holding() and tools[index] != current:
+		_set_message("Deja antes la piedra")
+	else:
 		current = tools[index]
 		_set_message("")
 
@@ -162,12 +171,36 @@ func cancel_use() -> void:
 	player.using_tool = false
 
 
-## Deposita material sin cambiar de herramienta.
-func start_deposit() -> void:
-	_start(find_tool(ToolDefinition.Action.DEPOSIT))
+## Deposita material sin cambiar de herramienta, o deja la piedra que se lleva.
+func start_deposit(new_click: bool = true) -> void:
+	if new_click:
+		_done = false
+	if not _done:
+		_start(current if hands.is_holding() else find_tool(ToolDefinition.Action.DEPOSIT))
+
+
+## Coge la piedra señalada o deja la que se lleva. Es inmediato, una vez por clic.
+func _use_hands() -> void:
+	_done = true
+	var problem: String = ""
+	if hands.is_holding():
+		problem = hands.put_down(target) if has_target else "Aquí no se puede dejar"
+	elif not shovel.is_empty():
+		problem = "Deposita antes lo que llevas en la pala"
+	elif aimed_stone == null:
+		problem = "Apunta a una piedra pequeña"
+	else:
+		problem = hands.pick_up(aimed_stone)
+	last_result = _succeed() if problem.is_empty() else MutationResult.failure(problem)
+	_set_message(problem)
+	_update_object()
 
 
 func _start(tool: ToolDefinition) -> void:
+	if tool.action == ToolDefinition.Action.HANDS:
+		if _active and not _using:
+			_use_hands()
+		return
 	var on_object: bool = tool.needs_object() or _digs_stump(tool)
 	if not _active or _using or not (has_target or on_object):
 		return
@@ -291,7 +324,7 @@ func _work_object() -> MutationResult:
 		# El volumen del hueco crece con el tiempo.
 		var result: MutationResult = terrain.hit_rock(_use_obstacle, _use_target,
 				_used.radius * pow(progress, 1.0 / 3.0), _used.strength * (progress - _applied),
-				RUBBLE_ID, _applied > 0.0)
+				_applied > 0.0)
 		if _use_obstacle.state != Obstacle.State.INTACT:
 			_done = true
 			progress = 1.0
@@ -427,7 +460,8 @@ func _update_object() -> void:
 	aimed_log = null
 	aimed_stone = null
 	var digging: bool = current.action == ToolDefinition.Action.EXTRACT
-	if terrain.timber == null or not (digging or current.needs_object()):
+	var by_hand: bool = current.action == ToolDefinition.Action.HANDS
+	if terrain.timber == null or not (digging or by_hand or current.needs_object()):
 		return
 	var forward: Vector3 = -player.camera.global_basis.z
 	var from: Vector3 = player.camera.global_position
@@ -436,6 +470,9 @@ func _update_object() -> void:
 	from += forward * maxf((chest - from).dot(forward), 0.0)
 	if digging:
 		_aim_at_stump(from, forward)
+	elif by_hand:
+		if not hands.is_holding():
+			_aim_at_stone(from, forward, INF)
 	elif current.action == ToolDefinition.Action.BREAK:
 		_aim_at_rock(from, forward)
 	else:
@@ -488,11 +525,11 @@ func _aim_at_rock(from: Vector3, forward: Vector3) -> void:
 	_aim_at_stone(from, forward, best)
 
 
-## Las piedras arrancadas de una roca no se eligen: se vuelven grava al acabar con ella.
+## Con el pico no se eligen las piedras de una roca a medias, que se sigue picando.
 func _aim_at_stone(from: Vector3, forward: Vector3, best: float) -> void:
 	for stone: Stone in terrain.stones.stones:
 		var center: Vector3 = stone.global_position
-		if stone.is_chip() or not _is_near(_flatten(center), stone.radius):
+		if (stone.is_chip() and current.action == ToolDefinition.Action.BREAK) or not _is_near(_flatten(center), stone.radius):
 			continue
 		var near: Vector3 = from + forward * maxf((center - from).dot(forward), 0.0)
 		var miss: float = maxf(near.distance_to(center) - stone.radius, 0.0)
@@ -581,6 +618,10 @@ func _draw_marker() -> void:
 	var tool: ToolDefinition = _used if _using else current
 	var eye: Vector3 = player.camera.global_position
 	var center: Vector3 = _use_target if _using else target
+	_marker.visible = true
+	if tool.action == ToolDefinition.Action.HANDS:
+		_draw_hands_marker(eye)
+		return
 	if _on_object if _using else _digs_stump(tool):
 		if not tool.needs_object():
 			var stump: Obstacle = _use_obstacle if _using else aimed_obstacle
@@ -620,6 +661,18 @@ func _draw_marker() -> void:
 	var valid: bool = aimed_log == null or Timber.can_cut(aimed_log)
 	_marker.draw_line(front - across, front + across, VALID_COLOR if valid else BLOCKED_COLOR, eye,
 			progress if _using else get_cut_depth())
+
+
+## Dónde quedaría la piedra que se lleva, o la que se cogería.
+func _draw_hands_marker(eye: Vector3) -> void:
+	if hands.is_holding():
+		_marker.draw_on_ground(target, hands.held.radius, terrain.service, VALID_COLOR if has_target
+				and hands.get_place_problem(target).is_empty() else BLOCKED_COLOR, eye)
+	elif is_instance_valid(aimed_stone):
+		_marker.draw_on_ground(aimed_stone.global_position, aimed_stone.radius + STONE_MARK_M, terrain.service,
+				VALID_COLOR if shovel.is_empty() else BLOCKED_COLOR, eye)
+	else:
+		_marker.visible = false
 
 
 func _set_message(text: String) -> void:

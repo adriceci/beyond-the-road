@@ -106,6 +106,7 @@ static func place_terrain(session: SpikeSession, chunks: Array[TerrainChunkData]
 	for data: TerrainChunkData in chunks:
 		session.terrain.service.add_chunk(data)
 	session.carrier.release()
+	session.tools.hands.release()
 
 
 ## Último paso: el bosque, lo que se lleva, el vehículo y el personaje.

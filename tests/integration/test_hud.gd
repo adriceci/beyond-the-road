@@ -16,14 +16,14 @@ func test_bar_has_nine_slots_and_the_wheel_skips_empty_ones() -> void:
 	check(tools.current == tools.tools[1], "hacia arriba, la siguiente")
 	await _tap("previous_tool")
 	await _tap("previous_tool")
-	check(tools.current == tools.tools[5], "hacia abajo desde la primera, la última")
+	check(tools.current == tools.tools[6], "hacia abajo desde la primera, la última")
 	await _tap("next_tool")
 	check(tools.current == tools.tools[0], "da la vuelta sin parar en los huecos vacíos")
 	tools.tools = tools.tools.duplicate()
 	tools.tools[1] = null
 	await _tap("next_tool")
 	check(tools.current == tools.tools[2], "se salta un hueco vacío en medio")
-	for action: String in ["tool_2", "tool_7", "tool_9"]:
+	for action: String in ["tool_2", "tool_8", "tool_9"]:
 		await _tap(action)
 		check(tools.current == tools.tools[2], "%s no elige un hueco vacío" % action)
 	_session.player.set_view(_session.player.get_view_yaw(), -0.6)

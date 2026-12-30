@@ -63,7 +63,8 @@ A pie:
 | Tab | Ver los contratos aceptados, también al volante |
 | 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
 | 5 | Motosierra: corta un árbol, un tocón o un tronco justo por la línea |
-| 6 | Pico: abre un hueco en la roca donde está el círculo. Lo picado salta como piedras y al romperse queda todo en grava |
+| 6 | Pico: abre un hueco en la roca donde está el círculo. Lo picado queda alrededor como piedras pequeñas. Sobre una de ellas, la convierte en grava |
+| 7 | Manos: coge una piedra pequeña y la deja donde está el círculo |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también se empuja andando contra él: va hacia donde andas y gira si le das por un extremo |
 | Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |

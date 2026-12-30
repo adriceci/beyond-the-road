@@ -10,7 +10,7 @@ Que el bosque deje de ser un decorado fijo y el jugador pueda abrirse paso. Al t
 
 1. Talar un árbol, verlo caer y cortar el tronco en trozos.
 2. Apartar los trozos a mano o empujarlos con el vehículo.
-3. Romper una roca y convertirla en grava.
+3. Romper una roca y apartar sus piedras.
 4. Abrir un atajo propio donde el bosque estaba cerrado.
 5. Guardar, cerrar y encontrar cada tocón y cada trozo donde los dejó.
 
@@ -23,7 +23,7 @@ Aprobadas las cuatro propuestas.
 | # | Pregunta | Propuesta | Alternativa |
 |---|---|---|---|
 | D1 | ¿Qué se hace con la madera? | **Solo se aparta.** Los trozos se arrastran o se empujan, pero no se guardan en la mochila ni en el vehículo | Que sea un recurso para cargar y usar, por ejemplo para cubrir el barro con troncos. Es un sistema propio, para más adelante |
-| D2 | ¿Qué pasa con las rocas? | **Se rompen con un pico y dejan grava** en el sitio, que sirve para reparar. Es lento: unos 15 s por roca | Que sigan fijas en esta fase |
+| D2 | ¿Qué pasa con las rocas? | **Se rompen con un pico y dejan piedras pequeñas**, que se llevan a mano o se pican otra vez para sacar grava. Es lento: unos 15 s por roca | Que sigan fijas en esta fase |
 | D3 | ¿Puede hacer daño un árbol al caer? | **No.** Empuja al personaje y al vehículo, sin heridas ni averías | Añadir daños. El GDD deja los accidentes sin decidir, y las averías del vehículo son otra fase |
 | D4 | ¿Gasta algo la motosierra? | **No.** Solo cuesta tiempo | Combustible. Tiene sentido cuando haya garaje y preparación del viaje |
 
@@ -68,7 +68,11 @@ Los árboles del bosque miden entre 24 y 40 cm de grosor, así que un tronco cru
 
 ### 3.4 Romper rocas
 
-El pico es la herramienta 6. Cada golpe abre un hueco en el punto señalado. Lo arrancado salta alrededor como piedras pequeñas, con su misma masa. Al terminar, la roca y sus piedras se vuelven grava suelta: exactamente la masa que tenía la roca. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
+El pico es la herramienta 6. Cada golpe abre un hueco en el punto señalado. Lo arrancado salta alrededor como piedras de 20 a 40 kg. Al terminar, la roca desaparece y todas sus piedras se quedan: suman exactamente la masa que tenía.
+
+**Una piedra pequeña se lleva a mano.** Las manos son el hueco 7. Un clic coge la piedra señalada y otro la deja en el círculo, siempre que quepa. Se anda más despacio cuanto más pesa y no se puede correr, saltar ni cambiar de herramienta. Si se guarda la partida con una en las manos, al cargarla está donde se cogió.
+
+**La grava sale de picar una piedra pequeña**, con un clic aparte. Las de una roca se pueden picar cuando la roca se ha acabado. Una roca da entre 200 y 600 kg, y un tramo de barro necesita unos 460.
 
 Solo hay 9 rocas en el escenario: ayudan, pero no sustituyen al derrumbe.
 
@@ -147,7 +151,7 @@ Un commit por etapa, con todas las pruebas en verde.
 | C1 | Aligerar la actualización del terreno. Ruedas que pisan troncos | Apenas |
 | C2 | Motosierra: talar, caída y tocón | Sí |
 | C3 | Cortar en trozos, arrastrar y empujar | Sí |
-| C4 | Pico y rocas que dan grava | Sí |
+| C4 | Pico y rocas que dan piedras | Sí |
 | C5 | Guardado y tronco cruzado en el escenario | Sí |
 | C6 | Mediciones e informe | No |
 
@@ -162,7 +166,7 @@ Un commit por etapa, con todas las pruebas en verde.
 | C-05 | Un trozo se puede arrastrar; un tronco entero, no |
 | C-06 | Un tronco o un trozo en reposo no rueda solo ni atraviesa el suelo |
 | C-07 | Las ruedas pisan los troncos y no deforman el suelo mientras tanto |
-| C-08 | Una roca rota deja en grava exactamente su masa |
+| C-08 | Una roca rota deja en piedras exactamente su masa |
 | C-09 | Ninguna herramienta modifica el suelo bajo un tronco o un trozo |
 | C-10 | Talando una fila de cierre, el vehículo pasa sin pisar barro |
 | C-11 | Los dos desvíos siguen abiertos sin talar nada |

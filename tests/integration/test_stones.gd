@@ -104,8 +104,8 @@ func test_driving_over_sinks() -> void:
 	await _finish()
 
 
-## Lo picado salta como piedras con su misma masa. Al acabar, todo es grava.
-func test_chips_become_gravel() -> void:
+## Lo picado salta como piedras con su misma masa, y al acabar siguen siendo piedras.
+func test_a_rock_ends_in_stones() -> void:
 	await _start()
 	var terrain: TerrainWorld = _session.terrain
 	var rock: Obstacle = null
@@ -113,29 +113,99 @@ func test_chips_become_gravel() -> void:
 		if not obstacle.is_tree() and rock == null:
 			rock = obstacle
 	var service: TerrainService = terrain.service
-	var gravel: float = service.get_total_mass(ToolController.RUBBLE_ID)
+	var ground: float = service.get_total_mass()
 	var others: int = terrain.stones.stones.size()
 	var point: Vector3 = terrain.get_obstacle_ground(rock) + Vector3(0.4, 0.3, 0.0)
 	for i: int in 10:
-		terrain.hit_rock(rock, point, 0.2, 0.05, ToolController.RUBBLE_ID)
+		terrain.hit_rock(rock, point, 0.2, 0.05)
 	var chips: Array[Stone] = terrain.stones.get_chips(rock)
 	var mass: float = 0.0
 	for stone: Stone in chips:
 		mass += stone.get_mass()
 	check(chips.size() >= 5, "%d piedras" % chips.size())
 	check(absf(mass - rock.get_rock_mass() * 0.5) < Stones.MIN_CHIP_KG, "la mitad de la roca: %.1f kg" % mass)
-	check(service.get_total_mass(ToolController.RUBBLE_ID) == gravel, "aún no hay grava")
 	# D-09: se guardan a medias.
 	var state: Dictionary = WorldSnapshot.capture(_session)
 	terrain.stones.clear()
 	check(WorldSnapshot.restore(_session, state).is_empty(), "se carga")
 	check(terrain.stones.get_chips(rock).size() == chips.size(), "siguen siendo de su roca")
 	check(WorldSnapshot.get_digest(WorldSnapshot.capture(_session)) == WorldSnapshot.get_digest(state), "igual")
-	for i: int in 10:
-		terrain.hit_rock(rock, point, 0.2, 0.05, ToolController.RUBBLE_ID)
-	check(rock.state == Obstacle.State.GONE and terrain.stones.stones.size() == others, "no queda ninguna")
-	check_near(service.get_total_mass(ToolController.RUBBLE_ID) - gravel, rock.get_rock_mass(), 0.01, "todo es grava")
+	# En pasos distintos, para que quede un resto.
+	for i: int in 14:
+		terrain.hit_rock(rock, point, 0.2, 0.037)
+	check(rock.state == Obstacle.State.GONE and terrain.stones.get_chips(rock).is_empty(), "ya no hay roca")
+	mass = 0.0
+	for i: int in range(others, terrain.stones.stones.size()):
+		mass += terrain.stones.stones[i].get_mass()
+		check(terrain.stones.stones[i].get_mass() <= StoneHands.MAX_MASS_KG, "se puede coger: %.0f kg" % terrain.stones.stones[i].get_mass())
+	check_near(mass, rock.get_rock_mass(), 0.01, "toda la roca en %d piedras" % (terrain.stones.stones.size() - others))
+	check(service.get_total_mass() == ground, "sin grava")
 	await _finish()
+
+
+## Con las manos se coge una piedra, se lleva andando más despacio y se deja en otro punto.
+func test_a_stone_is_carried_by_hand() -> void:
+	await _start()
+	var terrain: TerrainWorld = _session.terrain
+	var tools: ToolController = _session.tools
+	var player: PlayerController = _session.player
+	terrain.stones.clear()
+	var from := Vector3(0.0, _height(Vector3(0, 0, -5)), -5.0)
+	var stone: Stone = terrain.stones.add(from, 0.38, 0.0)
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	player.place(Vector3(0.0, _height(Vector3(0, 0, -3.6)), -3.6), 0.0)
+	player.set_view(0.0, -0.9)
+	await _wait(10)
+	check(tools.aimed_stone == null, "con la pala no se elige")
+	await _tap("tool_7")
+	await _wait(5)
+	check(tools.aimed_stone == stone, "con las manos sí")
+	_session.shovel.add(1, 5.0, 0.2)
+	await _tap("use_tool")
+	check(not tools.hands.is_holding(), "con la pala cargada no están libres")
+	_session.shovel.remove(1, 5.0)
+	# Mantener el clic no la coge y la suelta sin parar.
+	Input.action_press("use_tool")
+	await _wait(30)
+	Input.action_release("use_tool")
+	await _wait(2)
+	check(tools.hands.held == stone and not stone.visible and stone.collision_layer == 0, "cogida")
+	check(player.speed_factor < 0.85 and player.speed_factor > 0.5, "anda más despacio: %.2f" % player.speed_factor)
+	await _tap("tool_1")
+	check(tools.current.action == ToolDefinition.Action.HANDS, "no cambia de herramienta")
+	# D-09: al guardar con ella en las manos no se pierde.
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	check(state["forest"]["stones"].size() == 1 and state["forest"]["stones"][0]["position"] == from, "se guarda en su sitio")
+	Input.action_press("move_forward")
+	await _wait(120)
+	Input.action_release("move_forward")
+	await _wait(10)
+	check(player.speed_factor < 0.85, "sigue cargado")
+	var target: Vector3 = tools.target
+	_session.pack.add(1, 40.0, 0.2)
+	Input.action_press("deposit")
+	await _wait(60)
+	Input.action_release("deposit")
+	await _wait(2)
+	check(not tools.hands.is_holding() and stone.visible and stone.collision_layer == Stone.LAYER, "dejada")
+	check(stone.position.distance_to(target) < 0.05 and stone.position.distance_to(from) > 1.5, "donde se señala: %s" % stone.position)
+	check(_session.pack.get_mass(1) == 40.0, "ese clic no deposita también tierra")
+	check(player.speed_factor == 1.0, "vuelve a andar normal")
+	# Al subir al vehículo no se la lleva.
+	check(tools.hands.pick_up(stone).is_empty(), "otra vez")
+	check(not tools.hands.pick_up(stone).is_empty(), "solo una")
+	_session.set_mode(SpikeSession.Mode.DRIVING)
+	check(stone.visible and not tools.hands.is_holding(), "la suelta")
+	await _finish()
+
+
+func _tap(action: String) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _wait(2)
 
 
 ## Una piedra del camino se rompe con el pico, cae si se cava y queda enterrada si se cubre.

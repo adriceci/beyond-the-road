@@ -137,6 +137,10 @@ func _update_tool() -> void:
 	var tools: ToolController = session.tools
 	_tool_bar.show_tools(tools)
 	_tool_name.text = tools.current.display_name
+	if tools.hands.is_holding():
+		_tool_name.text = "Dejar la piedra"
+	elif tools.current.action == ToolDefinition.Action.HANDS and is_instance_valid(tools.aimed_stone):
+		_tool_name.text = "Coger la piedra"
 	_ring.progress = tools.progress if tools.is_using() else -1.0
 	_detail.text = _get_detail()
 	_detail.visible = not _detail.text.is_empty()
@@ -150,7 +154,9 @@ func _get_detail() -> String:
 	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
 		return "Roca de %.0f kg, rota al %d %%" % [
 			tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)]
-	if tools.current.action == ToolDefinition.Action.BREAK and is_instance_valid(tools.aimed_stone):
+	if tools.hands.is_holding():
+		return "Llevas una piedra de %.0f kg" % tools.hands.held.get_mass()
+	if is_instance_valid(tools.aimed_stone):
 		return "Piedra de %.0f kg" % tools.aimed_stone.get_mass()
 	if tools.current.action == ToolDefinition.Action.EXTRACT and tools.aimed_obstacle != null:
 		var stump: Obstacle = tools.aimed_obstacle
@@ -193,15 +199,16 @@ func _get_actions() -> Array[PackedStringArray]:
 			if session.can_exit_vehicle():
 				rows.append(PackedStringArray(["Bajar", "interact"]))
 			return rows
+	var stone: bool = session.tools.hands.is_holding()
 	var holding: bool = session.carrier.is_holding()
 	var deposit_id: int = session.tools.get_deposit_material()
-	if deposit_id != 0 and not holding:
+	if deposit_id != 0 and not holding and not stone:
 		rows.append(PackedStringArray(["Depositar %s" % session.get_material_name(deposit_id), "deposit"]))
 	if session.get_carried_materials().size() > 1:
 		rows.append(PackedStringArray(["Cambiar a %s" % session.get_material_name(session.get_next_material()), "next_material"]))
 	if holding:
 		rows.append(PackedStringArray(["Soltar el tronco", "drag_log"]))
-	elif session.carrier.can_grab(session.carrier.find_log()):
+	elif not stone and session.carrier.can_grab(session.carrier.find_log()):
 		rows.append(PackedStringArray(["Arrastrar el tronco", "drag_log"]))
 	if session.is_near_vehicle():
 		if session.cargo.get_free_capacity() > 0.0 and not (session.shovel.is_empty() and session.pack.is_empty()):
