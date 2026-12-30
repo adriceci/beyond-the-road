@@ -39,6 +39,6 @@ El efecto depende de la distancia recorrida, no del tiempo: ir despacio no hunde
 ## Cambios en la fase A
 
 - Cada rueda aplica **una sola huella alargada** por actualización, que cubre el tramo recorrido. Antes eran varias solapadas y el coste crecía con la velocidad.
-- **El suelo que aguanta la presión no se recalcula** si no hay material suelto ni patinazo.
+- **El suelo que aguanta la presión no se recalcula** si no hay material suelto ni patinazo. Desde la fase B, el patinazo cuenta a partir de 10 mm por huella.
 - La tierra con menos de un 30 % de humedad no se desplaza hacia los lados.
 - La carga se reparte entre capas ([ADR-0007](ADR-0007-material-layers.md)).

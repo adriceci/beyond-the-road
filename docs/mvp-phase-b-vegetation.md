@@ -1,7 +1,7 @@
 # MVP, fase B — Hierba, bosque y obstáculos
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada, en desarrollo.  
+**Estado:** Terminada, pendiente de evaluación manual. Resultados en el [informe](phase-b-report.md).  
 **Relacionado con:** apartados 3, 4 y 13 del [GDD](GDD.md), [dirección visual](art-direction.md) e [informe de la fase A](phase-a-report.md)
 
 ## 1. Objetivo
@@ -16,7 +16,7 @@ Que el camino atraviese un bosque y que la vegetación cuente por dónde se ha p
 
 En la fase A el campo es firme y está vacío, así que rodear el barro no cuesta nada. Ahora rodearlo seguirá siendo posible, pero será una elección.
 
-![Prototipo desechable: solo muestra el tipo de bosque y sirve para medir. No es el aspecto final](images/phase-b-prototype.png)
+![Primer desvío](images/phase-b-detour.png)
 
 ## 2. Decisiones
 

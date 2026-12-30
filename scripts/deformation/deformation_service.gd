@@ -16,8 +16,9 @@ const MAX_DISPLACED_DEPTH_M: float = 0.02
 const MIN_DISPLACED_DEPTH_M: float = 0.00002
 ## Con menos humedad la tierra no fluye bajo la rueda: solo se compacta.
 const PLASTIC_LIMIT: float = 0.3
-## Patinazo por debajo del cual no se arranca material, en metros.
-const MIN_SLIP_M: float = 0.002
+## Patinazo por debajo del cual una rueda no arranca nada de un suelo firme, en metros.
+## Es el que hay siempre al rodar: un 4 % de la huella.
+const MIN_SLIP_M: float = 0.01
 ## Desnivel entre cordón y surco a partir del cual el material vuelve a caer dentro.
 const MAX_RUT_DEPTH_M: float = 0.45
 ## Hierba que quita el paso de una rueda. Cada pasada del vehículo son dos ruedas, así

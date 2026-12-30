@@ -16,7 +16,7 @@ Una partida es un snapshot completo en un solo archivo local (`user://saves/<par
 - **Se guarda la masa, no la altura.** Al cargar, la altura se recalcula y da exactamente el mismo valor. Así no puede haber una partida cuya forma no cuadre con su material.
 - **Todo o nada.** Terreno, inventarios, vehículo y personaje van juntos. Al cargar se comprueba todo antes de cambiar nada.
 - **Escritura segura.** Se escribe en un archivo temporal, se relee para comprobarlo y solo entonces sustituye al anterior, que pasa a ser la copia (`.bak`). Si la partida principal está dañada, se carga la copia y se avisa.
-- **Versiones.** Un esquema más nuevo se rechaza con un mensaje. Las partidas anteriores se actualizan al cargarlas en `SaveVersionMigrator`. El esquema 2 añadió la palada en mano y el 3 separó el terreno en capas ([ADR-0007](ADR-0007-material-layers.md)).
+- **Versiones.** Un esquema más nuevo se rechaza con un mensaje. Las partidas anteriores se actualizan al cargarlas en `SaveVersionMigrator`. El esquema 2 añadió la palada en mano y el 3 separó el terreno en capas ([ADR-0007](ADR-0007-material-layers.md)). El 4 añadió la hierba ([ADR-0008](ADR-0008-vegetation.md)).
 - El formato no admite objetos, de modo que abrir una partida ajena no ejecuta código.
 
 ## Comprobado

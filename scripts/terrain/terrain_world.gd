@@ -46,12 +46,17 @@ func _ready() -> void:
 		grass = TerrainGrass.build(resolution, grass_per_cell)
 	var generated: Array[TerrainChunkData] = []
 	generated.resize(chunk_ids.size())
-	run_parallel(chunk_ids.size(), func(i: int) -> void:
-		generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing))
+	var forest_maps: Array[ObstacleMap] = [obstacles]
+	# La última tarea reparte el bosque, que no depende de los chunks.
+	run_parallel(chunk_ids.size() + 1, func(i: int) -> void:
+		if i < chunk_ids.size():
+			generated[i] = generator.generate(chunk_ids[i], resolution, sample_spacing)
+		elif forest_generator != null:
+			forest_maps[0] = forest_generator.generate(generator, _get_bounds()))
 	for data: TerrainChunkData in generated:
 		_load_chunk(data, grid_mesh, clutter, grass)
 	if forest_generator != null:
-		obstacles = forest_generator.generate(generator, _get_bounds())
+		obstacles = forest_maps[0]
 		_forest = Forest.new()
 		_forest.name = "Forest"
 		add_child(_forest)

@@ -6,7 +6,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Especificación del spike](docs/technical-spike-01.md)
 - [Informe de salida del spike](docs/spike-01-report.md)
 - [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
-- [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md), en desarrollo
+- [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md) y su [informe](docs/phase-b-report.md)
 - [Dirección visual](docs/art-direction.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
@@ -16,10 +16,13 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 |---|---|---|
 | Spike 01 | Terreno deformable, vehículo, herramientas y guardado | Aprobado |
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
+| MVP, fase B | Hierba, bosque y desvíos | Terminada, pendiente de evaluación |
 
-La escena muestra un terreno de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
+La escena muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
-Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre las rodadas, nivélala y compáctala. Hacen falta unos 460 kg por tramo.
+Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre las rodadas, nivélala y compáctala. Hacen falta unos 460 kg por tramo. También se puede rodear por un desvío entre los árboles: el primero sale a la izquierda y pasa junto a la grava; el segundo, a la derecha.
+
+No se puede trabajar el suelo a menos de 0,6 m de un árbol o una roca: el círculo se pone rojo.
 
 Al conducir:
 
@@ -62,9 +65,9 @@ En modo de observación:
 | Botón central y arrastrar | Desplazar la cámara |
 | Rueda | Acercar o alejar |
 
-En cualquier modo, F5 guarda la partida y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe.
+En cualquier modo, F5 guarda la partida y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba y árboles.
 
-La forma del terreno (pendiente, tramos de barro, derrumbe) se cambia en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
+La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque y la cantidad de hierba se cambian en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
 
 ## Versión fijada
 

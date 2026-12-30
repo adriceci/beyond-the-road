@@ -68,9 +68,10 @@ func _measure_frames(drive: bool) -> Array[float]:
 	var end: int = Time.get_ticks_msec() + int(DRIVE_SECONDS * 1000.0)
 	if drive:
 		Input.action_press("move_forward")
-		Input.action_press("move_left", 0.35)
 	var last: int = Time.get_ticks_usec()
 	while Time.get_ticks_msec() < end:
+		if drive:
+			_steer_along_detour()
 		await process_frame
 		var now: int = Time.get_ticks_usec()
 		frames.append((now - last) / 1000.0)
@@ -88,7 +89,22 @@ func _measure_frames(drive: bool) -> Array[float]:
 			_total_ms.append(_apply_ms[-1] + mesh + collision)
 	Input.action_release("move_forward")
 	Input.action_release("move_left")
+	Input.action_release("move_right")
 	return frames
+
+
+## Sigue el primer desvío: hierba, suelo firme y árboles cerca.
+func _steer_along_detour() -> void:
+	var vehicle: TestVehicleController = _session.vehicle
+	var place := Vector2(vehicle.position.x, vehicle.position.z)
+	var forward := Vector2(-vehicle.global_basis.z.x, -vehicle.global_basis.z.z)
+	var curve := Curve2D.new()
+	for point: Vector2 in _session.terrain.generator.get_detour_paths()[0]:
+		curve.add_point(point)
+	var aim: Vector2 = curve.sample_baked(curve.get_closest_offset(place) + 2.5) - place
+	var turn: float = clampf(forward.angle_to(aim) * 2.2, -1.0, 1.0)
+	Input.action_press("move_left", maxf(-turn, 0.0))
+	Input.action_press("move_right", maxf(turn, 0.0))
 
 
 ## Desde que se pide la operación hasta que un rayo choca con la forma nueva.
@@ -96,9 +112,14 @@ func _measure_tool() -> void:
 	var inside: Array[float] = []
 	var corner: Array[float] = []
 	var pack: MaterialInventory = _session.pack
+	# Alguna esquina entre cuatro chunks sin árboles al lado.
+	var corner_place := Vector2.ZERO
+	for place: Vector2 in [Vector2(8, -8), Vector2(-8, -8), Vector2(-8, 8), Vector2(8, 8)]:
+		if _session.terrain.deformation.get_place_problem(place, 0.5).is_empty():
+			corner_place = place
 	for i: int in 60:
 		var on_corner: bool = i % 4 >= 2
-		var center: Vector2 = Vector2(8, -8) if on_corner else Vector2(5, 3)
+		var center: Vector2 = corner_place if on_corner else Vector2(3, 8)
 		var start: int = Time.get_ticks_usec()
 		var result: MutationResult
 		if i % 2 == 0:

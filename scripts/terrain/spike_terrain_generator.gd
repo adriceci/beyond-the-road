@@ -7,6 +7,8 @@ extends Resource
 const UNTOUCHED_M: float = 0.005
 ## Parte de barro (0 a 1) hasta la que un punto cuenta como borde húmedo y no como barro.
 const DAMP_EDGE: float = 0.25
+## Distancia al borde de un desvío a la que la hierba vuelve a ser la del campo.
+const DETOUR_EDGE_M: float = 0.2
 
 @export var material: MaterialDefinition
 ## Desnivel a lo largo del eje Z, en metros por metro.
@@ -53,7 +55,7 @@ const DAMP_EDGE: float = 0.25
 
 
 func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChunkData:
-	var paths: Array[PackedVector2Array] = get_detour_paths()
+	var detour_distances: PackedFloat32Array = _get_detour_distances(chunk_id, resolution, spacing)
 	var data := TerrainChunkData.new(chunk_id, resolution, spacing)
 	var area: float = spacing * spacing
 	var materials: Dictionary[int, MaterialDefinition] = {material.material_id: material}
@@ -73,7 +75,7 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 		if gravel > 0.0:
 			column.add_loose(landslide_material, gravel * area * landslide_material.loose_density, 0.1)
 		data.write_column(i, column)
-		data.grass[i] = roundi(_get_grass(point, lane, mud, paths) * 255.0)
+		data.grass[i] = roundi(_get_grass(point, lane, mud, detour_distances[i]) * 255.0)
 		data.bury_grass(i, material.material_id)
 	return data
 
@@ -81,13 +83,15 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 ## Pone hierba en un terreno guardado antes de que existiera. Solo donde el suelo sigue
 ## como al principio.
 func plant_grass(data: TerrainChunkData) -> void:
-	var paths: Array[PackedVector2Array] = get_detour_paths()
+	var detour_distances: PackedFloat32Array = _get_detour_distances(
+			data.chunk_id, data.resolution, data.sample_spacing)
 	data.grass.resize(data.heights.size())
 	for i: int in data.heights.size():
 		var grid: Vector2i = data.chunk_id * (data.resolution - 1) + data.get_sample_coords(i)
 		var point: Vector2 = Vector2(grid) * data.sample_spacing - Vector2.ONE * data.get_size() * 0.5
 		var untouched: bool = absf(data.heights[i] - data.bedrock[i] - soil_depth) < UNTOUCHED_M
-		data.grass[i] = roundi(_get_grass(point, _get_lane(point.x), _get_mud(point), paths) * 255.0) \
+		data.grass[i] = roundi(_get_grass(point, _get_lane(point.x), _get_mud(point),
+				detour_distances[i]) * 255.0) \
 				if untouched else 0
 		data.bury_grass(i, material.material_id)
 
@@ -111,6 +115,30 @@ func get_detour_paths() -> Array[PackedVector2Array]:
 			smooth.append(path[-1])
 			path = smooth
 		result.append(path)
+	return result
+
+
+## Distancia de cada muestra de un chunk al desvío más cercano, o INF si está lejos.
+## Recorre solo lo que rodea a cada tramo: hacerlo muestra a muestra tarda diez veces más.
+func _get_detour_distances(chunk_id: Vector2i, resolution: int, spacing: float) -> PackedFloat32Array:
+	var result := PackedFloat32Array()
+	result.resize(resolution * resolution)
+	result.fill(INF)
+	var origin: Vector2 = (Vector2(chunk_id) - Vector2.ONE * 0.5) * (resolution - 1) * spacing
+	var reach: Vector2 = Vector2.ONE * (detour_width * 0.5 + DETOUR_EDGE_M)
+	for path: PackedVector2Array in get_detour_paths():
+		for i: int in path.size() - 1:
+			var a: Vector2 = path[i] - origin
+			var b: Vector2 = path[i + 1] - origin
+			var first := Vector2i(((a.min(b) - reach) / spacing).ceil()).maxi(0)
+			var last := Vector2i(((a.max(b) + reach) / spacing).floor()).mini(resolution - 1)
+			for z: int in range(first.y, last.y + 1):
+				for x: int in range(first.x, last.x + 1):
+					var point: Vector2 = Vector2(x, z) * spacing
+					var distance: float = point.distance_to(
+							Geometry2D.get_closest_point_to_segment(point, a, b))
+					if distance < result[z * resolution + x]:
+						result[z * resolution + x] = distance
 	return result
 
 
@@ -164,14 +192,13 @@ func _get_mud(point: Vector2) -> float:
 
 ## Hierba inicial, de 0 a 1: menos en los bordes del camino y con claros irregulares.
 func _get_grass(point: Vector2, lane: float, mud: float,
-		paths: Array[PackedVector2Array]) -> float:
+		detour_distance: float) -> float:
 	if grass_cover <= 0.0:
 		return 0.0
 	var patches: float = 0.8 + 0.2 * sin(point.x * 1.3 + sin(point.y * 0.9) * 2.0) \
 			* sin(point.y * 1.1 + sin(point.x * 0.7) * 2.0)
-	if not paths.is_empty() and lane < 1.0:
-		var outside: float = _get_path_distance(point, paths, detour_width) - detour_width * 0.5
-		patches *= lerpf(detour_grass, 1.0, smoothstep(-0.6, 0.2, outside))
+	patches *= lerpf(detour_grass, 1.0,
+			smoothstep(-0.6, DETOUR_EDGE_M, detour_distance - detour_width * 0.5))
 	return clampf(grass_cover * patches * (1.0 - lane) * (1.0 - smoothstep(0.0, 0.3, mud)), 0.0, 1.0)
 
 
