@@ -1,0 +1,168 @@
+# MVP, fase D — Primera expedición
+
+**Fecha:** 30-12-2026  
+**Estado:** Propuesta, pendiente de aprobación. No hay nada programado.  
+**Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
+
+## 1. Objetivo
+
+Que haya un sitio al que ir y un motivo para hacerlo. Hasta ahora todo ocurre en una zona de prueba de 48 m. Al terminar, el jugador podrá:
+
+1. Aceptar un encargo en una cabaña.
+2. Cargar el vehículo y recorrer un camino forestal hasta un refugio.
+3. Decidir cómo superar cada obstáculo: reparar, rodear, talar o arriesgarse.
+4. Entregar la carga, entera o en parte, y cobrar por ella.
+5. Volver por el mismo camino y encontrarlo tal como lo dejó.
+
+Es la primera versión de la expedición de 15–20 minutos que el GDD pide para el MVP.
+
+## 2. Decisiones
+
+| # | Pregunta | Propuesta | Alternativa |
+|---|---|---|---|
+| D1 | ¿Qué toca ahora? | **La expedición.** Es lo que dirá si el juego divierte, y lo que falta después se diseña mejor con un camino real | Empezar por la recuperación (cabrestante y planchas) o por las averías del vehículo |
+| D2 | ¿Cómo de grande es el mundo? | **80 × 320 m, cargado entero** con una pantalla de carga. Unas 11 veces la superficie actual | Un mundo mayor, que cargue y descargue zonas al avanzar. Es mucho más trabajo y hoy no hace falta |
+| D3 | ¿Qué encargos hay? | **Tres seguidos**, uno de cada tipo del GDD: llegar al refugio, llevar suministros y llevar grava | Solo el de suministros |
+| D4 | ¿Para qué sirve el dinero? | **De momento solo se gana y se guarda.** Las herramientas se comprarán en la fase siguiente, con el garaje. Aquí están todas desde el principio | Añadir ya una tienda de herramientas. La fase crece bastante |
+| D5 | ¿Qué pasa si el vehículo se atasca sin remedio? | **R lo devuelve a la cabaña** con su carga, como ahora, y sin coste. Se perderá al llegar el cabrestante | Cobrar por el rescate |
+| D6 | ¿Qué pasa con la zona actual y su partida? | **Se conservan aparte.** El juego arranca en la región nueva, con su propia partida guardada. La zona actual sigue siendo el banco de pruebas | Sustituirla. Obligaría a rehacer casi todas las pruebas automáticas |
+
+## 3. Cómo funcionará
+
+### 3.1 La región
+
+Un valle estrecho entre laderas, con la cabaña abajo y el refugio arriba. Un camino con curvas los une.
+
+| Tramo | Qué se encuentra | Formas de superarlo |
+|---|---|---|
+| 1. Salida | Camino firme, para coger soltura | — |
+| 2. Barro corto | Un charco con un desvío cerca | Pasar, rodear o reparar |
+| 3. Derrumbe | Grava suelta en el camino. Es la fuente de material | Cruzarlo o despejarlo; cargar grava |
+| 4. Árbol caído | Un tronco cruzado y bosque cerrado a los lados | Cortarlo o abrir paso talando |
+| 5. Barro largo | El peor tramo. El desvío existe, pero es largo y con pendiente | Reparar, rodear, o intentarlo con poca carga |
+| 6. Subida final | Cuesta con piedras y tierra blanda | Elegir trazada o allanarla |
+
+- **Siempre se puede llegar sin reparar nada**, aunque sea más lento. Así nadie se queda bloqueado.
+- El camino ya no es una recta. El generador actual solo sabe hacer rectas, y esa es la parte nueva más delicada.
+- Los bordes se cierran con laderas y bosque denso, no con un muro invisible a la vista.
+
+### 3.2 La cabaña y el refugio
+
+Dos construcciones sencillas, solo por fuera. Cada una tiene un tablón de encargos o de entrega y una zona para el vehículo. No se entra en ellas.
+
+### 3.3 Los encargos
+
+Se aceptan a pie, en el tablón de la cabaña, de uno en uno y en este orden:
+
+| Encargo | Objetivo | Lo interesante |
+|---|---|---|
+| 1. Reconocer el camino | Llegar al refugio | Se descubre la ruta sin presión, con el vehículo vacío |
+| 2. Suministros | Llevar 300 kg en cajas | Quedan 200 kg libres en el vehículo: ¿se usan para llevar grava y reparar? |
+| 3. Grava para el refugio | Entregar 500 kg de grava | La grava entregada se cobra; la que se gaste en el camino, no |
+
+- **Entrega parcial.** Se cobra lo que llegue, en proporción. Al entregar menos, la pantalla dice cuánto falta y deja elegir entre cobrar ya o volver a por más.
+- **Las cajas son carga normal:** pesan, ocupan sitio y se ven en el vehículo. No se pueden echar al suelo ni gastar, así que no se pierden.
+- **La grava puede salir de cualquier sitio:** del derrumbe o de una roca rota. El juego mira lo que se entrega, no de dónde viene.
+- Al terminar los tres, el de grava se puede repetir.
+- Un encargo se puede abandonar en la cabaña. No tiene penalización ni límite de tiempo.
+
+### 3.4 Lo que se ve en pantalla
+
+Sigue la regla del [HUD](hud.md): solo lo que sirve para decidir.
+
+- **Una línea con el encargo:** qué hay que hacer y a qué distancia está el destino.
+- **Una marca en el borde de la pantalla** hacia el destino, que desaparece al mirarlo de cerca.
+- El dinero solo aparece en el tablón y al cobrar.
+- Sin minimapa: el camino tiene que leerse en el propio terreno.
+
+## 4. Partidas guardadas
+
+La región tiene su propio archivo. **La partida actual no se toca ni se sobrescribe**, y se sigue abriendo en la zona de pruebas.
+
+Se añaden el encargo activo, lo entregado, los encargos hechos y el dinero. El esquema pasa a la versión 8.
+
+## 5. Coste previsto
+
+Medido hoy con el código actual, agrandando la zona de prueba. El PC estaba ocupado con varios juegos, así que los tiempos son más altos de lo normal; lo útil es comparar filas.
+
+| Tamaño | Carga inicial | Dibujar un frame | Memoria | Guardar | Partida |
+|---|---|---|---|---|---|
+| 48 × 48 m (actual) | 1,5 s | 7,1 ms | 75 MB | 43 ms | 0,7 MB |
+| 80 × 160 m | 7,4 s | 9,2 ms | 179 MB | 210 ms | 3,4 MB |
+| **80 × 320 m** | **12,6 s** | **8,7 ms** | **306 MB** | **434 ms** | **6,5 MB** |
+
+- **Dibujar y la memoria no son un problema.** Por eso basta con cargarlo todo.
+- **La carga es larga.** Necesita una pantalla con avance y aligerar el cálculo inicial.
+- **Guardar detendría el juego casi medio segundo.** Copiar los datos cuesta 2 ms; el resto es comprimir y escribir, y puede ir en segundo plano.
+
+| Medida, con el PC libre | Límite en la fase D |
+|---|---|
+| Dibujar un frame, vehículo parado | 4,5 ms |
+| Actualizar el terreno al conducir | 5 ms, sin cambios |
+| Carga inicial | 8 s, con avance visible |
+| Tirón al guardar | 20 ms |
+
+## 6. Etapas
+
+Un commit por etapa, con todas las pruebas en verde.
+
+| Etapa | Contenido | Se puede ver jugando |
+|---|---|---|
+| D1 | Camino con curvas, laderas y pendientes en el generador | Sí |
+| D2 | La región completa, con sus seis tramos y su bosque | Sí |
+| D3 | Pantalla de carga y guardado sin tirones | Sí |
+| D4 | Cabaña, refugio y encargos | Sí |
+| D5 | Carga de suministros, entrega parcial y cobro | Sí |
+| D6 | Mediciones, ajuste de los tramos e informe | Apenas |
+
+**Propongo una parada tras D2**, para que recorras el camino antes de añadir los encargos. Cambiar la ruta entonces es barato; después, no.
+
+## 7. Pruebas de aceptación
+
+| ID | Se comprueba que… |
+|---|---|
+| D-01 | El vehículo, conducido por el programa, llega al refugio y vuelve usando solo los desvíos |
+| D-02 | Lo mismo con 500 kg de carga |
+| D-03 | Ningún punto del camino ni de los desvíos queda tapado por un árbol o una roca |
+| D-04 | No se puede salir de la región ni caer por el borde |
+| D-05 | Los trozos de terreno vecinos encajan sin escalones, también en las curvas |
+| D-06 | Cada encargo se acepta, se cumple y se cobra una sola vez |
+| D-07 | Una entrega parcial cobra exactamente su parte, y la masa total se conserva |
+| D-08 | Las cajas no se pueden depositar, volcar ni perder |
+| D-09 | Guardar y cargar en un proceso nuevo conserva encargo, dinero, carga y terreno |
+| D-10 | Jugar en la región no cambia la partida de la zona de pruebas, y al revés |
+| D-11 | Si el guardado en segundo plano se interrumpe, queda la partida anterior |
+| D-12 | Se cumplen los límites del apartado 5 |
+| D-13 | Todas las pruebas anteriores siguen pasando |
+| D-14 | **Evaluación manual del juego:** los tres encargos seguidos duran entre 15 y 20 minutos, y en algún momento dudas entre dos opciones |
+| D-15 | **Evaluación manual del aspecto:** el camino se sigue sin mapa y se distinguen la cabaña y el refugio |
+
+## 8. Fuera de esta fase
+
+- Cabrestante y planchas de tracción.
+- Averías, combustible y neumáticos.
+- Tienda, mejoras del vehículo y desbloquear o recolocar herramientas.
+- Mapa, brújula y minimapa.
+- Vallas y señales que se rompan, sonido, lluvia y ciclo de día y noche.
+- Otras personas o vehículos.
+
+## 9. Riesgos
+
+| Riesgo | Respuesta |
+|---|---|
+| El camino resulta aburrido o demasiado largo | La parada tras D2, y los tramos se ajustan con datos, sin tocar código |
+| El vehículo no sube las cuestas cargado. Solo se ha probado en pendientes suaves | Medir hasta dónde sube antes de diseñar la región, al empezar D1 |
+| Talar es tan barato que nadie repara. Ya se vio en la fase C | Bosque más ancho junto a los tramos de barro |
+| Las curvas dejan escalones entre trozos de terreno | D-05 lo revisa en toda la región |
+| El terreno cambia mientras se guarda en segundo plano | Guardar sobre una copia, no sobre los datos vivos |
+| Solo se ha medido en un PC potente | Repetir las medidas en otro equipo sigue pendiente, y con un mundo mayor importa más |
+
+## 10. Qué vendría después
+
+Orden orientativo para completar el MVP. Cada fase tendrá su propia propuesta.
+
+| Fase | Contenido |
+|---|---|
+| E | Garaje: gastar el dinero en herramientas y elegir en qué hueco va cada una. Cabrestante y planchas |
+| F | Averías y reparación del vehículo |
+| G | Sonido, vallas y señales, y cierre del MVP |

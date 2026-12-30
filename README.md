@@ -8,6 +8,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
 - [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md) y su [informe](docs/phase-b-report.md)
 - [Fase C del MVP: talar y despejar](docs/mvp-phase-c-clearing.md) y su [informe](docs/phase-c-report.md)
+- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (propuesta)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
@@ -20,6 +21,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 | MVP, fase B | Hierba, bosque y desvíos | Aprobada |
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
+| MVP, fase D | Región con camino, encargos y entregas | Propuesta |
 
 La escena muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
