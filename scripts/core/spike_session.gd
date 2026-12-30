@@ -19,8 +19,8 @@ const FALL_LIMIT_M: float = -10.0
 const EXIT_SPEED: float = 0.5
 ## Distancia al centro del vehículo para subir o mover carga.
 const VEHICLE_REACH_M: float = 2.8
-## Terreno, vehículo y obstáculos.
-const SOLID_MASK: int = 11
+## Terreno, vehículo, obstáculos y madera suelta.
+const SOLID_MASK: int = 27
 ## Distancia a la que la cámara de cada modo tiene lo que se mira.
 const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8

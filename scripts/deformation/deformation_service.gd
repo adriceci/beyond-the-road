@@ -222,10 +222,73 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 ## Paso de una rueda. Comprime el suelo hasta que aguanta la presión y desplaza
 ## parte hacia los lados si está húmedo o si el neumático patina.
 func apply_wheel(contact: WheelContact) -> MutationResult:
+	var job := WheelJob.new(contact)
+	_solve_wheel(job)
+	return _finish_wheel(job)
+
+
+## Igual que aplicar las huellas una a una y en orden, pero calcula a la vez las que no
+## se tocan. Solo la escritura se hace en serie.
+func apply_wheels(contacts: Array[WheelContact]) -> void:
+	var pending: Array[WheelContact] = contacts.duplicate()
+	while not pending.is_empty():
+		var jobs: Array[WheelJob] = []
+		var later: Array[WheelContact] = []
+		for contact: WheelContact in pending:
+			var free: bool = later.all(func(other: WheelContact) -> bool:
+					return _are_apart(contact, other))
+			free = free and jobs.all(func(job: WheelJob) -> bool:
+					return _are_apart(contact, job.contact))
+			if free:
+				jobs.append(WheelJob.new(contact))
+			else:
+				later.append(contact)
+		if jobs.size() == 1:
+			_solve_wheel(jobs[0])
+		else:
+			WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(
+					func(i: int) -> void: _solve_wheel(jobs[i]), jobs.size(), -1, true))
+		for job: WheelJob in jobs:
+			_finish_wheel(job)
+		pending = later
+
+
+## Indica si dos huellas, con sus cordones, no comparten ninguna muestra.
+func _are_apart(a: WheelContact, b: WheelContact) -> bool:
+	var offset: Vector2 = b.center - a.center
+	for axis: Vector2 in [a.forward, a.forward.orthogonal(), b.forward, b.forward.orthogonal()]:
+		var reach: float = 0.0
+		for contact: WheelContact in [a, b]:
+			var half: Vector2 = _get_wheel_reach(contact)
+			reach += absf(contact.forward.dot(axis)) * half.y \
+					+ absf(contact.forward.orthogonal().dot(axis)) * half.x
+		if absf(offset.dot(axis)) > reach + 0.001:
+			return true
+	return false
+
+
+## Mitad del ancho (x) y del largo (y) de la zona que puede cambiar una rueda.
+func _get_wheel_reach(contact: WheelContact) -> Vector2:
+	return Vector2(contact.width * 0.5 + RIM_WIDTH_M,
+			contact.length * 0.5 + _terrain.get_sample_spacing())
+
+
+## Escribe lo calculado en _solve_wheel.
+func _finish_wheel(job: WheelJob) -> MutationResult:
+	for i: int in job.grass_grids.size():
+		_terrain.wear_grass(job.grass_grids[i], job.grass_wear[i])
+	if job.mutation == null:
+		return MutationResult.failure("El suelo aguanta")
+	return _terrain.apply_mutation(job.mutation, job.checked)
+
+
+## Calcula una huella sin modificar nada: puede ejecutarse en otro hilo.
+func _solve_wheel(job: WheelJob) -> void:
+	var contact: WheelContact = job.contact
 	var half_width: float = contact.width * 0.5
 	var half_length: float = contact.length * 0.5
 	var spacing: float = _terrain.get_sample_spacing()
-	var reach := Vector2(half_width + RIM_WIDTH_M, half_length + spacing)
+	var reach: Vector2 = _get_wheel_reach(contact)
 	var mutation := TerrainMutation.new(TerrainMutation.Operation.WHEEL)
 	var side := Vector2(-contact.forward.y, contact.forward.x)
 	var grass_wear: float = contact.passes * GRASS_WEAR_PER_PASS \
@@ -244,7 +307,8 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 		var inside: float = _get_coverage(across, half_width, spacing) * along
 		if inside > 0.0:
 			# También en suelo firme: la hierba se aplasta aunque la tierra no ceda.
-			_terrain.wear_grass(grid, grass_wear * inside)
+			job.grass_grids.append(grid)
+			job.grass_wear.append(grass_wear * inside)
 			# Rodar por suelo firme no lo cambia, así que no se lee ni se rehace.
 			if contact.slip_distance < MIN_SLIP_M \
 					and _terrain.is_firm(grid, contact.pressure_kpa, PLASTIC_LIMIT):
@@ -257,7 +321,7 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 			beside.append(grid)
 			beside_weights.append(sin(PI * (across - half_width) / RIM_WIDTH_M) * along)
 	if rut.is_empty():
-		return MutationResult.failure("El suelo aguanta")
+		return
 
 	# De los cordones basta la altura mientras no reciban material.
 	var rim: Array[Vector2i] = []
@@ -294,7 +358,8 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 			column.add_loose(material, moved * rim_weights[i] / rim_total,
 					clampf(moisture_mass / moved, 0.0, 1.0))
 			mutation.columns.append(column)
-	return _terrain.apply_mutation(mutation)
+	job.mutation = mutation
+	job.checked = _terrain.get_mutation_problem(mutation).is_empty()
 
 
 ## Desmorona un material suelto donde la pendiente supera la que puede mantener. Empieza

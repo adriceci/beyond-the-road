@@ -50,6 +50,9 @@ func clear() -> void:
 
 
 func _accumulate(wheel: VehicleWheel, delta: float) -> void:
+	if wheel.grounded and wheel.on_wood and _open.has(wheel):
+		# La huella acaba donde empieza el tronco.
+		_close(wheel)
 	if not wheel.grounded or wheel.surface == null:
 		return
 	var slip_distance: float = wheel.slip.length() * delta
@@ -98,7 +101,6 @@ func flush() -> void:
 	if _ready_contacts.is_empty():
 		return
 	var start: int = Time.get_ticks_usec()
-	for contact: WheelContact in _ready_contacts:
-		terrain.deformation.apply_wheel(contact)
+	terrain.deformation.apply_wheels(_ready_contacts)
 	_ready_contacts.clear()
 	last_apply_ms = (Time.get_ticks_usec() - start) / 1000.0

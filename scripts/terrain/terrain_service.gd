@@ -185,23 +185,22 @@ func get_grids_in_box(center: Vector2, forward: Vector2,
 	return result
 
 
-## Valida la mutación completa antes de escribir nada. Si se rechaza, el terreno
-## queda intacto.
-func apply_mutation(mutation: TerrainMutation) -> MutationResult:
+## Motivo por el que una mutación no se puede aplicar, o una cadena vacía. Solo lee.
+func get_mutation_problem(mutation: TerrainMutation) -> String:
 	if mutation.columns.is_empty():
-		return MutationResult.failure("No hay terreno en la zona")
+		return "No hay terreno en la zona"
 	# Diferencia de masa por material: cada uno se conserva por separado.
 	var balance: Dictionary[int, float] = {mutation.material_id: -mutation.mass_delta}
 	var seen: Dictionary[Vector2i, bool] = {}
 	for column: TerrainColumn in mutation.columns:
 		if not column.is_valid():
-			return MutationResult.failure("La operación produce un estado no válido")
+			return "La operación produce un estado no válido"
 		if seen.has(column.grid):
-			return MutationResult.failure("La operación repite una muestra")
+			return "La operación repite una muestra"
 		seen[column.grid] = true
 		var data: TerrainChunkData = _find_owner(column.grid)
 		if data == null:
-			return MutationResult.failure("La operación sale del terreno cargado")
+			return "La operación sale del terreno cargado"
 		for layer: TerrainLayer in column.layers:
 			balance[layer.material.material_id] = \
 					balance.get(layer.material.material_id, 0.0) + layer.mass
@@ -213,8 +212,16 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 			balance[id] = balance.get(id, 0.0) - data.layer_mass[i]
 	for difference: float in balance.values():
 		if absf(difference) > MASS_TOLERANCE_KG:
-			return MutationResult.failure("La operación no conserva la masa")
+			return "La operación no conserva la masa"
+	return ""
 
+
+## Valida la mutación completa antes de escribir nada. Si se rechaza, el terreno
+## queda intacto. checked indica que ya se ha validado con el terreno en este estado.
+func apply_mutation(mutation: TerrainMutation, checked: bool = false) -> MutationResult:
+	var problem: String = "" if checked else get_mutation_problem(mutation)
+	if not problem.is_empty():
+		return MutationResult.failure(problem)
 	var region := Rect2i(mutation.columns[0].grid, Vector2i.ONE)
 	var last: Vector2i = region.position
 	for column: TerrainColumn in mutation.columns:

@@ -10,7 +10,10 @@ const GRAVITY: float = 9.8
 ## Parte del deslizamiento que se corrige en cada paso. Con 1 no queda margen frente
 ## a la interacción entre ruedas y suspensión.
 const TIRE_GAIN: float = 0.7
-const RAY_MASK: int = 1
+## Terreno y madera suelta.
+const RAY_MASK: int = 17
+## Adherencia de un neumático sobre un tronco, sin unidad.
+const WOOD_FRICTION: float = 0.6
 ## Rayos por rueda, repartidos a lo largo de su diámetro. Un solo rayo caería en
 ## huecos que una rueda real salva.
 const PROFILE_RAYS: int = 5
@@ -19,6 +22,8 @@ const PROFILE_REACH: float = 0.7
 ## Altura sobre el eje desde la que salen los rayos. Si salieran del eje, una rueda
 ## hundida en una ladera no encontraría el suelo.
 const RAY_HEAD_M: float = 0.4
+## Capa de física de los troncos caídos, los trozos y los tocones.
+const WOOD_LAYER: int = 16
 
 @export_group("Masa")
 @export_range(300.0, 5000.0, 10.0, "suffix:kg") var chassis_mass: float = 1100.0
@@ -153,6 +158,8 @@ func _find_contact(wheel: VehicleWheel) -> float:
 			deepest = compression
 			wheel.contact_point = point
 			wheel.contact_normal = hit["normal"]
+			wheel.on_wood = hit["collider"] is PhysicsBody3D \
+					and (hit["collider"] as PhysicsBody3D).collision_layer & WOOD_LAYER != 0
 	return deepest
 
 
@@ -168,9 +175,10 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 	force += maxf(compression - suspension_travel, 0.0) * spring_stiffness * 5.0
 	wheel.load_n = clampf(force, 0.0, mass * GRAVITY * 3.0)
 
-	if terrain != null:
+	# Sobre un tronco no hay suelo que deformar.
+	if terrain != null and not wheel.on_wood:
 		wheel.surface = terrain.get_surface_sample(wheel.contact_point)
-	var friction: float = 0.8
+	var friction: float = WOOD_FRICTION if wheel.on_wood else 0.8
 	var rolling_resistance: float = 0.015
 	if wheel.surface != null:
 		friction = wheel.surface.get_friction()

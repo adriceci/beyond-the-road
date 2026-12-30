@@ -1,7 +1,7 @@
 # MVP, fase C — Talar y despejar
 
 **Fecha:** 30-12-2026  
-**Estado:** Propuesta, pendiente de aprobación. No hay nada programado.  
+**Estado:** Aprobada, en desarrollo.  
 **Relacionado con:** apartados 6, 11 y 13 del [GDD](GDD.md), [ADR-0008](decisions/ADR-0008-vegetation.md) e [informe de la fase B](phase-b-report.md)
 
 ## 1. Objetivo
@@ -16,7 +16,9 @@ Que el bosque deje de ser un decorado fijo y el jugador pueda abrirse paso. Al t
 
 El barro se podrá seguir rodeando en vehículo por los desvíos actuales, sin talar nada.
 
-## 2. Decisiones que te tocan
+## 2. Decisiones
+
+Aprobadas las cuatro propuestas.
 
 | # | Pregunta | Propuesta | Alternativa |
 |---|---|---|---|

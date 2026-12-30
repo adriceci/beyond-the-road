@@ -568,6 +568,7 @@ deposit={
 3d_physics/layer_2="Vehículo"
 3d_physics/layer_3="Personaje"
 3d_physics/layer_4="Obstáculos"
+3d_physics/layer_5="Madera suelta"
 
 [physics]
 

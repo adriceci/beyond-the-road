@@ -20,7 +20,9 @@ var load_n: float = 0.0
 var slip: Vector2 = Vector2.ZERO
 ## Velocidad del centro de la rueda sobre el suelo, en m/s.
 var ground_speed: float = 0.0
-## Superficie bajo la rueda, o null si no hay terreno.
+## Indica si pisa un tronco en vez del suelo.
+var on_wood: bool = false
+## Superficie bajo la rueda, o null si no hay terreno o pisa un tronco.
 var surface: SurfaceSample
 
 @onready var visual: Node3D = $Visual

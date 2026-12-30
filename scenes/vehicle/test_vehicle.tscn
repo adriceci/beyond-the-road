@@ -58,7 +58,7 @@ size = Vector3(0.27, 0.5, 0.07)
 
 [node name="TestVehicle" type="RigidBody3D"]
 collision_layer = 2
-collision_mask = 15
+collision_mask = 31
 physics_material_override = SubResource("ChassisSlide_1")
 script = ExtResource("1_vehicle")
 
