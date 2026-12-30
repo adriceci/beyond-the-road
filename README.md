@@ -14,7 +14,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 1 | Terreno estático | Hecha |
 | 2 | Mutación de terreno | Hecha |
 | 3 | Material y conservación | Hecha |
-| 4 | Deformación por rueda | Pendiente |
+| 4 | Deformación por rueda | Hecha |
 | 5 | Personaje y herramientas | Pendiente |
 | 6 | Guardado y carga | Pendiente |
 | 7 | Chunks y medición | Pendiente |

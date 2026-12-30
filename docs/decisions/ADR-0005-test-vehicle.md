@@ -16,6 +16,6 @@ Para deformar el suelo hacen falta la carga y el deslizamiento de cada rueda, y 
 
 ## Limitaciones
 
-- Un solo rayo por rueda: no detecta un obstáculo más estrecho que ella ni el roce lateral del neumático.
+- Cinco rayos por rueda siguen su perfil a lo largo, pero no a lo ancho: no detecta el roce lateral del neumático.
 - Diferenciales, marchas y curva de deslizamiento quedan fuera del spike.
 - No es una propuesta de conducción definitiva.

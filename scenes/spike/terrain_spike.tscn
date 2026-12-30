@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/core/spike_session.gd" id="9_session"]
 [ext_resource type="PackedScene" path="res://scenes/vehicle/test_vehicle.tscn" id="10_vehicle"]
 [ext_resource type="Script" path="res://scripts/vehicle/follow_camera.gd" id="11_follow"]
+[ext_resource type="Script" path="res://scripts/vehicle/wheel_deformation_system.gd" id="12_wheels"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
 ground_bottom_color = Color(0.16, 0.17, 0.18, 1)
@@ -61,6 +62,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 11)
 
 [node name="TestVehicle" parent="." instance=ExtResource("10_vehicle")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 11)
+
+[node name="WheelDeformation" type="Node" parent="." node_paths=PackedStringArray("vehicle", "terrain")]
+script = ExtResource("12_wheels")
+vehicle = NodePath("../TestVehicle")
+terrain = NodePath("../Terrain")
 
 [node name="FollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
 script = ExtResource("11_follow")

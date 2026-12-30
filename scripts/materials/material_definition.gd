@@ -22,6 +22,12 @@ extends Resource
 ## Fracción del asentamiento pendiente que se completa por pasada de rueda.
 @export_range(0.0, 1.0, 0.01) var compaction_rate: float = 0.4
 
+## Profundidad que se desplaza hacia los lados por pasada, con humedad 1 y una
+## presión de 50 kPa.
+@export_range(0.0, 0.1, 0.001, "suffix:m") var plastic_flow: float = 0.02
+## Profundidad que arranca el neumático por metro de patinazo, con humedad 1.
+@export_range(0.0, 0.5, 0.005, "suffix:m/m") var shear_rate: float = 0.012
+
 @export_group("Adherencia")
 ## Coeficiente de fricción neumático-suelo en seco y firme, sin unidad.
 @export_range(0.0, 1.5, 0.01) var friction: float = 0.75

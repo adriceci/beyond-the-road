@@ -59,6 +59,37 @@ static func spawn_vehicle(tree: SceneTree, world: TerrainWorld, point: Vector2,
 	return vehicle
 
 
+static func attach_wheel_deformation(tree: SceneTree, world: TerrainWorld,
+		vehicle: TestVehicleController, interval_ticks: int = 3) -> WheelDeformationSystem:
+	var system := WheelDeformationSystem.new()
+	system.vehicle = vehicle
+	system.terrain = world
+	system.interval_ticks = interval_ticks
+	tree.root.add_child(system)
+	return system
+
+
+## Recorre el terreno hacia -Z a velocidad casi constante, desde from_z hasta to_z.
+## Devuelve la aceleración media aplicada, de 0 a 1.
+static func drive_pass(tree: SceneTree, world: TerrainWorld, vehicle: TestVehicleController,
+		x: float, from_z: float, to_z: float, speed: float) -> float:
+	var ground := Vector3(x, 0.0, from_z)
+	ground.y = world.service.get_surface_sample(ground).height
+	vehicle.reset_to(ground, 0.0)
+	await wait_ticks(tree, 60)
+	var effort: float = 0.0
+	var ticks: int = 0
+	while vehicle.position.z > to_z and ticks < 1200:
+		vehicle.throttle = clampf((speed - vehicle.get_forward_speed()) * 0.4, 0.0, 1.0)
+		vehicle.steering = clampf((vehicle.position.x - x) * -0.5 + vehicle.rotation.y * 1.5, -1.0, 1.0)
+		effort += vehicle.throttle
+		ticks += 1
+		await tree.physics_frame
+	vehicle.throttle = 0.0
+	vehicle.steering = 0.0
+	return effort / maxf(ticks, 1)
+
+
 static func wait_ticks(tree: SceneTree, count: int) -> void:
 	for i: int in count:
 		await tree.physics_frame

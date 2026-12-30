@@ -11,13 +11,18 @@ const GRAVITY: float = 9.8
 ## a la interacción entre ruedas y suspensión.
 const TIRE_GAIN: float = 0.7
 const RAY_MASK: int = 1
+## Rayos por rueda, repartidos a lo largo de su diámetro. Un solo rayo caería en
+## huecos que una rueda real salva.
+const PROFILE_RAYS: int = 5
+## Parte del radio que abarcan los rayos hacia delante y hacia atrás.
+const PROFILE_REACH: float = 0.7
 
 @export_group("Masa")
 @export_range(300.0, 5000.0, 10.0, "suffix:kg") var chassis_mass: float = 1100.0
 @export var center_of_mass_offset: Vector3 = Vector3(0.0, 0.1, 0.0)
 
 @export_group("Motor y frenos")
-@export_range(0.0, 50000.0, 100.0, "suffix:N") var max_drive_force: float = 9000.0
+@export_range(0.0, 50000.0, 100.0, "suffix:N") var max_drive_force: float = 7000.0
 @export_range(0.0, 300.0, 1.0, "suffix:kW") var max_power_kw: float = 60.0
 @export_range(1.0, 60.0, 0.5, "suffix:m/s") var max_speed: float = 18.0
 @export_range(0.0, 10000.0, 50.0, "suffix:N·m") var brake_torque: float = 1500.0
@@ -105,17 +110,13 @@ func _physics_process(delta: float) -> void:
 
 func _update_wheel(wheel: VehicleWheel, drive_force: float, brake_command: float,
 		delta: float) -> void:
-	var up: Vector3 = global_basis.y
-	var origin: Vector3 = wheel.global_position
-	var reach: float = suspension_travel + wheel_radius
-	var query := PhysicsRayQueryParameters3D.create(origin, origin - up * reach, RAY_MASK, [get_rid()])
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	wheel.grounded = not hit.is_empty()
+	var compression: float = _find_contact(wheel)
+	wheel.grounded = compression > 0.0
 	wheel.load_n = 0.0
 	wheel.slip = Vector2.ZERO
 	wheel.surface = null
 	if wheel.grounded:
-		_update_contact(wheel, hit, drive_force, brake_command, origin, reach, delta)
+		_update_contact(wheel, compression, drive_force, brake_command, delta)
 	else:
 		wheel.compression = 0.0
 		_spin_freely(wheel, drive_force, brake_command, delta)
@@ -123,12 +124,33 @@ func _update_wheel(wheel: VehicleWheel, drive_force: float, brake_command: float
 	wheel.visual.rotate_object_local(Vector3.RIGHT, -wheel.spin_speed * delta)
 
 
-func _update_contact(wheel: VehicleWheel, hit: Dictionary, drive_force: float,
-		brake_command: float, origin: Vector3, reach: float, delta: float) -> void:
-	wheel.contact_point = hit["position"]
-	wheel.contact_normal = hit["normal"]
+## Busca el punto del suelo que más comprime la suspensión y lo guarda en la rueda.
+## Devuelve la compresión en metros, o 0 si no toca.
+func _find_contact(wheel: VehicleWheel) -> float:
+	var up: Vector3 = global_basis.y
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var deepest: float = 0.0
+	for i: int in PROFILE_RAYS:
+		var offset: float = lerpf(-1.0, 1.0, float(i) / (PROFILE_RAYS - 1)) \
+				* wheel_radius * PROFILE_REACH
+		var origin: Vector3 = wheel.global_position - wheel.global_basis.z * offset
+		var reach: float = suspension_travel + sqrt(wheel_radius * wheel_radius - offset * offset)
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				origin, origin - up * reach, RAY_MASK, [get_rid()]))
+		if hit.is_empty():
+			continue
+		var point: Vector3 = hit["position"]
+		var compression: float = reach - origin.distance_to(point)
+		if compression > deepest:
+			deepest = compression
+			wheel.contact_point = point
+			wheel.contact_normal = hit["normal"]
+	return deepest
+
+
+func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float,
+		brake_command: float, delta: float) -> void:
 	var normal: Vector3 = wheel.contact_normal
-	var compression: float = reach - origin.distance_to(wheel.contact_point)
 	var center: Vector3 = to_global(center_of_mass)
 	var velocity: Vector3 = linear_velocity + angular_velocity.cross(wheel.contact_point - center)
 

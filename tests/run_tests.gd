@@ -4,6 +4,8 @@ extends SceneTree
 ##
 ## Uso: godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
 ## Con --fixed-fps la física avanza sin esperar al reloj y las pruebas acaban antes.
+## Para ejecutar solo algunos archivos, añade al final "--" y parte de su nombre:
+##   ... --script res://tests/run_tests.gd -- materials wheel
 
 const FOLDERS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 
@@ -18,10 +20,18 @@ func _initialize() -> void:
 func _run() -> void:
 	for folder: String in FOLDERS:
 		for file: String in DirAccess.get_files_at(folder):
-			if file.begins_with("test_") and file.ends_with(".gd"):
+			if file.begins_with("test_") and file.ends_with(".gd") and _is_selected(file):
 				await _run_file(folder.path_join(file))
 	print("\n%d pruebas, %d con fallos" % [_total, _failed])
 	quit(0 if _failed == 0 and _total > 0 else 1)
+
+
+func _is_selected(file: String) -> bool:
+	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	for filter: String in filters:
+		if file.contains(filter):
+			return true
+	return filters.is_empty()
 
 
 func _run_file(path: String) -> void:

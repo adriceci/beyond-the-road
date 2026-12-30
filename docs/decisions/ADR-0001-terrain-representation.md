@@ -83,7 +83,7 @@ Contrapartida: la malla que conoce la CPU es plana. Las pruebas reconstruyen los
 - [x] Coincidencia entre malla, consulta y colisión (Fase 1)
 - [x] Reducir el coste de la malla visual (Fase 2)
 - [x] Vehículo sobre terreno que cambia a mano (Fase 2)
-- [ ] Vehículo que cambia el terreno al rodar (Fase 4)
+- [x] Vehículo que cambia el terreno al rodar (Fase 4, ver ADR-0006)
 - [ ] Resolución: comparar 0,25 m y 0,125 m con un surco del ancho de un neumático
 - [x] Coste completo de mutación, malla y colisión (Fase 2)
 - [ ] Borde entre dos chunks (Fase 7)

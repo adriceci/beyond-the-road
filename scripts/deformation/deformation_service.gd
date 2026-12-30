@@ -6,6 +6,14 @@ extends RefCounted
 
 ## Compactación que alcanza el compactador manual.
 const TOOL_MAX_COMPACTION: float = 0.95
+## Máxima compactación que produce una rueda.
+const WHEEL_MAX_COMPACTION: float = 0.98
+## Ancho de los cordones laterales donde se acumula el material desplazado.
+const RIM_WIDTH_M: float = 0.35
+## Profundidad máxima que desplaza una huella en una operación.
+const MAX_DISPLACED_DEPTH_M: float = 0.02
+## Desnivel entre cordón y surco a partir del cual el material vuelve a caer dentro.
+const MAX_RUT_DEPTH_M: float = 0.45
 
 var _terrain: TerrainService
 
@@ -124,6 +132,87 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 		column.compact(effect, maxf(column.compaction,
 				lerpf(column.compaction, TOOL_MAX_COMPACTION, effect * 0.5)))
 	return _terrain.apply_mutation(mutation)
+
+
+## Paso de una rueda. Comprime el suelo hasta que aguanta la presión y desplaza
+## parte hacia los lados si está húmedo o si el neumático patina.
+func apply_wheel(contact: WheelContact) -> MutationResult:
+	var half_width: float = contact.width * 0.5
+	var half_length: float = contact.length * 0.5
+	var spacing: float = _terrain.get_sample_spacing()
+	var reach := Vector2(half_width + RIM_WIDTH_M, half_length + spacing)
+	var mutation := TerrainMutation.new(TerrainMutation.Operation.WHEEL)
+	var side := Vector2(-contact.forward.y, contact.forward.x)
+
+	var rut: Array[TerrainColumn] = []
+	var rut_weights := PackedFloat64Array()
+	var rim: Array[TerrainColumn] = []
+	var rim_weights := PackedFloat64Array()
+	var rim_total: float = 0.0
+	var rim_height: float = 0.0
+	for column: TerrainColumn in _terrain.read_columns_in_radius(contact.center, reach.length()):
+		var offset: Vector2 = _terrain.grid_to_world(column.grid) - contact.center
+		var across: float = absf(offset.dot(side))
+		var along: float = _get_coverage(absf(offset.dot(contact.forward)), half_length, spacing)
+		if along <= 0.0:
+			continue
+		var inside: float = _get_coverage(across, half_width, spacing) * along
+		if inside > 0.0:
+			rut.append(column)
+			rut_weights.append(inside)
+		elif across < reach.x:
+			var weight: float = sin(PI * (across - half_width) / RIM_WIDTH_M) * along
+			if weight > 0.0:
+				rim.append(column)
+				rim_weights.append(weight)
+				rim_total += weight
+				rim_height += weight * column.get_height()
+
+	var moved: float = 0.0
+	var moisture_mass: float = 0.0
+	for i: int in rut.size():
+		var column: TerrainColumn = rut[i]
+		_compress(column, contact, rut_weights[i])
+		if rim.is_empty() or rim_height / rim_total - column.get_height() > MAX_RUT_DEPTH_M:
+			continue
+		var depth: float = _get_displaced_depth(column, contact) * rut_weights[i]
+		var taken: float = minf(column.get_mass_in_top(depth), column.get_total_mass())
+		column.remove_mass(taken)
+		moved += taken
+		moisture_mass += taken * column.moisture
+	mutation.columns = rut
+	if moved > 0.0:
+		for i: int in rim.size():
+			rim[i].add_loose(moved * rim_weights[i] / rim_total,
+					clampf(moisture_mass / moved, 0.0, 1.0))
+		mutation.columns.append_array(rim)
+	return _terrain.apply_mutation(mutation)
+
+
+## Asienta la columna hacia la compactación que soporta la presión del neumático.
+func _compress(column: TerrainColumn, contact: WheelContact, weight: float) -> void:
+	var material: MaterialDefinition = column.material
+	var passes: float = contact.passes * weight
+	var full_strength: float = maxf(material.get_strength_kpa(1.0, column.moisture), 0.001)
+	var balance: float = minf(contact.pressure_kpa / full_strength, WHEEL_MAX_COMPACTION)
+	var target: float = column.compaction
+	if balance > target:
+		target = lerpf(target, balance, 1.0 - exp(-passes * material.compaction_rate))
+	column.compact(1.0 - exp(-2.0 * passes), target)
+
+
+func _get_displaced_depth(column: TerrainColumn, contact: WheelContact) -> float:
+	var material: MaterialDefinition = column.material
+	var flow: float = material.plastic_flow * contact.passes * column.moisture * column.moisture \
+			* contact.pressure_kpa / 50.0
+	var shear: float = material.shear_rate * contact.slip_distance \
+			* lerpf(0.3, 1.0, column.moisture)
+	return minf(flow + shear, MAX_DISPLACED_DEPTH_M)
+
+
+## Parte de una muestra (0 a 1) que queda bajo una huella de media anchura half.
+func _get_coverage(distance: float, half: float, spacing: float) -> float:
+	return clampf((half + spacing * 0.5 - distance) / spacing, 0.0, 1.0)
 
 
 ## Plano que mejor se ajusta a la superficie, con el origen en center.

@@ -12,6 +12,7 @@ var mode: Mode = Mode.DRIVING
 @onready var terrain: TerrainWorld = $Terrain
 @onready var vehicle: TestVehicleController = $TestVehicle
 @onready var vehicle_spawn: Marker3D = $VehicleSpawn
+@onready var wheel_deformation: WheelDeformationSystem = $WheelDeformation
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
 @onready var _inspector: TerrainInspector = $TerrainInspector
@@ -57,4 +58,5 @@ func respawn_vehicle() -> void:
 	var spawn: Vector3 = vehicle_spawn.global_position
 	spawn.y = terrain.service.get_surface_sample(spawn).height
 	vehicle.reset_to(spawn, vehicle_spawn.global_rotation.y)
+	wheel_deformation.clear()
 	_follow_camera.snap()
