@@ -21,6 +21,8 @@ const OBJECT_SNAP_M: float = 0.3
 const MISS_WEIGHT: float = 10.0
 ## Lo que sobresale la línea de corte a cada lado del tronco.
 const LINE_MARGIN_M: float = 0.12
+## Lo que sobresale el círculo de la pala alrededor de un tocón.
+const STUMP_MARK_M: float = 0.15
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 ## Partes en que avanza cada golpe de pico mientras se mantiene el clic.
@@ -36,6 +38,9 @@ const RUBBLE_ID: int = 2
 const SHORT_LOG_MESSAGE: String = "Este trozo ya es muy corto. Pulsa X para arrastrarlo"
 ## Tiempo de cortar un tronco caído respecto a talar un árbol.
 const LOG_CUT_TIME: float = 0.5
+## Segundos que se tarda en sacar un tocón con la pala, y cada cuánto se nota.
+const STUMP_DIG_SECONDS: float = 4.0
+const STUMP_DIG_STEP: float = 0.05
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -73,6 +78,8 @@ var _use_target: Vector3
 ## Herramienta del uso en curso. El botón derecho deposita sin cambiar la elegida.
 var _used: ToolDefinition
 var _use_obstacle: Obstacle
+## El uso en curso es sobre un árbol, un tronco, una roca o un tocón, y no sobre el suelo.
+var _on_object: bool = false
 var _use_log: WoodLog
 var _use_duration: float = 1.0
 ## Parte del uso que ya se ha llevado al mundo.
@@ -158,10 +165,11 @@ func start_deposit() -> void:
 
 
 func _start(tool: ToolDefinition) -> void:
-	if not _active or _using or not (has_target or tool.needs_object()):
+	var on_object: bool = tool.needs_object() or _digs_stump(tool)
+	if not _active or _using or not (has_target or on_object):
 		return
 	var problem: String = _get_problem(tool)
-	if problem.is_empty() and not tool.needs_object():
+	if problem.is_empty() and not on_object:
 		problem = terrain.deformation.get_place_problem(Vector2(target.x, target.z), tool.radius)
 	if not problem.is_empty():
 		last_result = MutationResult.failure(problem)
@@ -169,7 +177,8 @@ func _start(tool: ToolDefinition) -> void:
 		return
 	_used = tool
 	_using = true
-	_use_target = aimed_point if tool.needs_object() else target
+	_on_object = on_object
+	_use_target = aimed_point if on_object else target
 	_use_obstacle = aimed_obstacle
 	_use_log = aimed_log
 	_use_duration = tool.duration * (LOG_CUT_TIME if tool.action == ToolDefinition.Action.SAW and (aimed_log != null
@@ -177,6 +186,9 @@ func _start(tool: ToolDefinition) -> void:
 	progress = 0.0
 	if tool.action == ToolDefinition.Action.SAW:
 		progress = get_cut_depth()
+	elif _digs_stump(tool):
+		_use_duration = STUMP_DIG_SECONDS
+		progress = aimed_obstacle.damage
 	_applied = progress
 	player.using_tool = true
 
@@ -208,12 +220,17 @@ func _get_step() -> float:
 			return SAW_STEP
 		ToolDefinition.Action.BREAK:
 			return PICK_STEP
-	return 1.0
+	return STUMP_DIG_STEP if _on_object else 1.0
+
+
+## Indica si esa herramienta sacaría ahora un tocón en lugar de cavar.
+func _digs_stump(tool: ToolDefinition) -> bool:
+	return tool.action == ToolDefinition.Action.EXTRACT and current == tool and aimed_obstacle != null
 
 
 ## Lleva al mundo lo avanzado desde la última vez.
 func _advance() -> void:
-	last_result = _work_object() if _used.needs_object() \
+	last_result = _work_object() if _on_object \
 			else _work_ground(_flatten(_use_target), progress - _applied)
 	_applied = progress
 	_set_message(last_result.error)
@@ -256,6 +273,11 @@ func _get_strength(part: float) -> float:
 
 ## Hace avanzar el trabajo sobre el árbol, el tronco o la roca elegidos al empezar.
 func _work_object() -> MutationResult:
+	if _used.action == ToolDefinition.Action.EXTRACT:
+		_done = progress >= 1.0
+		var side: Vector2 = _use_obstacle.position - _flatten(player.global_position)
+		return _succeed() if terrain.timber.dig_stump(_use_obstacle, progress, side) \
+				else MutationResult.failure(NO_TREE_MESSAGE)
 	if _used.action == ToolDefinition.Action.BREAK:
 		if _use_obstacle == null:
 			return MutationResult.failure(NO_ROCK_MESSAGE)
@@ -323,6 +345,8 @@ func _succeed() -> MutationResult:
 func _get_problem(tool: ToolDefinition) -> String:
 	match tool.action:
 		ToolDefinition.Action.EXTRACT:
+			if not _using and _digs_stump(tool):
+				return "" if aimed_obstacle.can_dig_out() else "Tocón demasiado alto para la pala. Rebájalo con la motosierra"
 			if not _has_room(inventory) and not _has_room(shovel):
 				return FULL_MESSAGE
 		ToolDefinition.Action.DEPOSIT:
@@ -393,17 +417,41 @@ func _update_target() -> void:
 func _update_object() -> void:
 	aimed_obstacle = null
 	aimed_log = null
-	if not current.needs_object() or terrain.timber == null:
+	var digging: bool = current.action == ToolDefinition.Action.EXTRACT
+	if terrain.timber == null or not (digging or current.needs_object()):
 		return
 	var forward: Vector3 = -player.camera.global_basis.z
 	var from: Vector3 = player.camera.global_position
 	# Lo que queda entre la cámara y el personaje no cuenta.
 	var chest: Vector3 = player.global_position + Vector3.UP
 	from += forward * maxf((chest - from).dot(forward), 0.0)
-	if current.action == ToolDefinition.Action.BREAK:
+	if digging:
+		_aim_at_stump(from, forward)
+	elif current.action == ToolDefinition.Action.BREAK:
 		_aim_at_rock(from, forward)
 	else:
 		_aim_at_wood(from, forward)
+
+
+## Con la pala se elige el tocón señalado o, si no hay, el que impide cavar en la zona.
+func _aim_at_stump(from: Vector3, forward: Vector3) -> void:
+	var best: float = INF
+	for stump: Obstacle in terrain.obstacles.obstacles:
+		if stump.state != Obstacle.State.STUMP or not _is_near(stump.position, stump.radius):
+			continue
+		var ground: Vector3 = terrain.get_obstacle_ground(stump)
+		var aim: Vector2 = _aim_at_cylinder(from, forward, ground, Vector3.UP, stump.cut_height, stump.radius)
+		if aim.y < best:
+			best = aim.y
+			aimed_obstacle = stump
+			aimed_point = ground
+	if aimed_obstacle != null:
+		return
+	var near: Obstacle = terrain.obstacles.find_nearest(
+			_flatten(target), current.radius + ObstacleMap.PROTECTED_M) if has_target else null
+	if near != null and near.state == Obstacle.State.STUMP and _is_near(near.position, near.radius):
+		aimed_obstacle = near
+		aimed_point = terrain.get_obstacle_ground(near)
 
 
 func _aim_at_rock(from: Vector3, forward: Vector3) -> void:
@@ -506,6 +554,12 @@ func _draw_marker() -> void:
 	var tool: ToolDefinition = _used if _using else current
 	var eye: Vector3 = player.camera.global_position
 	var center: Vector3 = _use_target if _using else target
+	if _on_object if _using else _digs_stump(tool):
+		if not tool.needs_object():
+			var stump: Obstacle = _use_obstacle if _using else aimed_obstacle
+			_marker.draw_on_ground(aimed_point, stump.radius + STUMP_MARK_M, terrain.service,
+					VALID_COLOR if _using or stump.can_dig_out() else BLOCKED_COLOR, eye)
+			return
 	if not tool.needs_object():
 		var allowed: bool = _using or (has_target and terrain.deformation.get_place_problem(
 				_flatten(center), tool.radius).is_empty())

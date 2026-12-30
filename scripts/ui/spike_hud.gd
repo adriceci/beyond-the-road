@@ -118,6 +118,12 @@ func _get_detail() -> String:
 	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
 		return "Roca de %.0f kg, rota al %d %%" % [
 			tools.aimed_obstacle.get_rock_mass(), roundi(tools.aimed_obstacle.damage * 100.0)]
+	if tools.current.action == ToolDefinition.Action.EXTRACT and tools.aimed_obstacle != null:
+		var stump: Obstacle = tools.aimed_obstacle
+		if stump.can_dig_out():
+			return "Tocón suelto al %d %%" % roundi(stump.damage * 100.0)
+		return "Tocón de %.0f cm. Con la pala salen hasta %.0f cm" % [
+			stump.cut_height * 100.0, stump.get_max_diggable_height() * 100.0]
 	if tools.current.action != ToolDefinition.Action.SAW:
 		return ""
 	var lines := PackedStringArray()
@@ -132,8 +138,15 @@ func _get_detail() -> String:
 				first, wood.mass - first, LogCarrier.MAX_MASS_KG])
 	elif tools.aimed_obstacle != null:
 		lines.append("Corte a %.0f cm del suelo%s" % [tools.aimed_along * 100.0,
-			": el tocón cortará el paso" if tools.aimed_along > Obstacle.PASSABLE_STUMP_M else ""])
+			_get_stump_warning(tools.aimed_obstacle, tools.aimed_along)])
 	return "\n".join(lines)
+
+
+## Lo que no se podrá hacer con un tocón de esa altura.
+func _get_stump_warning(trunk: Obstacle, height: float) -> String:
+	if height > trunk.get_max_diggable_height():
+		return ": el tocón cortará el paso y no saldrá con la pala"
+	return ": el tocón cortará el paso" if height > Obstacle.PASSABLE_STUMP_M else ""
 
 
 ## Acciones posibles ahora mismo. La lista completa está en el menú de pausa.

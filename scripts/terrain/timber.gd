@@ -23,6 +23,8 @@ const CUT_SPEED: float = 0.5
 const SAME_CUT_M: float = 0.06
 ## Velocidad con la que cae lo que se quita de un tocón.
 const STUMP_PUSH: float = 0.8
+## Raíz que sale con un tocón.
+const ROOT_M: float = 0.25
 
 var logs: Array[WoodLog] = []
 
@@ -80,6 +82,31 @@ func lower_stump(obstacle: Obstacle, direction: Vector2, height: float) -> WoodL
 	var way: Vector2 = direction.normalized()
 	piece.linear_velocity = Vector3(way.x, 0.0, way.y) * STUMP_PUSH
 	return piece
+
+
+## Suelta un tocón bajo hasta amount, de 0 a 1. Al llegar a 1 sale entero, cae hacia
+## direction y se puede arrastrar. Devuelve false si no se puede sacar.
+func dig_stump(obstacle: Obstacle, amount: float, direction: Vector2) -> bool:
+	if not obstacle.can_dig_out():
+		return false
+	obstacle.damage = clampf(amount, obstacle.damage, 1.0)
+	if obstacle.damage < 1.0:
+		_forest.refresh_obstacle(obstacle)
+		return true
+	var length: float = obstacle.cut_height + ROOT_M
+	var foot: Vector3 = _forest.get_ground(obstacle)
+	obstacle.state = Obstacle.State.GONE
+	obstacle.cuts.clear()
+	_forest.refresh_obstacle(obstacle)
+	var way: Vector2 = direction.normalized() if direction.length() > 0.01 else Vector2.UP
+	# Aparece tumbado sobre el suelo, de lado respecto al jugador.
+	var axis := Vector3(-way.y, 0.0, way.x)
+	var place := Vector3(foot.x, 0.0, foot.z)
+	place.y = maxf(foot.y, _terrain.get_surface_sample(foot).height) + obstacle.radius + 0.1
+	var piece: WoodLog = add_log(obstacle.kind, obstacle.scale, length, false,
+			Transform3D(Basis(Quaternion(Vector3.UP, axis)), place), 0.0)
+	piece.linear_velocity = Vector3(way.x, 0.0, way.y) * STUMP_PUSH
+	return true
 
 
 ## Índice del corte a medias que se seguiría apuntando a along, o -1.

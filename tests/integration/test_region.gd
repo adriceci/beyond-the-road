@@ -33,7 +33,7 @@ func test_d03_nothing_grows_on_the_way() -> void:
 	var placed: int = _session.terrain.forest_generator.placed_rocks.size()
 	var found: int = 0
 	for obstacle: Obstacle in _session.terrain.obstacles.obstacles:
-		# Los primeros son las piedras puestas a mano en la subida.
+		# Los primeros son las piedras puestas a mano en la subida y los desvíos.
 		if obstacle.index < placed:
 			continue
 		for i: int in paths.size():
@@ -52,7 +52,7 @@ func test_d03_detours_and_trunk_matter() -> void:
 	var from: Vector2 = _terrain.get_road_point(START_Z)
 	var to: Vector2 = _terrain.get_road_point(END_Z)
 	check(_find(from, to).is_empty(), "el tronco cierra el paso")
-	_session.terrain.timber.clear()
+	_remove_trunk()
 	check(not _find(from, to).is_empty(), "sin él se llega")
 	for detour: PackedVector2Array in _terrain.get_detour_paths():
 		check(_find(from, to, [detour]).is_empty(), "sin el desvío hay que pasar por el barro")
@@ -62,7 +62,7 @@ func test_d03_detours_and_trunk_matter() -> void:
 func test_d04_vehicle_cannot_leave() -> void:
 	await _open()
 	var vehicle: TestVehicleController = _session.vehicle
-	_session.terrain.timber.clear()
+	_remove_trunk()
 	# Sin árboles: solo cuentan las laderas.
 	for obstacle: Obstacle in _session.terrain.obstacles.obstacles:
 		obstacle.state = Obstacle.State.GONE
@@ -119,13 +119,30 @@ func test_d05_chunks_fit_together() -> void:
 ## El barro largo pide decidir: vacío se cruza, cargado no.
 func test_long_mud_depends_on_the_load() -> void:
 	await _open()
-	_session.terrain.timber.clear()
+	_remove_trunk()
 	var empty := PackedStringArray()
 	check(is_finite(await _cross_long_mud(empty)), "vacío se cruza una vez: %s" % " ".join(empty))
 	await _close()
 	await _open()
 	_session.cargo.add(1, 500.0, 0.2)
 	check(not is_finite(await _cross_long_mud(PackedStringArray())), "con 500 kg se atasca")
+	await _close()
+
+
+## Los desvíos exigen cuidado: por el centro y deprisa, el vehículo acaba contra una piedra.
+## Que con cuidado se pasa, también cargado, lo comprueban D-01 y D-02.
+func test_detours_punish_careless_driving() -> void:
+	await _open()
+	_remove_trunk()
+	for detour: PackedVector2Array in _terrain.get_detour_paths():
+		var line := Curve2D.new()
+		for point: Vector2 in detour:
+			line.add_point(point)
+		var path := PackedVector2Array()
+		for i: int in int(line.get_baked_length() * 4.0):
+			path.append(line.sample_baked(i * 0.25))
+		var seconds: float = await RegionRoute.drive(_session, path, PackedStringArray())
+		check(not is_finite(seconds), "el desvío de %s se pasa sin mirar en %.0f s" % [detour[0], seconds])
 	await _close()
 
 
@@ -140,10 +157,19 @@ func test_d10_saves_are_separate() -> void:
 	await _close()
 
 
+## Quita el tronco que cierra el camino y deja los finos de los desvíos.
+func _remove_trunk() -> void:
+	var timber: Timber = _session.terrain.timber
+	for wood: WoodLog in timber.logs.duplicate():
+		if wood.radius > RegionRoute.THIN_LOG_M:
+			timber.logs.erase(wood)
+			wood.free()
+
+
 func _drive_around(cargo: float, back: bool) -> void:
 	await _open()
 	# El tronco se corta jugando; aquí solo importa el camino.
-	_session.terrain.timber.clear()
+	_remove_trunk()
 	if cargo > 0.0:
 		_session.cargo.add(1, cargo, 0.2)
 	var path: PackedVector2Array = RegionRoute.find(_session.terrain, _terrain.get_road_point(START_Z),

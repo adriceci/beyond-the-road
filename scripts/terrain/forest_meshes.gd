@@ -79,6 +79,12 @@ static func build_kerf(radius: float, depth: float, angle: float) -> ArrayMesh:
 	return tool.commit()
 
 
+## Altura de la punta de la copa.
+static func get_tree_height(kind: Obstacle.Kind) -> float:
+	var top: Array = SLIM[-1] if kind == Obstacle.Kind.SLIM_FIR else WIDE[-1]
+	return top[0] + top[2]
+
+
 ## Altura a la que empieza la copa.
 static func get_crown_height(kind: Obstacle.Kind) -> float:
 	return SLIM[0][0] if kind == Obstacle.Kind.SLIM_FIR else WIDE[0][0]

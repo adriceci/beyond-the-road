@@ -403,6 +403,64 @@ func test_c20_half_hit_rock_waits() -> void:
 	await _close()
 
 
+## Un tocón bajo sale con la pala, se para donde se suelta el clic y deja trabajar el suelo.
+func test_shovel_digs_out_a_low_stump() -> void:
+	await _open()
+	var trunk: Obstacle = _find_tree_with_room()
+	var timber: Timber = _session.terrain.timber
+	timber.fell(trunk, trunk.position)
+	timber.clear()
+	await _stand_facing(trunk.position, 1.4)
+	await _look_at(_session.terrain.get_obstacle_ground(trunk) + Vector3.UP * trunk.cut_height * 0.5, trunk.radius)
+	_session.tools.select(0)
+	await TerrainFixture.wait_ticks(tree, 3)
+	check(_session.tools.aimed_obstacle == trunk, "la pala apunta al tocón")
+	await _hold(120)
+	var loose: float = trunk.damage
+	check(loose > 0.4 and loose < 0.6, "a medias: %.2f" % loose)
+	await TerrainFixture.wait_ticks(tree, 60)
+	check_near(trunk.damage, loose, 0.0001, "se para al soltar")
+	var saved: Dictionary = ForestSerializer.capture(_session.terrain)
+	check(ForestSerializer.is_valid(saved), "guardado válido")
+	ForestSerializer.restore(_session.terrain, saved)
+	check_near(trunk.damage, loose, 0.0001, "se guarda a medias")
+	await _hold(150)
+	check(trunk.state == Obstacle.State.GONE, "sale")
+	check(timber.logs.size() == 1 and _session.pack.is_empty(), "queda un trozo suelto y no se ha cavado")
+	await _wait_until_still(timber.logs[0])
+	check(timber.logs[0].position.distance_to(_session.player.position) < 5.0, "no sale disparado")
+	check(timber.logs[0].mass <= LogCarrier.MAX_MASS_KG, "se puede arrastrar")
+	saved = ForestSerializer.capture(_session.terrain)
+	check(ForestSerializer.is_valid(saved), "guardado válido sin tocón")
+	ForestSerializer.restore(_session.terrain, saved)
+	check(trunk.state == Obstacle.State.GONE and timber.logs.size() == 1, "sigue sacado al cargar")
+	timber.clear()
+	check(not _session.terrain.deformation.get_place_problem(trunk.position, 0.3).contains("tocón"), "ya no hay tocón")
+	await _close()
+
+
+## Un árbol cortado a media altura no sale con la pala: queda más del 10 %.
+func test_shovel_rejects_a_high_stump() -> void:
+	await _open()
+	var trunk: Obstacle = _find_tree_with_room()
+	var limit: float = trunk.get_max_diggable_height()
+	check_near(limit, trunk.get_tree_height() * 0.1, 0.0001, "límite del 10 %")
+	check(limit > Forest.STUMP_HEIGHT_M, "el corte más bajo siempre vale")
+	var timber: Timber = _session.terrain.timber
+	timber.fell(trunk, trunk.position, limit + 0.2)
+	timber.clear()
+	await _stand_facing(trunk.position, 1.4)
+	await _look_at(_session.terrain.get_obstacle_ground(trunk) + Vector3.UP * trunk.cut_height * 0.5, trunk.radius)
+	_session.tools.select(0)
+	await TerrainFixture.wait_ticks(tree, 3)
+	await _hold(300)
+	check(trunk.state == Obstacle.State.STUMP and trunk.damage == 0.0, "no se mueve")
+	check(_session.tools.last_result != null and _session.tools.last_result.error.contains("motosierra"), "avisa")
+	check(timber.lower_stump(trunk, Vector2.RIGHT, limit - 0.01) != null, "se rebaja")
+	check(trunk.can_dig_out(), "rebajado, ya sale")
+	await _close()
+
+
 ## Mantiene el botón izquierdo unos pasos y lo suelta.
 func _hold(ticks: int) -> void:
 	Input.action_press("use_tool")

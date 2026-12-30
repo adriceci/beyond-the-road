@@ -12,6 +12,9 @@ const PROFILE_STEP_M: float = 1.0
 const PROFILE_BLUR: int = 9
 ## Metros en los que una ladera pasa de llana a su pendiente final.
 const WALL_FOOT_M: float = 3.0
+const BUMP_CELL_M: float = 4.0
+## Un bache se nota hasta esta cantidad de radios.
+const BUMP_REACH: float = 2.5
 
 @export_group("Camino")
 ## Puntos (X, Z) por los que pasa. Las curvas se redondean.
@@ -32,9 +35,17 @@ const WALL_FOOT_M: float = 3.0
 @export_range(0.0, 3.0, 0.05) var wall_slope: float = 1.3
 ## Lomas: X, Z, radio y altura.
 @export var hills: Array[Vector4] = []
+## Baches (altura negativa) y montículos pequeños, sobre todo en los desvíos: X, Z, radio y
+## altura.
+@export var bumps: Array[Vector4] = []
+## Zonas húmedas y blandas fuera del camino: X, Z, radio y humedad.
+@export var wet_spots: Array[Vector4] = []
+@export_range(0.0, 1.0, 0.01) var wet_compaction: float = 0.4
 ## Claros sin árboles: X, Z y radio.
 @export var clearings: Array[Vector3] = []
 
+## Baches que alcanzan cada celda de BUMP_CELL_M. Mirarlos todos en cada muestra sería lento.
+var _bump_cells: Dictionary[Vector2i, Array] = {}
 var _path: PackedVector2Array
 ## Distancia recorrida al empezar cada segmento del camino.
 var _offsets: PackedFloat32Array
@@ -68,15 +79,18 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 		var lane: float = _get_lane(sides[i])
 		var mud: Vector3 = _get_mud_at(sides[i], alongs[i])
 		var gravel: float = _get_landslide_depth(point)
+		var wet: Vector2 = _get_wetness(point)
 		var detour: float = 1.0 - smoothstep(-0.4, DETOUR_EDGE_M, detour_distances[i] - detour_width * 0.5)
-		data.grass[i] = roundi(_get_grass(point, lane, mud.x, detour_distances[i]) * 255.0)
-		if lane <= 0.0 and mud.x <= 0.0 and gravel <= 0.0 and detour <= 0.0:
+		data.grass[i] = roundi(_get_grass(point, lane, maxf(mud.x, wet.x), detour_distances[i]) * 255.0)
+		if lane <= 0.0 and mud.x <= 0.0 and gravel <= 0.0 and detour <= 0.0 and wet.x <= 0.0:
 			data.heights[i] = data.bedrock[i] + plain_depth
 			continue
 		var soft: float = _get_softness(alongs[i])
 		var compaction: float = lerpf(ground_compaction, detour_compaction, detour)
 		compaction = lerpf(compaction, lerpf(road_compaction, soft_compaction, soft), lane)
 		var moisture: float = lerpf(ground_moisture, lerpf(road_moisture, soft_moisture, soft), lane)
+		compaction = lerpf(compaction, wet_compaction, wet.x)
+		moisture = lerpf(moisture, wet.y, wet.x)
 		compaction = lerpf(compaction, mud.z, mud.x)
 		var column := TerrainColumn.new()
 		column.area = area
@@ -101,6 +115,10 @@ func get_height(point: Vector2) -> float:
 		var distance: float = point.distance_to(Vector2(hill.x, hill.y)) / hill.z
 		if distance < 3.0:
 			height += hill.w * exp(-distance * distance)
+	for bump: Vector4 in _bump_cells.get(Vector2i((point / BUMP_CELL_M).floor()), []):
+		var distance: float = point.distance_to(Vector2(bump.x, bump.y)) / bump.z
+		if distance < BUMP_REACH:
+			height += bump.w * (exp(-distance * distance) - exp(-BUMP_REACH * BUMP_REACH))
 	return height + _get_wall_height(point) + _get_hill_height(point)
 
 
@@ -152,6 +170,15 @@ func prepare() -> void:
 	for i: int in _path.size() - 1:
 		_offsets.append(_offsets[-1] + _path[i].distance_to(_path[i + 1]))
 	_heights = _build_profile()
+	for bump: Vector4 in bumps:
+		var reach: Vector2 = Vector2.ONE * bump.z * BUMP_REACH
+		var first := Vector2i(((Vector2(bump.x, bump.y) - reach) / BUMP_CELL_M).floor())
+		var last := Vector2i(((Vector2(bump.x, bump.y) + reach) / BUMP_CELL_M).floor())
+		for z: int in range(first.y, last.y + 1):
+			for x: int in range(first.x, last.x + 1):
+				if not _bump_cells.has(Vector2i(x, z)):
+					_bump_cells[Vector2i(x, z)] = []
+				_bump_cells[Vector2i(x, z)].append(bump)
 	for i: int in mud_stretches.size():
 		var state: Vector2 = mud_state[i] if i < mud_state.size() else Vector2(lane_moisture, lane_compaction)
 		_puddles.append(Vector4(_get_along(mud_stretches[i].x), mud_stretches[i].y, state.x, state.y))
@@ -243,6 +270,20 @@ func _get_mud_at(side: float, along: float) -> Vector3:
 		var mud: float = get_puddle(Vector2(side, along - puddle.x), lane_width, puddle.y, puddle.x)
 		if mud > result.x:
 			result = Vector3(mud, puddle.z, puddle.w)
+	return result
+
+
+## Cuánto pertenece un punto a una zona húmeda, de 0 a 1, y su humedad.
+func _get_wetness(point: Vector2) -> Vector2:
+	var result := Vector2.ZERO
+	for spot: Vector4 in wet_spots:
+		var offset := point - Vector2(spot.x, spot.y)
+		if absf(offset.x) > spot.z * 1.3 or absf(offset.y) > spot.z * 1.3:
+			continue
+		var edge: float = 1.0 + 0.12 * sin(offset.angle() * 3.0 + spot.x) + 0.07 * sin(offset.angle() * 7.0)
+		var wet: float = 1.0 - smoothstep(0.75, 1.05, offset.length() / (spot.z * edge))
+		if wet > result.x:
+			result = Vector2(wet, spot.w)
 	return result
 
 

@@ -36,10 +36,10 @@ Un valle estrecho entre laderas, con la cabaña abajo y el refugio arriba. Un ca
 | Tramo | Qué se encuentra | Formas de superarlo |
 |---|---|---|
 | 1. Salida | Camino firme, para coger soltura | — |
-| 2. Barro corto | Un charco con un desvío cerca | Pasar, rodear o reparar |
+| 2. Barro corto | Un charco con un desvío cerca. El desvío es corto pero técnico: piedras a los lados, un tronco fino y baches | Pasar, rodear o reparar |
 | 3. Derrumbe | Grava suelta en el camino. Es la fuente de material | Cruzarlo o despejarlo; cargar grava |
 | 4. Árbol caído | Un tronco cruzado y bosque cerrado a los lados | Cortarlo o abrir paso talando |
-| 5. Barro largo | El peor tramo. El desvío existe, pero es largo y con pendiente | Reparar, rodear, o intentarlo con poca carga |
+| 5. Barro largo | El peor tramo. El desvío es largo y pesado: una vaguada húmeda, una loma empinada y más piedras | Reparar, rodear, o intentarlo con poca carga |
 | 6. Subida final | Cuesta con piedras y tierra blanda | Elegir trazada o allanarla |
 
 - **Siempre se puede llegar sin reparar nada**, aunque sea más lento. Así nadie se queda bloqueado.
@@ -85,7 +85,7 @@ Con el vehículo conducido por el programa, a fondo en las cuestas:
 | 25 % | Sube | Sube justo | Se atasca |
 | 35 % | Sube | No sube | No sube |
 
-Por eso el camino no pasa del 18 % en ningún punto.
+Por eso el camino no pasa del 18 % en ningún punto. La loma del desvío largo es más empinada, pero corta.
 
 | Recorrido, sin contar el tronco | Tiempo |
 |---|---|
@@ -93,6 +93,17 @@ Por eso el camino no pasa del 18 % en ningún punto.
 | Lo mismo con 500 kg | Unos 90 s |
 
 **El barro largo pide decidir:** vacío o con 200 kg se cruza una vez, y la siguiente ya no. Con 300 kg o más, no se cruza. Reparado con unos 800 kg de grava aguanta seis pasadas con cualquier carga; con 600 kg, tres o más.
+
+**Los desvíos también cuestan.** Al principio se pasaban sin mirar, así que rodear siempre compensaba:
+
+| Forma de conducir | Desvío corto | Desvío largo |
+|---|---|---|
+| Por el centro y deprisa | Se atasca en las piedras | Se atasca en las piedras |
+| Con cuidado, vacío | Unos 15 s | Unos 40 s |
+| Con cuidado, con 500 kg | Unos 17 s | Unos 55 s |
+
+- La vaguada está justo por debajo del límite: con algo más de agua, 500 kg se atascan. Con las pasadas no empeora, sino que se va asentando.
+- Las piedras se pueden romper, el tronco cortar y la vaguada rellenar.
 
 Los bordes se cierran con laderas. Como a pie se podían trepar, arriba hay además unas paredes que no se ven.
 
@@ -144,7 +155,7 @@ Un commit por etapa, con todas las pruebas en verde.
 |---|---|
 | D-01 | El vehículo, conducido por el programa, llega al refugio y vuelve usando solo los desvíos |
 | D-02 | Lo mismo con 500 kg de carga |
-| D-03 | Ningún punto del camino ni de los desvíos queda tapado por un árbol o una roca |
+| D-03 | Ningún punto del camino ni de los desvíos queda tapado por un árbol o una roca, salvo las piedras puestas a mano |
 | D-04 | No se puede salir de la región ni caer por el borde |
 | D-05 | Los trozos de terreno vecinos encajan sin escalones, también en las curvas |
 | D-06 | Cada encargo se acepta, se cumple y se cobra una sola vez |

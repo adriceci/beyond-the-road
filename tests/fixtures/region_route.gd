@@ -7,6 +7,7 @@ const CELL_M: float = 0.25
 const HALF_BODY_M: float = 0.6
 const SAFE_BODY_M: float = 0.95
 const CRUISE: float = 5.0
+const THIN_LOG_M: float = 0.15
 ## Lo que se puede subir por una ladera antes de darla por cerrada.
 const WALL_M: float = 1.0
 
@@ -41,6 +42,9 @@ static func find(world: TerrainWorld, from: Vector2, to: Vector2, half_body: flo
 		if obstacle.blocks():
 			_block(grid, bounds, obstacle.position, obstacle.radius + half_body)
 	for wood: WoodLog in world.timber.logs:
+		# Los finos se pasan por encima.
+		if wood.radius <= THIN_LOG_M:
+			continue
 		for i: int in 33:
 			var at: Vector3 = wood.get_ends()[0].lerp(wood.get_ends()[1], i / 32.0)
 			_block(grid, bounds, Vector2(at.x, at.z), wood.radius + half_body)

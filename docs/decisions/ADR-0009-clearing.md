@@ -17,6 +17,7 @@
 **Se actúa donde se apunta.** Los árboles y los troncos se tratan como cilindros y se calcula dónde los toca el cursor. En las rocas se busca el punto exacto de su superficie.
 
 - Cada tocón guarda su altura de corte. Por encima de 30 cm cuenta como obstáculo para el vehículo.
+- Un tocón se saca con la pala si mide como mucho el 10 % del árbol. Lo avanzado se guarda en `damage`, igual que en las rocas, y al salir pasa a desaparecido. Por eso no cambia el esquema de guardado.
 - Cada roca guarda sus golpes, y su forma se rehace a partir de ellos. `RockModel` describe la superficie por su distancia al centro, así que restar un hueco es barato y no deja grietas.
 
 **Una roca rota deja su masa exacta en grava**, con la misma operación que usa la pala.

@@ -11,7 +11,6 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (en desarrollo)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
-- [Audio](docs/audio.md) (diseño aprobado, sin implementar)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
@@ -33,6 +32,8 @@ Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre
 Al final del camino hay un tronco cruzado que el vehículo no puede pasar. Hay que cortarlo con la motosierra y apartar los trozos, a mano o empujándolos. También se puede abrir un atajo talando árboles.
 
 No se puede trabajar el suelo a menos de 0,6 m de un árbol, un tocón o una roca, ni debajo de un tronco: el círculo se pone rojo.
+
+Un tocón bajo se saca con la pala, manteniendo el clic unos 4 segundos. Tiene que quedar como mucho un 10 % del árbol; si es más alto, primero hay que rebajarlo con la motosierra.
 
 Al conducir:
 

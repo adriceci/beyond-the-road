@@ -16,6 +16,9 @@ const COLLISION_MARGIN_M: float = 0.1
 const STUMP_HEIGHT_M: float = 0.15
 ## Altura más alta a la que llega la motosierra.
 const MAX_CUT_HEIGHT_M: float = 1.6
+## Lo que se inclina, en radianes, y sube un tocón a punto de salir.
+const LOOSE_TILT: float = 0.2
+const LOOSE_LIFT_M: float = 0.08
 
 @export var shader: Shader = preload("res://resources/materials/forest.gdshader")
 
@@ -200,8 +203,10 @@ func _add_stump(obstacle: Obstacle, ground: Vector3) -> void:
 	_stump_body.add_child(node)
 	var model := MeshInstance3D.new()
 	model.mesh = ForestMeshes.build_log(obstacle.kind, height / obstacle.scale, false)
-	model.scale = Vector3.ONE * obstacle.scale
 	model.position = center + Vector3.DOWN * height * 0.5
+	# Se inclina y sube según se va soltando.
+	model.basis = Basis(Vector3.RIGHT, obstacle.damage * LOOSE_TILT).scaled(Vector3.ONE * obstacle.scale)
+	model.position.y += obstacle.damage * LOOSE_LIFT_M
 	model.material_override = _material
 	add_child(model)
 	_stumps[obstacle] = [node, model]

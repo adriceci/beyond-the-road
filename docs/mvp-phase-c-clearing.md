@@ -42,7 +42,8 @@ La motosierra es la herramienta 5. Se apunta a un tronco y se mantiene el clic.
 - El árbol cae con física real y puede empujar cosas o quedar cruzado en el camino.
 - **Si otros árboles lo sujetan**, se puede volver a cortar hasta que baje.
 - La dirección se corrige un poco para buscar un hueco. En una prueba en este bosque, 4 de 18 árboles quedaron apoyados en otros.
-- **El tocón es permanente.** El vehículo pasa por encima si mide 30 cm o menos; uno más alto corta el paso. En ambos casos, no se puede trabajar el suelo a su alrededor.
+- **El tocón se queda hasta que se saca.** El vehículo pasa por encima si mide 30 cm o menos; uno más alto corta el paso. En ambos casos, no se puede trabajar el suelo a su alrededor.
+- **Se saca con la pala** en 4 s si queda como mucho un 10 % de la altura del árbol, unos 40 o 50 cm según el abeto. Uno más alto hay que rebajarlo antes. Al soltar el clic se queda a medio sacar, y al salir deja un trozo que se puede arrastrar. Añadido durante la fase D.
 
 ### 3.2 Apartar
 
