@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
@@ -12,6 +12,14 @@
 [ext_resource type="PackedScene" path="res://scenes/vehicle/test_vehicle.tscn" id="10_vehicle"]
 [ext_resource type="Script" path="res://scripts/vehicle/follow_camera.gd" id="11_follow"]
 [ext_resource type="Script" path="res://scripts/vehicle/wheel_deformation_system.gd" id="12_wheels"]
+[ext_resource type="PackedScene" path="res://scenes/player/test_player.tscn" id="13_player"]
+[ext_resource type="Script" path="res://scripts/player/tool_controller.gd" id="14_tools"]
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="15_tooldef"]
+[ext_resource type="Resource" path="res://resources/tools/shovel.tres" id="16_shovel"]
+[ext_resource type="Resource" path="res://resources/tools/shovel_fill.tres" id="17_fill"]
+[ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="18_compactor"]
+[ext_resource type="Resource" path="res://resources/tools/rake.tres" id="19_rake"]
+[ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="20_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
 ground_bottom_color = Color(0.16, 0.17, 0.18, 1)
@@ -32,6 +40,11 @@ material = ExtResource("8_earth")
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial_1"]
 shading_mode = 0
 albedo_color = Color(1, 0.75, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="RingMaterial_1"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+no_depth_test = true
 
 [sub_resource type="SphereMesh" id="MarkerMesh_1"]
 material = SubResource("MarkerMaterial_1")
@@ -68,6 +81,18 @@ script = ExtResource("12_wheels")
 vehicle = NodePath("../TestVehicle")
 terrain = NodePath("../Terrain")
 
+[node name="TestPlayer" parent="." instance=ExtResource("13_player")]
+
+[node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("player", "terrain")]
+script = ExtResource("14_tools")
+tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake")])
+player = NodePath("../TestPlayer")
+terrain = NodePath("../Terrain")
+
+[node name="Ring" type="MeshInstance3D" parent="Tools"]
+material_override = SubResource("RingMaterial_1")
+cast_shadow = 0
+
 [node name="FollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
 script = ExtResource("11_follow")
 target = NodePath("../TestVehicle")
@@ -100,3 +125,59 @@ offset_right = 560.0
 offset_bottom = 320.0
 theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+
+[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("session")]
+script = ExtResource("20_hud")
+session = NodePath("..")
+
+[node name="Status" type="Label" parent="Hud"]
+
+offset_left = 16.0
+offset_top = 176.0
+offset_right = 560.0
+offset_bottom = 320.0
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+
+[node name="Help" type="Label" parent="Hud"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -40.0
+offset_right = -16.0
+offset_bottom = -12.0
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="Hud"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -96.0
+offset_right = -16.0
+offset_bottom = -60.0
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="Crosshair" type="Label" parent="Hud"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -14.0
+offset_right = 20.0
+offset_bottom = 14.0
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -15,19 +15,34 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 2 | Mutación de terreno | Hecha |
 | 3 | Material y conservación | Hecha |
 | 4 | Deformación por rueda | Hecha |
-| 5 | Personaje y herramientas | Pendiente |
+| 5 | Personaje y herramientas | Hecha |
 | 6 | Guardado y carga | Pendiente |
 | 7 | Chunks y medición | Pendiente |
 
-La escena muestra un terreno de 32 × 32 m con una franja de barro y un vehículo de prueba.
+La escena muestra un terreno de 32 × 32 m con una franja de barro y un vehículo de prueba del que se puede bajar.
+
+Al conducir:
 
 | Control | Acción |
 |---|---|
 | W, S | Acelerar, frenar y marcha atrás |
 | A, D | Girar |
 | Espacio | Freno |
+| E | Bajar (con el vehículo parado) |
 | R | Devolver el vehículo al inicio |
-| C | Cambiar entre conducir y observar |
+| C | Entrar y salir del modo de observación |
+
+A pie:
+
+| Control | Acción |
+|---|---|
+| W, A, S, D y ratón | Moverse y mirar |
+| Mayús | Correr |
+| 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
+| Clic (mantener para repetir) | Usar la herramienta en el círculo verde |
+| F, G | Dejar material en el vehículo, cogerlo |
+| E | Subir al vehículo |
+| Esc | Soltar el ratón |
 
 En modo de observación:
 

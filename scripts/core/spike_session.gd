@@ -1,18 +1,36 @@
 class_name SpikeSession
 extends Node3D
-## Controla la escena de prueba: reparte la entrada entre conducir y observar.
+## Controla la escena de prueba: reparte la entrada entre conducir, caminar y
+## observar, y gestiona el paso de un modo a otro.
 
-enum Mode { DRIVING, OBSERVING }
+enum Mode { DRIVING, WALKING, OBSERVING }
 
-## Por debajo de esta altura se considera que el vehículo ha caído del terreno.
+const PACK_CAPACITY_KG: float = 120.0
+const CARGO_CAPACITY_KG: float = 500.0
+## Material que se pasa de una vez entre la mochila y el vehículo.
+const TRANSFER_KG: float = 40.0
+## Por debajo de esta altura se considera que algo ha caído del terreno.
 const FALL_LIMIT_M: float = -10.0
+## Velocidad máxima para bajar del vehículo.
+const EXIT_SPEED: float = 0.5
+## Distancia al centro del vehículo para subir o mover carga.
+const VEHICLE_REACH_M: float = 2.8
+const TERRAIN_AND_VEHICLE_MASK: int = 3
 
 var mode: Mode = Mode.DRIVING
+var pack: MaterialInventory
+var cargo: MaterialInventory
+
+## Modo al que se vuelve al dejar de observar.
+var _previous_mode: Mode = Mode.DRIVING
 
 @onready var terrain: TerrainWorld = $Terrain
 @onready var vehicle: TestVehicleController = $TestVehicle
+@onready var player: PlayerController = $TestPlayer
+@onready var tools: ToolController = $Tools
 @onready var vehicle_spawn: Marker3D = $VehicleSpawn
 @onready var wheel_deformation: WheelDeformationSystem = $WheelDeformation
+@onready var hud: SpikeHud = $Hud
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
 @onready var _inspector: TerrainInspector = $TerrainInspector
@@ -20,38 +38,126 @@ var mode: Mode = Mode.DRIVING
 
 func _ready() -> void:
 	vehicle.terrain = terrain.service
+	player.terrain = terrain.service
+	pack = terrain.materials.create_inventory("pack", PACK_CAPACITY_KG)
+	cargo = terrain.materials.create_inventory("cargo", CARGO_CAPACITY_KG)
+	cargo.changed.connect(_update_cargo_mass)
+	tools.inventory = pack
+	tools.message_changed.connect(hud.show_message)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 
 
 func _physics_process(_delta: float) -> void:
-	if mode == Mode.DRIVING:
-		vehicle.throttle = Input.get_axis("move_back", "move_forward")
-		vehicle.steering = Input.get_axis("move_left", "move_right")
-		vehicle.brake = Input.get_action_strength("brake")
+	match mode:
+		Mode.DRIVING:
+			vehicle.throttle = Input.get_axis("move_back", "move_forward")
+			vehicle.steering = Input.get_axis("move_left", "move_right")
+			vehicle.brake = Input.get_action_strength("brake")
+		Mode.WALKING:
+			player.move_input = Input.get_vector(
+					"move_left", "move_right", "move_forward", "move_back")
+			player.running = Input.is_action_pressed("run")
+			if Input.is_action_pressed("use_tool"):
+				tools.start_use()
+			if player.global_position.y < FALL_LIMIT_M:
+				player.place(_find_exit_point(), vehicle.global_rotation.y)
 	if vehicle.global_position.y < FALL_LIMIT_M:
 		respawn_vehicle()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_observer"):
-		set_mode(Mode.OBSERVING if mode == Mode.DRIVING else Mode.DRIVING)
+		set_mode(_previous_mode if mode == Mode.OBSERVING else Mode.OBSERVING)
 	elif event.is_action_pressed("reset_vehicle"):
 		respawn_vehicle()
+	elif event.is_action_pressed("release_mouse"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("interact"):
+		if mode == Mode.DRIVING:
+			exit_vehicle()
+		elif mode == Mode.WALKING:
+			enter_vehicle()
+	elif mode == Mode.WALKING:
+		_handle_walking_input(event)
+
+
+func _handle_walking_input(event: InputEvent) -> void:
+	if event.is_action_pressed("use_tool"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("load_cargo"):
+		move_material(pack, cargo)
+	elif event.is_action_pressed("unload_cargo"):
+		move_material(cargo, pack)
+	for i: int in tools.tools.size():
+		if event.is_action_pressed("tool_%d" % (i + 1)):
+			tools.select(i)
 
 
 func set_mode(value: Mode) -> void:
+	if value == Mode.OBSERVING and mode != Mode.OBSERVING:
+		_previous_mode = mode
 	mode = value
 	vehicle.throttle = 0.0
 	vehicle.steering = 0.0
 	vehicle.brake = 0.0 if mode == Mode.DRIVING else 1.0
-	var observing: bool = mode == Mode.OBSERVING
-	_inspector.set_active(observing)
-	_observer_camera.set_process_unhandled_input(observing)
-	if observing:
-		_observer_camera.make_current()
-	else:
-		_follow_camera.make_current()
+	player.set_active(mode == Mode.WALKING)
+	# Mientras se observa, el personaje sigue en su sitio.
+	player.visible = mode == Mode.WALKING \
+			or (mode == Mode.OBSERVING and _previous_mode == Mode.WALKING)
+	tools.set_active(mode == Mode.WALKING)
+	_inspector.set_active(mode == Mode.OBSERVING)
+	_observer_camera.set_process_unhandled_input(mode == Mode.OBSERVING)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == Mode.WALKING \
+			else Input.MOUSE_MODE_VISIBLE
+	match mode:
+		Mode.DRIVING:
+			_follow_camera.make_current()
+		Mode.WALKING:
+			player.camera.make_current()
+		Mode.OBSERVING:
+			_observer_camera.make_current()
+
+
+## Devuelve false si no es seguro bajar.
+func exit_vehicle() -> bool:
+	if vehicle.linear_velocity.length() > EXIT_SPEED:
+		hud.show_message("Detén el vehículo para bajar")
+		return false
+	var point: Vector3 = _find_exit_point()
+	if not point.is_finite():
+		hud.show_message("No hay sitio para bajar")
+		return false
+	set_mode(Mode.WALKING)
+	player.place(point, vehicle.global_rotation.y)
+	return true
+
+
+## Devuelve false si el vehículo está lejos.
+func enter_vehicle() -> bool:
+	if not is_near_vehicle():
+		hud.show_message("Acércate al vehículo para subir")
+		return false
+	set_mode(Mode.DRIVING)
+	_follow_camera.snap()
+	return true
+
+
+func is_near_vehicle() -> bool:
+	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M
+
+
+## Pasa hasta TRANSFER_KG entre la mochila y la carga.
+func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
+	if not is_near_vehicle():
+		hud.show_message("Acércate al vehículo para mover la carga")
+		return false
+	var material_id: int = terrain.generator.material.material_id
+	var mass: float = minf(TRANSFER_KG, minf(from.get_mass(material_id), to.get_free_capacity()))
+	if not terrain.materials.transfer(from, to, material_id, mass):
+		hud.show_message("No hay material o no cabe más")
+		return false
+	return true
 
 
 func respawn_vehicle() -> void:
@@ -60,3 +166,27 @@ func respawn_vehicle() -> void:
 	vehicle.reset_to(spawn, vehicle_spawn.global_rotation.y)
 	wheel_deformation.clear()
 	_follow_camera.snap()
+
+
+func _update_cargo_mass() -> void:
+	vehicle.set_cargo_mass(cargo.get_total_mass())
+
+
+## Punto libre junto al vehículo, o un vector no finito si no hay ninguno.
+func _find_exit_point() -> Vector3:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var frame := Basis(Vector3.UP, vehicle.global_rotation.y)
+	for offset: Vector3 in [Vector3(-1.6, 0, 0), Vector3(1.6, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
+		var point: Vector3 = vehicle.global_position + frame * offset
+		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
+		if surface == null:
+			continue
+		point.y = surface.height
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = player.get_shape()
+		query.collision_mask = TERRAIN_AND_VEHICLE_MASK
+		# Algo elevado: el suelo irregular no debe contar como obstáculo.
+		query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 1.15)
+		if space.intersect_shape(query, 1).is_empty():
+			return point
+	return Vector3.INF

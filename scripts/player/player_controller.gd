@@ -1,0 +1,107 @@
+class_name PlayerController
+extends CharacterBody3D
+## Personaje a pie en tercera persona. La sesión fija move_input y running; la
+## cámara responde al ratón mientras el personaje está activo.
+
+enum State { INACTIVE, IDLE, WALKING, RUNNING, USING_TOOL }
+
+const MOUSE_SENSITIVITY: float = 0.003
+const MIN_PITCH: float = -1.3
+const MAX_PITCH: float = 0.5
+const TURN_SPEED: float = 12.0
+
+@export_range(0.5, 10.0, 0.1, "suffix:m/s") var walk_speed: float = 2.2
+@export_range(0.5, 15.0, 0.1, "suffix:m/s") var run_speed: float = 4.5
+@export_range(1.0, 60.0, 1.0, "suffix:m/s²") var acceleration: float = 14.0
+
+## Dirección deseada respecto a la cámara (x: derecha, y: atrás), de longitud 0 a 1.
+var move_input: Vector2 = Vector2.ZERO
+var running: bool = false
+## Mientras usa una herramienta no camina.
+var using_tool: bool = false
+var state: State = State.INACTIVE
+var terrain: TerrainService
+
+@onready var camera: Camera3D = $CameraYaw/CameraPitch/SpringArm/Camera
+@onready var _yaw: Node3D = $CameraYaw
+@onready var _pitch: Node3D = $CameraYaw/CameraPitch
+@onready var _model: Node3D = $Model
+@onready var _collision: CollisionShape3D = $Collision
+
+
+func _ready() -> void:
+	($CameraYaw/CameraPitch/SpringArm as SpringArm3D).add_excluded_object(get_rid())
+	set_active(false)
+
+
+func set_active(active: bool) -> void:
+	state = State.IDLE if active else State.INACTIVE
+	visible = active
+	_collision.disabled = not active
+	set_physics_process(active)
+	set_process_unhandled_input(active)
+	velocity = Vector3.ZERO
+	move_input = Vector2.ZERO
+
+
+## Coloca al personaje con los pies en ground, mirando hacia yaw.
+func place(ground: Vector3, yaw: float) -> void:
+	global_position = ground + Vector3.UP * 0.05
+	velocity = Vector3.ZERO
+	set_view(yaw, -0.45)
+	_model.rotation.y = yaw
+
+
+func set_view(yaw: float, pitch: float) -> void:
+	_yaw.rotation.y = yaw
+	_pitch.rotation.x = clampf(pitch, MIN_PITCH, MAX_PITCH)
+
+
+func get_view_yaw() -> float:
+	return _yaw.rotation.y
+
+
+func get_shape() -> Shape3D:
+	return _collision.shape
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var motion: InputEventMouseMotion = event
+		set_view(_yaw.rotation.y - motion.relative.x * MOUSE_SENSITIVITY,
+				_pitch.rotation.x - motion.relative.y * MOUSE_SENSITIVITY)
+
+
+func _physics_process(delta: float) -> void:
+	var input: Vector2 = Vector2.ZERO if using_tool else move_input.limit_length()
+	var direction: Vector3 = _yaw.global_basis * Vector3(input.x, 0.0, input.y)
+	var target: Vector3 = direction * (run_speed if running else walk_speed)
+	var horizontal: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
+	velocity = Vector3(horizontal.x, velocity.y, horizontal.z)
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	move_and_slide()
+	_stay_above_terrain()
+	_update_state(input)
+	var facing: float = _yaw.rotation.y if using_tool else atan2(-direction.x, -direction.z)
+	if using_tool or direction.length() > 0.1:
+		_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-TURN_SPEED * delta))
+
+
+## El terreno puede subir bajo los pies al depositar material.
+func _stay_above_terrain() -> void:
+	if terrain == null:
+		return
+	var surface: SurfaceSample = terrain.get_surface_sample(global_position)
+	if surface != null and global_position.y < surface.height - 0.05:
+		global_position.y = surface.height
+		velocity.y = 0.0
+
+
+func _update_state(input: Vector2) -> void:
+	if using_tool:
+		state = State.USING_TOOL
+	elif input.length() < 0.1:
+		state = State.IDLE
+	else:
+		state = State.RUNNING if running else State.WALKING
