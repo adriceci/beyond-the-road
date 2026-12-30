@@ -132,6 +132,27 @@ func read_columns_in_radius(center: Vector2, radius: float) -> Array[TerrainColu
 	return result
 
 
+## Copias editables de las muestras cargadas dentro de un rectángulo girado. forward
+## tiene longitud 1; half_size es la mitad del ancho (x) y del largo (y).
+func read_columns_in_box(center: Vector2, forward: Vector2,
+		half_size: Vector2) -> Array[TerrainColumn]:
+	var result: Array[TerrainColumn] = []
+	var side := Vector2(-forward.y, forward.x)
+	var extent: Vector2 = side.abs() * half_size.x + forward.abs() * half_size.y
+	var first := Vector2i(world_to_grid(center - extent).ceil())
+	var last := Vector2i(world_to_grid(center + extent).floor())
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var grid := Vector2i(x, z)
+			var offset: Vector2 = grid_to_world(grid) - center
+			if absf(offset.dot(side)) >= half_size.x or absf(offset.dot(forward)) >= half_size.y:
+				continue
+			var column: TerrainColumn = read_column(grid)
+			if column != null:
+				result.append(column)
+	return result
+
+
 ## Valida la mutación completa antes de escribir nada. Si se rechaza, el terreno
 ## queda intacto.
 func apply_mutation(mutation: TerrainMutation) -> MutationResult:
@@ -155,7 +176,11 @@ func apply_mutation(mutation: TerrainMutation) -> MutationResult:
 
 	var region := Rect2i(mutation.columns[0].grid, Vector2i.ONE)
 	for column: TerrainColumn in mutation.columns:
-		for data: TerrainChunkData in _find_holders(column.grid):
+		if _is_on_border(column.grid):
+			for data: TerrainChunkData in _find_holders(column.grid):
+				data.write_column(_get_index(data, column.grid), column)
+		else:
+			var data: TerrainChunkData = _find_owner(column.grid)
 			data.write_column(_get_index(data, column.grid), column)
 		region = region.merge(Rect2i(column.grid, Vector2i.ONE))
 	_mark_dirty(region)
@@ -209,8 +234,18 @@ func _get_index(data: TerrainChunkData, grid: Vector2i) -> int:
 
 ## Chunk cargado que cuenta la masa de la muestra: el de coordenada mayor.
 func _find_owner(grid: Vector2i) -> TerrainChunkData:
+	# Caso habitual, sin crear listas: el chunk de coordenada mayor está cargado.
+	var id := Vector2i((Vector2(grid) / (_resolution - 1)).floor())
+	if _chunks.has(id):
+		return _chunks[id]
+	if not _is_on_border(grid):
+		return null
 	var holders: Array[TerrainChunkData] = _find_holders(grid)
 	return null if holders.is_empty() else holders[0]
+
+
+func _is_on_border(grid: Vector2i) -> bool:
+	return grid.x % (_resolution - 1) == 0 or grid.y % (_resolution - 1) == 0
 
 
 ## Chunks cargados que contienen la muestra, el de coordenada mayor primero.

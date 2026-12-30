@@ -19,14 +19,14 @@ El efecto depende de la distancia recorrida, no del tiempo: ir despacio no hunde
 
 | Separación | Intervalo | Mediana por actualización | Peor | Total por segundo de juego | Surco |
 |---|---|---|---|---|---|
-| 0,25 m | 1 tick | 1,57 ms | 2,60 ms | 101,5 ms | 64 mm |
-| 0,25 m | 3 ticks | 1,57 ms | 3,02 ms | 33,7 ms | 64 mm |
-| 0,25 m | 6 ticks | 2,10 ms | 3,27 ms | 21,6 ms | 62 mm |
-| 0,25 m | 12 ticks | 2,71 ms | 3,92 ms | 13,8 ms | 64 mm |
-| 0,125 m | 1 tick | 3,33 ms | 10,49 ms | 208,0 ms | 82 mm |
-| 0,125 m | 3 ticks | 3,42 ms | 5,43 ms | 70,4 ms | 82 mm |
-| 0,125 m | 6 ticks | 5,35 ms | 7,56 ms | 53,9 ms | 82 mm |
-| 0,125 m | 12 ticks | 7,20 ms | 9,90 ms | 36,4 ms | 82 mm |
+| 0,25 m | 1 tick | 1,33 ms | 2,45 ms | 86,3 ms | 64 mm |
+| 0,25 m | 3 ticks | 1,34 ms | 2,59 ms | 29,6 ms | 64 mm |
+| 0,25 m | 6 ticks | 1,72 ms | 2,73 ms | 18,1 ms | 62 mm |
+| 0,25 m | 12 ticks | 2,19 ms | 3,40 ms | 11,7 ms | 64 mm |
+| 0,125 m | 1 tick | 2,35 ms | 3,97 ms | 149,2 ms | 82 mm |
+| 0,125 m | 3 ticks | 2,51 ms | 4,17 ms | 52,4 ms | 82 mm |
+| 0,125 m | 6 ticks | 3,58 ms | 5,08 ms | 36,1 ms | 82 mm |
+| 0,125 m | 12 ticks | 5,01 ms | 6,89 ms | 25,4 ms | 82 mm |
 
 **Decisión:** agrupar cada 3 ticks (20 veces por segundo). Da el mismo surco con un tercio del coste total. Intervalos mayores concentran más trabajo en un solo frame.
 

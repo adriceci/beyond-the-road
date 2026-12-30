@@ -6,6 +6,7 @@ extends SceneTree
 ## Con --fixed-fps la física avanza sin esperar al reloj y las pruebas acaban antes.
 ## Para ejecutar solo algunos archivos, añade al final "--" y parte de su nombre:
 ##   ... --script res://tests/run_tests.gd -- materials wheel
+## Con "archivo:prueba" se ejecuta solo esa prueba. "-- --list" las enumera.
 
 const FOLDERS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 
@@ -28,10 +29,23 @@ func _run() -> void:
 
 func _is_selected(file: String) -> bool:
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	if filters.is_empty() or filters[0] == "--list":
+		return true
 	for filter: String in filters:
-		if file.contains(filter):
+		if file.contains(filter.get_slice(":", 0)):
 			return true
-	return filters.is_empty()
+	return false
+
+
+func _is_method_selected(file: String, method_name: String) -> bool:
+	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	if filters.is_empty():
+		return true
+	for filter: String in filters:
+		if file.contains(filter.get_slice(":", 0)) \
+				and (not filter.contains(":") or method_name == filter.get_slice(":", 1)):
+			return true
+	return false
 
 
 func _run_file(path: String) -> void:
@@ -43,6 +57,12 @@ func _run_file(path: String) -> void:
 	for method: Dictionary in script.get_script_method_list():
 		var method_name: String = method["name"]
 		if not method_name.begins_with("test_"):
+			continue
+		if OS.get_cmdline_user_args().has("--list"):
+			print("LIST %s:%s" % [path.get_file().get_basename(), method_name])
+			_total += 1
+			continue
+		if not _is_method_selected(path.get_file(), method_name):
 			continue
 		var test: TestCase = script.new()
 		test.tree = self

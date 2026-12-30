@@ -150,7 +150,7 @@ func apply_wheel(contact: WheelContact) -> MutationResult:
 	var rim_weights := PackedFloat64Array()
 	var rim_total: float = 0.0
 	var rim_height: float = 0.0
-	for column: TerrainColumn in _terrain.read_columns_in_radius(contact.center, reach.length()):
+	for column: TerrainColumn in _terrain.read_columns_in_box(contact.center, contact.forward, reach):
 		var offset: Vector2 = _terrain.grid_to_world(column.grid) - contact.center
 		var across: float = absf(offset.dot(side))
 		var along: float = _get_coverage(absf(offset.dot(contact.forward)), half_length, spacing)

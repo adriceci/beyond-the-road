@@ -105,7 +105,18 @@ func write_column(index: int, column: TerrainColumn) -> void:
 	heights[index] = column.get_height()
 
 
-## Recalcula todas las alturas, por ejemplo después de cargar una partida.
-func rebuild_heights(palette: MaterialPalette) -> void:
+## Comprueba todas las muestras y recalcula sus alturas, por ejemplo al cargar una
+## partida. Devuelve false si alguna no es válida.
+func rebuild_heights(palette: MaterialPalette) -> bool:
+	var materials: Dictionary[int, MaterialDefinition] = {}
+	for definition: MaterialDefinition in palette.materials:
+		materials[definition.material_id] = definition
 	for i: int in heights.size():
-		heights[i] = read_column(i, palette.find(material_ids[i])).get_height()
+		var material: MaterialDefinition = materials.get(material_ids[i])
+		if material == null:
+			return false
+		var column: TerrainColumn = read_column(i, material)
+		if not column.is_valid():
+			return false
+		heights[i] = column.get_height()
+	return true

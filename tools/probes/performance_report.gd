@@ -1,0 +1,153 @@
+extends SceneTree
+## Mide los apartados 17.2 y 18 de la especificación en la escena real y los muestra
+## como Markdown. Debe ejecutarse con ventana y sin nada pesado en segundo plano.
+##
+## Uso: godot --disable-vsync --path . --script res://tools/probes/performance_report.gd
+
+const SCENE_PATH: String = "res://scenes/spike/terrain_spike.tscn"
+const DRIVE_SECONDS: float = 4.0
+
+var _session: SpikeSession
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	var memory_before: int = OS.get_static_memory_usage()
+	var start: int = Time.get_ticks_usec()
+	_session = (load(SCENE_PATH) as PackedScene).instantiate()
+	root.add_child(_session)
+	await process_frame
+	var load_ms: float = (Time.get_ticks_usec() - start) / 1000.0
+	await create_timer(1.5).timeout
+
+	_print_environment()
+	print("\n| Medida | Mediana | Percentil 95 | Peor |\n|---|---|---|---|")
+	var idle: Array[float] = await _measure_frames(false)
+	var driving: Array[float] = await _measure_frames(true)
+	_print_row("Frame con el vehículo parado", idle)
+	_print_row("Frame deformando el terreno", driving)
+	_print_row("Actualización completa por las ruedas", _total_ms)
+	_print_row("Cálculo de las ruedas, por actualización", _apply_ms)
+	_print_row("Malla, por actualización", _mesh_ms)
+	_print_row("Colisión, por actualización", _collision_ms)
+	await _measure_tool()
+	_measure_saves()
+
+	var terrain: TerrainWorld = _session.terrain
+	var data: TerrainChunkData = terrain.service.get_chunk_data(Vector2i.ZERO)
+	var samples: int = data.heights.size()
+	var bytes: int = samples * (4 * 5 + 8 * 2)
+	print("\n| Dato | Valor |\n|---|---|")
+	print("| Actualizaciones por segundo al conducir | %.0f |" % (_apply_ms.size() / DRIVE_SECONDS))
+	print("| Chunks | %d de %.0f m, %d x %d muestras |" % [
+		terrain.chunk_ids.size(), data.get_size(), data.resolution, data.resolution])
+	print("| Vértices y triángulos por chunk | %d y %d |" % [samples, (data.resolution - 1) ** 2 * 2])
+	print("| Datos canónicos por chunk | %.2f MB |" % (bytes / 1048576.0))
+	print("| Textura de estado por chunk | %.2f MB |" % ((data.resolution + 2) ** 2 * 16 / 1048576.0))
+	print("| Memoria de la escena completa | %.0f MB |" % (
+			(OS.get_static_memory_usage() - memory_before) / 1048576.0))
+	print("| Carga inicial de la escena | %.0f ms |" % load_ms)
+	print("| Tamaño de la partida | %.2f MB |" % _save_megabytes)
+	quit()
+
+
+var _total_ms: Array[float] = []
+var _apply_ms: Array[float] = []
+var _mesh_ms: Array[float] = []
+var _collision_ms: Array[float] = []
+var _save_megabytes: float = 0.0
+
+
+func _measure_frames(drive: bool) -> Array[float]:
+	var frames: Array[float] = []
+	var refreshes: int = _session.terrain.refresh_count
+	var end: int = Time.get_ticks_msec() + int(DRIVE_SECONDS * 1000.0)
+	if drive:
+		Input.action_press("move_forward")
+		Input.action_press("move_left", 0.35)
+	var last: int = Time.get_ticks_usec()
+	while Time.get_ticks_msec() < end:
+		await process_frame
+		var now: int = Time.get_ticks_usec()
+		frames.append((now - last) / 1000.0)
+		last = now
+		if drive and _session.terrain.refresh_count != refreshes:
+			refreshes = _session.terrain.refresh_count
+			_apply_ms.append(_session.wheel_deformation.last_apply_ms)
+			var mesh: float = 0.0
+			var collision: float = 0.0
+			for id: Vector2i in _session.terrain.last_refresh_ids:
+				mesh += _session.terrain.get_chunk(id).last_mesh_ms
+				collision += _session.terrain.get_chunk(id).last_collision_ms
+			_mesh_ms.append(mesh)
+			_collision_ms.append(collision)
+			_total_ms.append(_apply_ms[-1] + mesh + collision)
+	Input.action_release("move_forward")
+	Input.action_release("move_left")
+	return frames
+
+
+## Desde que se pide la operación hasta que un rayo choca con la forma nueva.
+func _measure_tool() -> void:
+	var inside: Array[float] = []
+	var corner: Array[float] = []
+	var pack: MaterialInventory = _session.pack
+	for i: int in 60:
+		var on_corner: bool = i % 4 >= 2
+		var center: Vector2 = Vector2(8, -8) if on_corner else Vector2(5, 3)
+		var start: int = Time.get_ticks_usec()
+		var result: MutationResult
+		if i % 2 == 0:
+			result = _session.terrain.materials.extract(center, 0.5, 20.0, pack)
+		else:
+			result = _session.terrain.materials.deposit(center, 0.5, 20.0, 1, pack)
+		_session.terrain.refresh()
+		_session.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+				Vector3(center.x, 10.0, center.y), Vector3(center.x, -10.0, center.y), 1))
+		var elapsed: float = (Time.get_ticks_usec() - start) / 1000.0
+		assert(result.ok)
+		(corner if on_corner else inside).append(elapsed)
+		await physics_frame
+	_print_row("Pala: de la orden a la colisión efectiva", inside)
+	_print_row("Lo mismo en la esquina de cuatro chunks", corner)
+
+
+func _measure_saves() -> void:
+	var save_ms: Array[float] = []
+	var load_ms: Array[float] = []
+	var slot: String = "benchmark_%d" % OS.get_process_id()
+	for i: int in 5:
+		var start: int = Time.get_ticks_usec()
+		_session.save_game(slot)
+		var middle: int = Time.get_ticks_usec()
+		_session.load_game(slot)
+		save_ms.append((middle - start) / 1000.0)
+		load_ms.append((Time.get_ticks_usec() - middle) / 1000.0)
+	_print_row("Guardar los %d chunks" % _session.terrain.chunk_ids.size(), save_ms)
+	_print_row("Cargar los %d chunks" % _session.terrain.chunk_ids.size(), load_ms)
+	var path: String = _session.saves.get_path(slot)
+	_save_megabytes = FileAccess.get_file_as_bytes(path).size() / 1048576.0
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(_session.saves.get_backup_path(slot))
+
+
+func _print_row(title: String, values: Array[float]) -> void:
+	values.sort()
+	print("| %s | %.2f ms | %.2f ms | %.2f ms |" % [title, values[values.size() / 2],
+		values[int(values.size() * 0.95)], values[-1]])
+
+
+func _print_environment() -> void:
+	print("\n| Entorno | Valor |\n|---|---|")
+	print("| Motor | %s |" % Engine.get_version_info()["string"])
+	print("| Compilación | %s |" % ("depuración" if OS.is_debug_build() else "exportación"))
+	print("| CPU | %s |" % OS.get_processor_name().strip_edges())
+	print("| GPU | %s |" % RenderingServer.get_video_adapter_name())
+	print("| Sistema | %s %s |" % [OS.get_name(), OS.get_version()])
+	print("| Renderer | %s |" % RenderingServer.get_current_rendering_method())
+	print("| Física | %s a %d Hz |" % [
+		ProjectSettings.get_setting("physics/3d/physics_engine"), Engine.physics_ticks_per_second])
+	print("| Resolución | %d x %d |" % [root.size.x, root.size.y])

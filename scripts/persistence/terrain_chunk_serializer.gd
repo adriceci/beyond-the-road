@@ -47,9 +47,4 @@ static func from_dictionary(source: Dictionary, palette: MaterialPalette) -> Ter
 			or data.loose_mass.size() != count or data.compaction.size() != count \
 			or data.moisture.size() != count or data.material_ids.size() != count:
 		return null
-	for i: int in count:
-		var material: MaterialDefinition = palette.find(data.material_ids[i])
-		if material == null or not data.read_column(i, material).is_valid():
-			return null
-	data.rebuild_heights(palette)
-	return data
+	return data if data.rebuild_heights(palette) else null

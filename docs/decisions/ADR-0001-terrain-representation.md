@@ -1,8 +1,14 @@
 # ADR-0001 — Representación del terreno
 
-**Estado:** Propuesta, en evaluación. La decisión se toma al terminar el spike.  
+**Estado:** Recomendada al terminar el spike, pendiente de evaluación manual.  
 **Fecha:** 30-12-2026  
 **Relacionado con:** HYP-001 a HYP-004 de la [especificación](../technical-spike-01.md)
+
+## Decisión recomendada
+
+`HeightMapShape3D` por chunk con Jolt para la colisión, y una malla plana desplazada en la GPU para la vista. Las dos salen de los mismos datos canónicos. Tamaño y resolución: [ADR-0003](ADR-0003-chunking.md).
+
+El resto del documento conserva los resultados en el orden en que se obtuvieron.
 
 ## Contexto
 
@@ -78,13 +84,10 @@ A 0,25 m, malla y colisión pasan de 10,7 ms a 0,87 ms. A 0,125 m compensa usar 
 
 Contrapartida: la malla que conoce la CPU es plana. Las pruebas reconstruyen los triángulos con la misma textura que lee la GPU; el resultado del shader se comprobó en pantalla.
 
-## Pendiente para decidir
+## Preguntas resueltas
 
-- [x] Coincidencia entre malla, consulta y colisión (Fase 1)
-- [x] Reducir el coste de la malla visual (Fase 2)
-- [x] Vehículo sobre terreno que cambia a mano (Fase 2)
-- [x] Vehículo que cambia el terreno al rodar (Fase 4, ver ADR-0006)
-- [ ] Resolución: comparar 0,25 m y 0,125 m con un surco del ancho de un neumático
-- [x] Coste completo de mutación, malla y colisión (Fase 2)
-- [ ] Borde entre dos chunks (Fase 7)
-- [ ] Comparación con la opción B si A falla
+- Malla, consulta y colisión coinciden (Fase 1) y siguen coincidiendo tras excavar, rellenar y rodar.
+- El vehículo reacciona al terreno que cambia y lo cambia al rodar (Fases 2 y 4).
+- Resolución elegida: 0,125 m, con chunks de 16 m (Fase 7).
+- El borde entre chunks no deja grietas ni escalones (Fase 7).
+- La opción B no se ha probado, porque la A cumple. Sigue siendo la alternativa si aparece un problema.

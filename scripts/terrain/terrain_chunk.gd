@@ -5,6 +5,10 @@ extends Node3D
 ## Margen vertical de la caja de recorte sobre la altura máxima inicial.
 const AABB_HEADROOM: float = 5.0
 
+## Duración de la última actualización de cada parte, en ms.
+var last_mesh_ms: float = 0.0
+var last_collision_ms: float = 0.0
+
 var _surface: TerrainSurfaceTexture
 var _collision: TerrainCollisionBuilder
 var _material: MaterialDefinition
@@ -40,12 +44,17 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, material: MaterialDefin
 ## Actualiza malla y colisión desde el mismo estado. region está en muestras
 ## globales y puede salirse una muestra del chunk.
 func refresh(terrain: TerrainService, data: TerrainChunkData, region: Rect2i) -> void:
+	var start: int = Time.get_ticks_usec()
 	_surface.update(terrain, data, _material, region)
+	last_mesh_ms = (Time.get_ticks_usec() - start) / 1000.0
+	last_collision_ms = 0.0
 	var inner: Rect2i = terrain.get_chunk_grid_rect(data.chunk_id)
 	var local: Rect2i = region.intersection(inner)
 	if local.has_area():
+		start = Time.get_ticks_usec()
 		local.position -= inner.position
 		_collision.update(data, local)
+		last_collision_ms = (Time.get_ticks_usec() - start) / 1000.0
 
 
 ## Altura con la que se dibuja una muestra local.

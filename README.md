@@ -4,6 +4,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 
 - [Diseño del juego (GDD)](docs/GDD.md)
 - [Especificación del spike](docs/technical-spike-01.md)
+- [Informe de salida del spike](docs/spike-01-report.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
@@ -17,9 +18,9 @@ Juego de exploración todoterreno con terreno deformable y persistente. Ahora mi
 | 4 | Deformación por rueda | Hecha |
 | 5 | Personaje y herramientas | Hecha |
 | 6 | Guardado y carga | Hecha |
-| 7 | Chunks y medición | Pendiente |
+| 7 | Chunks y medición | Hecha, pendiente de evaluación manual |
 
-La escena muestra un terreno de 32 × 32 m con una franja de barro y un vehículo de prueba del que se puede bajar.
+La escena muestra un terreno de 48 × 48 m con una franja de barro y un vehículo de prueba del que se puede bajar.
 
 Al conducir:
 
@@ -57,7 +58,7 @@ En modo de observación:
 
 En cualquier modo, F5 guarda la partida y F9 la carga.
 
-La forma del terreno (pendiente, ondulación, ancho del barro) y su resolución se cambian en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
+La forma del terreno (pendiente, ondulación, ancho y humedad del barro) se cambia en el nodo `Terrain` de `scenes/spike/terrain_spike.tscn`.
 
 ## Versión fijada
 
@@ -86,11 +87,15 @@ godot --headless --path . --import
 godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
 ```
 
+Para ejecutar solo una parte, añade `-- materials` (parte del nombre del archivo) al final.
+
 Para repetir las mediciones de rendimiento:
 
 ```powershell
 godot --headless --path . --script res://tools/probes/heightmap_probe.gd
 godot --headless --path . --script res://tools/probes/terrain_build_probe.gd
+godot --headless --fixed-fps 60 --path . --script res://tools/probes/wheel_interval_probe.gd
+godot --disable-vsync --path . --script res://tools/probes/performance_report.gd
 ```
 
 ## Carpetas

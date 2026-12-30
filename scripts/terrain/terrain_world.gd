@@ -18,6 +18,8 @@ var materials: MaterialService
 
 ## Duración de la última actualización de malla y colisión, en ms.
 var last_refresh_ms: float = 0.0
+## Chunks actualizados la última vez.
+var last_refresh_ids: Array[Vector2i] = []
 var refresh_count: int = 0
 
 var _chunks: Dictionary[Vector2i, TerrainChunk] = {}
@@ -46,6 +48,7 @@ func refresh() -> void:
 		return
 	var start: int = Time.get_ticks_usec()
 	var regions: Dictionary[Vector2i, Rect2i] = service.take_dirty_regions()
+	last_refresh_ids = regions.keys()
 	for id: Vector2i in regions:
 		_chunks[id].refresh(service, service.get_chunk_data(id), regions[id])
 	last_refresh_ms = (Time.get_ticks_usec() - start) / 1000.0
