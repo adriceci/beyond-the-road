@@ -55,6 +55,9 @@ var saves := SaveGameService.new()
 var contracts := ContractBook.new()
 
 ## Modo al que se vuelve al dejar de observar.
+## Repuestos y reparaciones en el campo.
+var repairs: Repairs
+
 var _previous_mode: Mode = Mode.DRIVING
 ## Hilo que escribe la partida, o null.
 var _save_thread: Thread
@@ -103,6 +106,8 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	tools.winch = winch
+	repairs = Repairs.new(vehicle.condition)
+	vehicle.condition.fault_appeared.connect(hud.show_message)
 	winch.message_changed.connect(hud.show_message)
 	tools.toolbox.changed.connect(_show_winch)
 	_show_winch()
@@ -147,7 +152,7 @@ func _exit_tree() -> void:
 		get_tree().paused = false
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	winch.reeling = winch.is_attached() and mode != Mode.OBSERVING and Input.is_action_pressed("winch")
 	match mode:
 		Mode.DRIVING:
@@ -159,6 +164,7 @@ func _physics_process(_delta: float) -> void:
 					"move_left", "move_right", "move_forward", "move_back")
 			vehicle.brake = 0.0 if vehicle.towed else 1.0
 			player.running = Input.is_action_pressed("run")
+			_update_repair(delta)
 			_update_tool_button()
 			if player.move_input != Vector2.ZERO or player.velocity.y > 0.5 or tools.is_using() or carrier.is_holding():
 				# Quien tiene prisa no espera a cerrar la puerta.
@@ -238,6 +244,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_walking_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_tool"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("repair"):
+		_start_repair()
 	elif event.is_action_pressed("jump"):
 		player.jump()
 	elif event.is_action_pressed("load_cargo"):
@@ -267,6 +275,7 @@ func set_mode(value: Mode) -> void:
 	if value == Mode.OBSERVING and mode != Mode.OBSERVING:
 		_previous_mode = mode
 	mode = value
+	repairs.cancel()
 	carrier.release()
 	vehicle.throttle = 0.0
 	vehicle.steering = 0.0
@@ -353,6 +362,53 @@ func get_near_bench() -> Place:
 				or distance < _flatten(feet).distance_to(_flatten(vehicle.global_position))):
 			return place
 	return null
+
+
+func can_repair() -> bool:
+	return mode == Mode.WALKING and is_near_vehicle() and can_exit_vehicle() and not tools.is_using() \
+			and not carrier.is_holding() and not tools.hands.is_holding()
+
+
+func _start_repair() -> void:
+	if not can_repair():
+		hud.show_message("Acércate al vehículo parado y con las manos libres para repararlo")
+		return
+	var problem: String = repairs.start()
+	hud.show_message(problem)
+	if problem.is_empty():
+		player.animator.gesture(&"cargo_load", vehicle.global_position)
+
+
+## Hay que mantener la tecla y quedarse junto al vehículo.
+func _update_repair(delta: float) -> void:
+	if not repairs.is_working():
+		return
+	if not Input.is_action_pressed("repair") or not can_repair() or player.move_input != Vector2.ZERO:
+		repairs.cancel()
+		return
+	var done: String = repairs.advance(delta)
+	if not done.is_empty():
+		hud.show_message(done)
+
+
+## El taller repara el vehículo si está en la zona de la cabaña.
+func is_vehicle_at_garage() -> bool:
+	var place: Place = get_near_bench()
+	return place != null and place.is_in_zone(vehicle.global_position)
+
+
+func buy_repair(part: VehicleCondition.Part) -> bool:
+	var price: int = vehicle.condition.get_price(part)
+	if not is_vehicle_at_garage() or price <= 0 or not contracts.spend(price):
+		return false
+	vehicle.condition.set_health(part, 1.0)
+	return true
+
+
+func buy_kit(kit: Repairs.Kit) -> bool:
+	if get_near_bench() == null or contracts.money < Repairs.PRICES[kit] or not repairs.add(kit):
+		return false
+	return contracts.spend(Repairs.PRICES[kit])
 
 
 ## Compra una herramienta del taller y la pone en el primer hueco libre.
@@ -741,6 +797,7 @@ func _open_menu() -> void:
 func rescue_vehicle() -> void:
 	respawn_vehicle()
 	if contract_list.is_empty():
+		vehicle.condition.repair_all()
 		return
 	contracts.spend(mini(RESCUE_COST, contracts.money))
 	hud.show_message("La grúa ha dejado el vehículo en la cabaña")

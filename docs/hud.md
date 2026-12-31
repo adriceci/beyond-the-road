@@ -44,6 +44,8 @@ En el valle las herramientas se compran en el taller de la cabaña, donde tambi�
 
 Mientras hay un cable enganchado se ven sus dos teclas, V y X, también al volante.
 
+Las averías solo aparecen cuando ya se notan: bajo la adherencia, al volante, y como acción «Reparar» (H), a pie junto al vehículo.
+
 ## Dónde se cambia
 
 | Qué | Dónde |

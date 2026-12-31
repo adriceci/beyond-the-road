@@ -13,3 +13,7 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 7 | ¿Son buenos los precios (de 80 a 600 €)? | Sí para empezar: con los dos primeros encargos ya se compran dos o tres. Se ajustan después de jugar | `nightwork-fase-e` |
 | 8 | ¿El rescate con R se paga? | Sí: 80 €, con confirmación y nunca más de lo que se tenga. En la fase D se dijo que R desaparecería, pero sin él una partida podría quedar bloqueada | `nightwork-fase-e` |
 | 9 | ¿El taller va en un banco de trabajo al aire libre junto a la cabaña? | Sí. Un garaje con interior sería mucho más trabajo y no cambia lo que se hace en él | `nightwork-fase-e` |
+| 10 | ¿Los kits se gastan y hay que comprarlos (40 y 80 €)? | Sí. Se empieza con uno de neumáticos para que el primer pinchazo no arruine el viaje | `nightwork-fase-f` |
+| 11 | ¿Alguna avería debe dejar el vehículo inmóvil? | No. Siempre vuelve a casa sin carga, más despacio. Lo contrario solo obligaría a pagar el rescate | `nightwork-fase-f` |
+| 12 | ¿Se ve el daño en la carrocería? | No de momento: hacen falta modelos abollados. El GDD ya lo deja para más adelante | `nightwork-fase-f` |
+| 13 | ¿Entran combustible, gato y compresor en esta versión? | No. Añaden gestión sin mejorar todavía lo que hace especial al juego, que es el terreno | `nightwork-fase-f` |

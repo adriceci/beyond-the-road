@@ -34,6 +34,7 @@ var _rows: Array[LoadRow] = []
 @onready var _drive: PanelContainer = %Drive
 @onready var _speed: Label = %Speed
 @onready var _grip: Label = %Grip
+@onready var _faults: Label = %Faults
 @onready var _gauge: WheelGauge = %WheelGauge
 @onready var _ring: WorkRing = %WorkRing
 @onready var _hint: HBoxContainer = %Hint
@@ -131,8 +132,24 @@ func _update_drive(delta: float) -> void:
 	_grip.text = WheelGauge.NAMES[worst]
 	if session.vehicle.wheels.any(func(wheel: VehicleWheel) -> bool: return wheel.is_in_water()):
 		_grip.text = "En agua · " + _grip.text
+	_update_faults()
 	# Algo más claro que el de las ruedas, para que se lea sobre el panel.
 	_grip.add_theme_color_override("font_color", WheelGauge.get_color(worst).lightened(0.15))
+
+
+## Solo se ven las averías que ya se notan.
+func _update_faults() -> void:
+	var lines := PackedStringArray()
+	var worst: VehicleCondition.Severity = VehicleCondition.Severity.NONE
+	for part: int in VehicleCondition.Part.values():
+		var text: String = session.vehicle.condition.describe(part as VehicleCondition.Part)
+		if not text.is_empty():
+			lines.append(text)
+			worst = maxi(worst, session.vehicle.condition.get_severity(part as VehicleCondition.Part)) as VehicleCondition.Severity
+	_faults.visible = not lines.is_empty()
+	_faults.text = "\n".join(lines)
+	_faults.add_theme_color_override("font_color", (HudStyle.DANGER if worst == VehicleCondition.Severity.DANGER
+			else HudStyle.WARNING).lightened(0.15))
 
 
 func _update_tool() -> void:
@@ -147,7 +164,8 @@ func _update_tool() -> void:
 		_tool_name.text = "Enganchar el cable"
 	elif tools.current.action == ToolDefinition.Action.PLANKS:
 		_tool_name.text = "Poner una plancha" if tools.aimed_plank == null else "Recoger la plancha"
-	_ring.progress = tools.progress if tools.is_using() else -1.0
+	_ring.progress = session.repairs.progress if session.repairs.is_working() \
+			else tools.progress if tools.is_using() else -1.0
 	_detail.text = _get_detail()
 	_detail.visible = not _detail.text.is_empty()
 
@@ -230,6 +248,10 @@ func _get_actions() -> Array[PackedStringArray]:
 			if session.pack.get_free_capacity() > 0.0:
 				rows.append(PackedStringArray(["Coger del vehículo", "unload_cargo"]))
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
+		var fault: int = session.repairs.find_fault()
+		if fault >= 0 and session.can_repair():
+			rows.append(PackedStringArray(["Reparar: %s" % session.vehicle.condition.describe(
+					fault as VehicleCondition.Part).to_lower(), "repair"]))
 		if session.get_near_board() == null and session.get_near_bench() == null:
 			rows.append(PackedStringArray(["Subir", "interact"]))
 	if session.get_near_board() != null:

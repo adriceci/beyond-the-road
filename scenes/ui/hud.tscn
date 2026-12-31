@@ -9,6 +9,9 @@
 [ext_resource type="Script" path="res://scripts/ui/destination_mark.gd" id="7_mark"]
 [ext_resource type="Script" path="res://scripts/ui/money_view.gd" id="8_money"]
 
+[sub_resource type="StyleBoxEmpty" id="FaultsBox"]
+content_margin_top = 12.0
+
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
@@ -250,3 +253,11 @@ theme_type_variation = &"Heading"
 text = "Firme"
 horizontal_alignment = 2
 vertical_alignment = 2
+
+[node name="Faults" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"Strong"
+theme_override_styles/normal = SubResource("FaultsBox")
+horizontal_alignment = 2

@@ -14,7 +14,7 @@ func test_e01_buy_a_tool() -> void:
 	check(_texts().has("Abrir el taller"), "%s" % _texts())
 	await _tap("interact")
 	check(_session.garage.visible and tree.paused and not _session.hud.visible, "se abre y detiene el juego")
-	check(_session.garage.get_node("%Rows").get_child_count() == 9, "nueve herramientas")
+	check(_session.garage.get_node("%Rows").get_child_count() == 12, "nueve herramientas, el vehículo y dos repuestos")
 	var compactor: ToolDefinition = _find("compactor")
 	await _press("compactor")
 	check(_buttons().is_empty(), "sin dinero no hay botón: %s" % _buttons())

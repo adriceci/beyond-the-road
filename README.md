@@ -10,6 +10,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase C del MVP: talar y despejar](docs/mvp-phase-c-clearing.md) y su [informe](docs/phase-c-report.md)
 - [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) y su [informe](docs/phase-d-report.md)
 - [Fase E del MVP: taller y recuperación](docs/mvp-phase-e-garage.md)
+- [Fase F del MVP: averías y reparación](docs/mvp-phase-f-repair.md)
 - [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
@@ -26,6 +27,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
 | MVP, fase D | Región con camino, encargos y entregas | Terminada. Falta tu evaluación manual |
 | MVP, fase E | Taller, cabrestante, planchas y rescate | Terminada. Falta tu evaluación manual |
+| MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
@@ -75,6 +77,7 @@ A pie:
 | Planchas | Pone una plancha en el suelo o recoge la señalada |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también se empuja andando contra él: va hacia donde andas y gira si le das por un extremo |
+| H (mantener) | Reparar el vehículo parado con un kit |
 | Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
 | Q | Elegir qué material depositar o volcar |

@@ -32,6 +32,7 @@ static var game_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"]),
 	PackedStringArray(["Ver contratos", "portfolio"]),
 	PackedStringArray(["Recoger y soltar el cable", "winch", "drag_log"]),
+	PackedStringArray(["Reparar el vehículo (mantener)", "repair"]),
 ]
 static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
 const ROW_HEIGHT: float = 42.0
