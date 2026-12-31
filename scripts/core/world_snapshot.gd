@@ -25,6 +25,9 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"condition": session.vehicle.condition.to_dictionary(),
 		"kits": session.repairs.kits.duplicate(),
 		"body": session.vehicle.dents.to_dictionary(),
+		"drivetrain": session.vehicle.drivetrain.to_dictionary(),
+		"setup": session.vehicle.setup.to_dictionary(),
+		"lights": session.lights.is_on,
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -109,6 +112,9 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		return "Las averías guardadas no son válidas"
 	if not BodyDents.is_valid(state.get("body")):
 		return "La carrocería guardada no es válida"
+	if not Drivetrain.is_valid(state.get("drivetrain")) or not VehicleSetup.is_valid(state.get("setup")) \
+			or not state.get("lights") is bool:
+		return "La preparación del vehículo no es válida"
 	if not Roadside.is_valid(state.get("roadside")):
 		return "Las vallas guardadas no son válidas"
 
@@ -143,6 +149,9 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.repairs.kits = state["kits"].duplicate()
 	session.vehicle.condition.restore(state["condition"])
 	session.vehicle.dents.restore(state["body"])
+	session.vehicle.setup.restore(state["setup"])
+	session.vehicle.drivetrain.restore(state["drivetrain"])
+	session.lights.is_on = state["lights"]
 	var body: TestVehicleController = session.vehicle
 	body.chassis_mass = vehicle["chassis_mass"]
 	body.set_cargo_mass(session.cargo.get_total_mass())
@@ -163,6 +172,6 @@ static func get_digest(state: Dictionary) -> String:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	context.update(var_to_bytes(state["forest"]))
-	for key: String in ["contracts", "tools", "planks", "kits", "roadside", "body"]:
+	for key: String in ["contracts", "tools", "planks", "kits", "roadside", "body", "setup"]:
 		context.update(var_to_bytes(state[key]))
 	return context.finish().hex_encode()

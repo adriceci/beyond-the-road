@@ -229,7 +229,7 @@ show_kits = true
 
 [node name="Drive" type="Control" parent="Screen/Right"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(430, 196)
+custom_minimum_size = Vector2(430, 236)
 layout_mode = 2
 size_flags_horizontal = 8
 mouse_filter = 2
@@ -239,7 +239,7 @@ script = ExtResource("9_dashboard")
 layout_mode = 0
 offset_top = 68.0
 offset_right = 332.0
-offset_bottom = 196.0
+offset_bottom = 236.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("DashBox")
 
@@ -247,9 +247,9 @@ theme_override_styles/panel = SubResource("DashBox")
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 4.0
-offset_top = 76.0
+offset_top = 96.0
 offset_right = 80.0
-offset_bottom = 188.0
+offset_bottom = 208.0
 mouse_filter = 2
 script = ExtResource("5_gauge")
 
@@ -268,9 +268,19 @@ script = ExtResource("90_condition")
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 90.0
-offset_top = 146.0
+offset_top = 137.0
 offset_right = 226.0
-offset_bottom = 174.0
+offset_bottom = 165.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="SystemLamps" type="HBoxContainer" parent="Screen/Right/Drive"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 90.0
+offset_top = 183.0
+offset_right = 226.0
+offset_bottom = 218.0
 mouse_filter = 2
 theme_override_constants/separation = 8
 
@@ -278,7 +288,8 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 234.0
+offset_top = 40.0
 offset_right = 430.0
-offset_bottom = 196.0
+offset_bottom = 236.0
 mouse_filter = 2
 script = ExtResource("10_dial")

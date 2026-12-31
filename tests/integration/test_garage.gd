@@ -14,7 +14,7 @@ func test_e01_buy_a_tool() -> void:
 	check(_texts().has("Abrir el taller"), "%s" % _texts())
 	await _tap("interact")
 	check(_session.garage.visible and tree.paused and not _session.hud.visible, "se abre y detiene el juego")
-	check(_session.garage.get_node("%Rows").get_child_count() == 13, "nueve herramientas, el vehículo, dos repuestos y la venta")
+	check(_session.garage.get_node("%Rows").get_child_count() == 15, "nueve herramientas, el vehículo, las mejoras, tres repuestos y la venta")
 	var compactor: ToolDefinition = _find("compactor")
 	await _press("compactor")
 	check(_buttons().is_empty(), "sin dinero no hay botón: %s" % _buttons())
@@ -124,6 +124,7 @@ func test_sell_materials() -> void:
 	_session.cargo.add(2, 200.0, 0.2)
 	_session.cargo.add(100, 100.0, 0.0)
 	var zone: Vector3 = place.zone.global_position
+	zone.y = _session.terrain.service.get_surface_sample(zone).height
 	_session.vehicle.reset_to(Vector3(0.0, 1.0, -20.0), 0.0)
 	await _wait(5)
 	check(market.get_material_price(2) == 12, "lejos, solo la mochila: %d" % market.get_material_price(2))
@@ -219,3 +220,28 @@ func _tap(action: String) -> void:
 
 func _wait(ticks: int) -> void:
 	await TerrainFixture.wait_ticks(tree, ticks)
+
+
+func test_buy_and_mount_upgrades() -> void:
+	await _open_at_bench()
+	_session.garage.close()
+	var setup: VehicleSetup = _session.vehicle.setup
+	_session.contracts.money = 1000
+	_session.vehicle.reset_to(Vector3(0.0, 0.0, -60.0), 0.0)
+	check(not _session.buy_upgrade("containers"), "con el vehículo lejos, no")
+	var zone: Vector3 = _session.places[0].zone.global_position
+	_session.vehicle.reset_to(zone, 0.0)
+	await _wait(30)
+	_session.garage.open(_session)
+	_session.garage.show_upgrade("containers")
+	check(_session.garage.get_node("%Rows").get_child_count() == VehicleSetup.CATALOG.size() + 1, "todas las mejoras y volver")
+	check(_session.buy_upgrade("containers") and setup.has("containers") and _session.contracts.money == 700, "comprado y puesto")
+	check(is_equal_approx(_session.cargo.capacity_kg, 600.0), "cabe más")
+	_session.cargo.add(2, 580.0, 0.1)
+	check(not _session.unmount_upgrade("containers"), "con la carga puesta no se quita")
+	_session.cargo.remove(2, 300.0)
+	check(_session.unmount_upgrade("containers") and setup.owned.has("containers"), "vacío sí, y se guarda")
+	_session.vehicle.drivetrain.fuel = 10.0
+	check(_session.buy_fuel() and _session.vehicle.drivetrain.fuel > 29.0 and _session.contracts.money < 700, "reposta")
+	_session.garage.close()
+	await _finish()

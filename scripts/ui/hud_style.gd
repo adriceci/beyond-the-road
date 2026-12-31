@@ -10,6 +10,8 @@ const WARNING := Color(0.949, 0.694, 0.204)
 const DANGER := Color(0.91, 0.337, 0.184)
 ## Aviso que no es un problema, como los testigos azules de un coche.
 const INFO := Color(0.44, 0.74, 0.95)
+## Algo encendido a propósito, como las luces.
+const GOOD := Color(0.55, 0.82, 0.45)
 ## Tamaño de la interfaz durante el juego respecto al de los menús.
 const PLAY_SCALE: float = 0.8
 

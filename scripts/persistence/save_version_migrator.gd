@@ -59,6 +59,15 @@ static func migrate(state: Dictionary, version: int) -> String:
 
 ## Versión 16: cada sistema nuevo empieza como en una partida recién creada.
 static func _add_expansion(state: Dictionary) -> void:
+	var kits: Variant = state.get("kits")
+	if kits is PackedInt32Array and kits.size() < Repairs.Kit.size():
+		var more: PackedInt32Array = kits
+		more.resize(Repairs.Kit.size())
+		state["kits"] = more
+	var drivetrain := Drivetrain.new()
+	state["drivetrain"] = drivetrain.to_dictionary()
+	state["setup"] = VehicleSetup.new().to_dictionary()
+	state["lights"] = false
 	state["body"] = {"places": PackedVector3Array(), "pushes": PackedVector3Array()}
 
 

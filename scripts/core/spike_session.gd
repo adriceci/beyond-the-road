@@ -39,6 +39,8 @@ const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8
 ## Lo que cobra la grúa por llevar el vehículo a la cabaña. Nunca más de lo que se tiene.
 const RESCUE_COST: int = 80
+## Combustible que deja la grúa como mínimo, para que nadie se quede sin salida.
+const RESCUE_LITRES: float = 10.0
 ## Cada cuánto se guarda solo, y lo que espera después de algo importante.
 const AUTOSAVE_SECONDS: float = 240.0
 const AUTOSAVE_DELAY: float = 1.0
@@ -100,6 +102,7 @@ var _road_checks: Dictionary[String, RoadCheck] = {}
 @onready var garage: Garage = $Garage
 @onready var winch: Winch = $Winch
 @onready var portfolio: Portfolio = $Portfolio
+@onready var lights: VehicleLights = $TestVehicle/Lights
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
@@ -128,7 +131,9 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	tools.winch = winch
-	repairs = Repairs.new(vehicle.condition)
+	repairs = Repairs.new(vehicle.condition, vehicle.drivetrain)
+	vehicle.drivetrain.warned.connect(hud.show_message)
+	vehicle.setup.changed.connect(_update_capacity)
 	vehicle.condition.fault_appeared.connect(hud.show_message)
 	winch.message_changed.connect(hud.show_message)
 	tools.toolbox.changed.connect(_show_winch)
@@ -272,8 +277,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
 		# Un clic recupera el ratón si se ha soltado al cambiar de ventana.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif mode == Mode.DRIVING:
+		_handle_driving_input(event)
 	elif mode == Mode.WALKING:
 		_handle_walking_input(event)
+
+
+func _handle_driving_input(event: InputEvent) -> void:
+	if event.is_action_pressed("traction"):
+		hud.show_message(vehicle.drivetrain.cycle_drive(vehicle.get_forward_speed()))
+	elif event.is_action_pressed("diff_lock"):
+		hud.show_message(vehicle.drivetrain.toggle_lock())
+	elif event.is_action_pressed("lights"):
+		lights.toggle()
+	elif event.is_action_pressed("tire_pressure"):
+		hud.show_message(vehicle.setup.toggle_air() if can_exit_vehicle() else "Para el vehículo para cambiar la presión")
+	elif event.is_action_pressed("next_tool"):
+		vehicle.gearbox.shift(1)
+	elif event.is_action_pressed("previous_tool"):
+		vehicle.gearbox.shift(-1)
 
 
 func _handle_walking_input(event: InputEvent) -> void:
@@ -281,6 +303,10 @@ func _handle_walking_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("repair"):
 		_start_repair()
+	elif event.is_action_pressed("jack"):
+		toggle_jack()
+	elif event.is_action_pressed("lights"):
+		lights.toggle()
 	elif event.is_action_pressed("jump"):
 		player.jump()
 	elif event.is_action_pressed("load_cargo"):
@@ -315,6 +341,9 @@ func set_mode(value: Mode) -> void:
 	vehicle.throttle = 0.0
 	vehicle.steering = 0.0
 	vehicle.brake = 0.0 if mode == Mode.DRIVING else 1.0
+	vehicle.drivetrain.running = not is_on_foot()
+	if not is_on_foot():
+		vehicle.jack.remove()
 	player.set_active(mode == Mode.WALKING)
 	# Mientras se observa, el personaje sigue en su sitio.
 	player.visible = is_on_foot()
@@ -378,6 +407,76 @@ func enter_vehicle() -> bool:
 ## Mientras tanto no se anda, no se conduce ni se empieza nada. Los menús y guardar, sí.
 func is_busy() -> bool:
 	return vehicle.animator.climbing != &"" or (mode == Mode.WALKING and player.animator.is_locked())
+
+
+## Lo que cabe en el vehículo con las mejoras que lleva.
+func _update_capacity() -> void:
+	var extra: Vector2 = vehicle.setup.get_extra_capacity()
+	cargo.capacity_kg = CARGO_CAPACITY_KG + extra.x
+	cargo.limit_volume(CARGO_CAPACITY_M3 + extra.y, terrain.palette)
+	vehicle.drivetrain.tank = Drivetrain.new().tank + (VehicleSetup.BIG_TANK_LITRES if vehicle.setup.has("big_tank") else 0.0)
+	vehicle.drivetrain.refuel(0.0)
+
+
+## Compra una mejora y la pone. Solo en el taller y con el vehículo delante.
+func buy_upgrade(id: String) -> bool:
+	if not is_vehicle_at_garage() or vehicle.setup.owned.has(id) or not contracts.spend(VehicleSetup.CATALOG[id]["price"]):
+		return false
+	vehicle.setup.add(id)
+	return true
+
+
+func sell_upgrade(id: String) -> bool:
+	if not can_remove_upgrade(id) or not vehicle.setup.sell(id):
+		return false
+	contracts.earn(Market.get_resale(VehicleSetup.CATALOG[id]["price"]))
+	return true
+
+
+func unmount_upgrade(id: String) -> bool:
+	return can_remove_upgrade(id) and vehicle.setup.unmount(id)
+
+
+func mount_upgrade(id: String) -> bool:
+	return is_vehicle_at_garage() and vehicle.setup.mount(id)
+
+
+## Hay que poder llevar la carga sin ella.
+func can_remove_upgrade(id: String) -> bool:
+	if not is_vehicle_at_garage():
+		return false
+	var before: Dictionary[String, bool] = vehicle.setup.mounted.duplicate()
+	vehicle.setup.mounted.erase(id)
+	var extra: Vector2 = vehicle.setup.get_extra_capacity()
+	vehicle.setup.mounted = before
+	return cargo.get_total_mass() <= CARGO_CAPACITY_KG + extra.x and cargo.get_volume() <= CARGO_CAPACITY_M3 + extra.y
+
+
+func buy_fuel() -> bool:
+	var price: int = mini(vehicle.drivetrain.get_fill_price(), contracts.money)
+	if not is_vehicle_at_garage() or price <= 0 or not contracts.spend(price):
+		return false
+	vehicle.drivetrain.refuel(price / Drivetrain.PRICE_PER_LITRE + 1.0)
+	return true
+
+
+## Pone el gato junto a la rueda más cercana, o lo quita.
+func toggle_jack() -> void:
+	if vehicle.jack.is_up():
+		vehicle.jack.remove()
+		hud.show_message("Gato recogido")
+		return
+	if not vehicle.setup.has("jack"):
+		hud.show_message("No llevas gato. Se compra en el taller")
+		return
+	if not is_near_vehicle() or not can_exit_vehicle():
+		hud.show_message("Acércate a una rueda del vehículo parado")
+		return
+	var best: VehicleWheel = vehicle.wheels[0]
+	for wheel: VehicleWheel in vehicle.wheels:
+		if wheel.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position):
+			best = wheel
+	hud.show_message("Levantando la rueda" if vehicle.jack.place(best, vehicle) else "Aquí no apoya el gato")
 
 
 func is_near_vehicle() -> bool:
@@ -910,6 +1009,7 @@ func _open_menu() -> void:
 ## gratis y el personaje se queda donde esté.
 func rescue_vehicle() -> void:
 	respawn_vehicle()
+	vehicle.drivetrain.refuel(maxf(RESCUE_LITRES - vehicle.drivetrain.fuel, 0.0))
 	if contract_list.is_empty():
 		vehicle.condition.repair_all()
 		return

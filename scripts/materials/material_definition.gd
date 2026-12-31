@@ -43,6 +43,8 @@ extends Resource
 @export_group("Adherencia")
 ## Coeficiente de fricción neumático-suelo en seco y firme, sin unidad.
 @export_range(0.0, 1.5, 0.01) var friction: float = 0.75
+## Los neumáticos de nieve agarran en él.
+@export var is_snow: bool = false
 
 
 ## Densidad seca en kg/m³ para una compactación de 0 a 1.

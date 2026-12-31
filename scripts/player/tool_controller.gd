@@ -542,7 +542,8 @@ func _update_target() -> void:
 	var above := PhysicsRayQueryParameters3D.create(target + Vector3.UP * 3.0,
 			target + Vector3.UP * 0.02, VEHICLE_MASK | Place.BUILDING_LAYER)
 	above.hit_from_inside = true
-	has_target = space.intersect_ray(above).is_empty()
+	# Con la rueda levantada por el gato sí se llega debajo.
+	has_target = space.intersect_ray(above).is_empty() or winch.vehicle.jack.covers(target)
 	_is_under_vehicle = not has_target
 
 

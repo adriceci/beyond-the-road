@@ -28,6 +28,10 @@ def build():
     _body().build("Chassis", parent=root)
     _glass().build("Glass", parent=root)
     _gear().build("RoofGear", parent=root)
+    _snorkel().build("Snorkel", parent=root)
+    _bull_bar().build("BullBar", parent=root)
+    _skid_plates().build("SkidPlates", parent=root)
+    _containers().build("Containers", parent=root)
     for side, s in (("Left", -1), ("Right", 1)):
         hinge = (s * DOOR_HINGE[0], *DOOR_HINGE[1:])
         door = _door(s).build("Door" + side, hinge, root)
@@ -142,9 +146,45 @@ def _body():
     k.box((0, -0.505, 0.46), (1.08, 0.04, 0.34), "Paint", bevel=0.01)
     # Tubo de protección detrás de la cabina.
     k.tube([(-0.51, -0.56, 0.62), (-0.49, -0.55, 1.16), (0.49, -0.55, 1.16), (0.51, -0.56, 0.62)], 0.025, "Trim", 7)
-    # Toma de aire elevada.
+    return k
+
+
+def _snorkel():
+    """Mejora: toma de aire elevada."""
+    k = MeshKit()
     k.tube([(0.605, 0.80, 0.60), (0.625, 0.70, 0.70), (0.565, 0.47, 1.22), (0.565, 0.47, 1.30)], 0.026, "Trim", 7)
     k.box((0.565, 0.485, 1.33), (0.07, 0.09, 0.08), "Trim", bevel=0.012)
+    return k
+
+
+def _bull_bar():
+    """Mejora: defensa de tubo delante de la parrilla, sin tapar los faros."""
+    k = MeshKit()
+    k.box((0, 1.575, 0.16), (1.26, 0.10, 0.17), "SteelDark", bevel=0.02)
+    for s in (-1, 1):
+        k.tube([(s * 0.30, 1.60, 0.20), (s * 0.30, 1.64, 0.46), (s * 0.26, 1.61, 0.66)], 0.024, "SteelDark", 7)
+        k.box((s * 0.52, 1.61, 0.17), (0.12, 0.04, 0.07), "PaintLight", bevel=0.008)
+    k.rod((-0.26, 1.61, 0.66), (0.26, 1.61, 0.66), 0.024, "SteelDark", sides=7)
+    k.rod((-0.30, 1.64, 0.44), (0.30, 1.64, 0.44), 0.020, "SteelDark", sides=7)
+    return k
+
+
+def _skid_plates():
+    """Mejora: chapas bajo el motor y la transmisión."""
+    k = MeshKit()
+    k.prism([(1.50, 0.10), (1.44, 0.02), (0.75, -0.19), (0.70, -0.17), (1.42, 0.06)], -0.30, 0.30, "Steel", bevel=0.006)
+    k.box((0, 0.05, -0.195), (0.60, 1.20, 0.018), "Steel", bevel=0.004)
+    return k
+
+
+def _containers():
+    """Mejora: cajones a los lados de la caja, por encima de los costados."""
+    k = MeshKit()
+    for s in (-1, 1):
+        k.box((s * 0.44, -1.0, 0.73), (0.24, 0.94, 0.20), "SteelDark", bevel=0.015)
+        k.box((s * 0.44, -1.0, 0.838), (0.25, 0.95, 0.022), "PaintLight", bevel=0.006)
+        for y in (-1.22, -0.78):
+            k.box((s * 0.565, y, 0.75), (0.014, 0.07, 0.05), "ToolOrange", bevel=0.004)
     return k
 
 

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Taller de la cabaña: se compran y se venden herramientas, repuestos y material, y se elige
 ## en qué hueco de la barra va cada herramienta. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
 
-const ROW_SIZE := Vector2(430.0, 35.0)
+const ROW_SIZE := Vector2(416.0, 35.0)
 const SLOT_PX: float = 58.0
 
 ## Herramienta que se está viendo, o null si es otra cosa.
@@ -13,6 +13,9 @@ var opened: ToolDefinition
 var _kit: int = -1
 ## Se está viendo la venta de material.
 var _selling: bool = false
+## Mejora que se está viendo, o vacío. Con _customizing la lista es la de las mejoras.
+var _upgrade: String = ""
+var _customizing: bool = false
 
 var _session: SpikeSession
 
@@ -57,11 +60,22 @@ func show_tool(tool: ToolDefinition) -> void:
 	opened = tool
 	_kit = -1
 	_selling = false
+	_customizing = false
 	_refresh()
 
 
 func show_vehicle() -> void:
 	show_tool(null)
+
+
+## Página de mejoras del vehículo. Sin id enseña los neumáticos puestos.
+func show_upgrade(id: String = "") -> void:
+	opened = null
+	_kit = -1
+	_selling = false
+	_customizing = true
+	_upgrade = id if not id.is_empty() else "tires_mixed"
+	_refresh()
 
 
 func show_kit(kit: int) -> void:
@@ -82,6 +96,9 @@ func _refresh() -> void:
 	var box: Toolbox = _session.tools.toolbox
 	HudStyle.clear(_rows)
 	var chosen: Button = null
+	if _customizing:
+		_refresh_upgrades()
+		return
 	for tool: ToolDefinition in box.catalog:
 		var state: String = "%d €" % tool.price
 		if box.owns(tool):
@@ -93,6 +110,7 @@ func _refresh() -> void:
 	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
 	if opened == null and _kit < 0 and not _selling:
 		chosen = row
+	_add_row("upgrades", "Mejoras del vehículo", "%d puestas" % (_session.vehicle.setup.mounted.size() - 1), show_upgrade)
 	for kit: int in Repairs.Kit.values():
 		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
 			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
@@ -114,6 +132,52 @@ func _refresh() -> void:
 		_show_vehicle_detail()
 	if chosen != null:
 		chosen.grab_focus()
+
+
+func _refresh_upgrades() -> void:
+	var setup: VehicleSetup = _session.vehicle.setup
+	var chosen: Button = null
+	_add_row("back", "Volver al taller", "", show_vehicle)
+	for id: String in VehicleSetup.CATALOG:
+		var entry: Dictionary = VehicleSetup.CATALOG[id]
+		var state: String = "Puesto" if setup.has(id) else "Guardado" if setup.owned.has(id) else "%d €" % entry["price"]
+		var row: Button = _add_row(id, entry["name"], state, show_upgrade.bind(id))
+		if id == _upgrade:
+			chosen = row
+	HudStyle.clear(_detail)
+	_notice.text = "Cada mejora cambia cómo se conduce. Hay que traer el vehículo a la zona marcada para montarlas."
+	_show_upgrade_detail(setup)
+	if chosen != null:
+		chosen.grab_focus()
+
+
+func _show_upgrade_detail(setup: VehicleSetup) -> void:
+	var entry: Dictionary = VehicleSetup.CATALOG[_upgrade]
+	_add_heading(entry["name"], entry["text"])
+	_detail.add_child(Paper.make_label("Va en: %s" % (VehicleSetup.GROUP_NAMES[entry["group"]] as String).to_lower(), &"", 0.85))
+	var here: bool = _session.is_vehicle_at_garage()
+	if not setup.owned.has(_upgrade):
+		var missing: int = entry["price"] - _session.contracts.money
+		if missing > 0:
+			_detail.add_child(Paper.make_label("Te faltan %d € para comprarlo." % missing, &"Strong"))
+		elif here:
+			_detail.add_child(Paper.make_button("Comprar y montar por %d €" % entry["price"], _act.bind(_session.buy_upgrade.bind(_upgrade))))
+		else:
+			_detail.add_child(Paper.make_label("Trae el vehículo a la zona marcada.", &"Strong"))
+		return
+	if not here:
+		_detail.add_child(Paper.make_label("Ya es tuyo. Trae el vehículo para cambiarlo.", &"Strong"))
+		return
+	if not setup.has(_upgrade):
+		_detail.add_child(Paper.make_button("Montar", _act.bind(_session.mount_upgrade.bind(_upgrade))))
+	elif not _session.can_remove_upgrade(_upgrade):
+		_detail.add_child(Paper.make_label("Descarga antes el vehículo: sin esto no cabe lo que lleva.", &"Strong"))
+		return
+	elif entry["group"] != VehicleSetup.Group.TIRES:
+		_detail.add_child(Paper.make_button("Quitar y guardar", _act.bind(_session.unmount_upgrade.bind(_upgrade))))
+	if entry["price"] > 0:
+		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(entry["price"]),
+				_act.bind(_session.sell_upgrade.bind(_upgrade))))
 
 
 ## Fila de la lista: el nombre a la izquierda y cómo está a la derecha.
@@ -169,6 +233,13 @@ func _show_vehicle_detail() -> void:
 		elif price > 0 and here:
 			_detail.add_child(Paper.make_label("Cuesta %d €. Te faltan %d €." % [
 				price, price - _session.contracts.money], &"", 0.85))
+	var motor: Drivetrain = _session.vehicle.drivetrain
+	_detail.add_child(Paper.make_label("Combustible: %.0f de %.0f litros" % [motor.fuel, motor.tank], &"Strong"))
+	if here and motor.get_fill_price() > 0 and _session.contracts.money > 0:
+		_detail.add_child(Paper.make_button("Repostar por %d €" % mini(motor.get_fill_price(), _session.contracts.money),
+				_act.bind(_session.buy_fuel)))
+	if here and _session.vehicle.setup.target_air < 1.0:
+		_detail.add_child(Paper.make_button("Inflar los neumáticos, gratis", _act.bind(_session.vehicle.setup.toggle_air.bind(true))))
 	var dents: BodyDents = _session.vehicle.dents
 	_detail.add_child(Paper.make_label("Chapa: %s" % ("sin golpes" if dents.places.is_empty()
 			else "1 golpe" if dents.places.size() == 1 else "%d golpes" % dents.places.size()), &"Strong"))

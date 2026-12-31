@@ -29,9 +29,15 @@ const RAY_HEAD_M: float = 0.4
 const WOOD_LAYER: int = 16
 ## Choques más flojos no se avisan, en m/s.
 const CRASH_NOTICE: float = 0.5
+## Centro de la carga en la caja, en los ejes del vehículo.
+const CARGO_CENTER := Vector3(0.0, 0.45, 0.6)
+## Agua a la altura de las ruedas desde la que el motor sin snorkel la traga, en metros, lo
+## que se estropea por segundo y la fuerza que le queda.
+const WADE_M: float = 0.5
+const FLOOD_DAMAGE: float = 0.02
+const FLOOD_POWER: float = 0.7
 ## Resistencia a girar en cada eje, en m². Es la que da la forma del chasis: la cabina choca,
 ## pero no cambia cómo se conduce.
-const CARGO_CENTER := Vector3(0.0, 0.45, 0.6)
 const INERTIA_PER_KG := Vector3(0.6107, 0.7264, 0.1456)
 
 @export_group("Masa")
@@ -72,11 +78,17 @@ var condition := VehicleCondition.new()
 ## Golpes que se ven en la chapa.
 var dents := BodyDents.new()
 var gearbox := Gearbox.new()
+var drivetrain := Drivetrain.new()
+var setup := VehicleSetup.new()
+var jack := Jack.new()
 ## El freno está puesto: lo pisa el conductor o es el de estacionamiento.
 var brake_held: bool = false
 var wheels: Array[VehicleWheel] = []
 
-var _cargo_mass: float = 0.0
+## Lo que pesa cada cosa que lleva además del chasis: su centro y, en w, sus kilos.
+var _loads: Dictionary[StringName, Vector4] = {}
+## Medidas de serie, antes de las mejoras.
+var _base: Dictionary[StringName, float] = {}
 ## Velocidad en el paso anterior, para notar los choques.
 var _last_velocity: Vector3
 
@@ -90,20 +102,64 @@ func _ready() -> void:
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
 	for child: Node in $Wheels.get_children():
 		wheels.append(child as VehicleWheel)
-	set_cargo_mass(_cargo_mass)
+	for key: StringName in [&"tire_width", &"contact_length", &"suspension_travel", &"spring_stiffness"]:
+		_base[key] = get(key)
+	setup.changed.connect(fit)
+	fit()
 	dents.setup($Model)
+
+
+## Aplica las mejoras que lleva puestas.
+func fit() -> void:
+	var lift: bool = setup.has("lift")
+	tire_width = _base[&"tire_width"] * setup.get_tires()[4]
+	contact_length = _base[&"contact_length"] * setup.get_length_factor()
+	suspension_travel = _base[&"suspension_travel"] + (VehicleSetup.LIFT_M if lift else 0.0)
+	spring_stiffness = _base[&"spring_stiffness"] * (VehicleSetup.LIFT_STIFFNESS if lift else 1.0)
+	drivetrain.thirst = setup.get_tires()[7]
+	condition.front_guard = 0.35 if setup.has("bumper") else 1.0
+	condition.under_guard = 0.5 if setup.has("skid_plates") else 1.0
+	condition.tire_toughness = setup.get_tires()[8]
+	for id: String in VehicleSetup.WEIGHTS:
+		_loads[StringName(id)] = VehicleSetup.WEIGHTS[id] if setup.has(id) else Vector4.ZERO
+	_update_mass()
+	for piece: String in VehicleSetup.PIECES:
+		var view: Node3D = animator.find_child(piece, true, false) as Node3D
+		if view != null:
+			view.visible = setup.has(VehicleSetup.PIECES[piece])
+	for wheel: VehicleWheel in wheels:
+		wheel.visual.scale = Vector3(setup.get_tires()[4], 1.0, 1.0)
 
 
 ## center es dónde está el centro de la carga, en los ejes del vehículo. El centro de
 ## gravedad se acerca a ella: detrás aligera la dirección y arriba lo hace volcar antes.
 func set_cargo_mass(value: float, center: Vector3 = CARGO_CENTER) -> void:
-	_cargo_mass = value
-	mass = chassis_mass + value
-	center_of_mass = (center_of_mass_offset * chassis_mass + center * value) / mass
-	# Dos masas separadas cuestan más de girar que una sola en su centro.
-	var apart: Vector3 = center - center_of_mass_offset
-	var spread: float = chassis_mass * value / mass
-	inertia = INERTIA_PER_KG * mass + spread * Vector3(apart.y * apart.y + apart.z * apart.z,
+	set_load(&"cargo", value, center)
+
+
+func set_load(id: StringName, value: float, center: Vector3) -> void:
+	_loads[id] = Vector4(center.x, center.y, center.z, value)
+	_update_mass()
+
+
+func _update_mass() -> void:
+	var total: float = chassis_mass
+	var moment: Vector3 = center_of_mass_offset * chassis_mass
+	for part: Vector4 in _loads.values():
+		total += part.w
+		moment += Vector3(part.x, part.y, part.z) * part.w
+	mass = total
+	center_of_mass = moment / total
+	# Varias masas separadas cuestan más de girar que una sola en su centro.
+	var spread: Vector3 = _get_spread(center_of_mass_offset, chassis_mass)
+	for part: Vector4 in _loads.values():
+		spread += _get_spread(Vector3(part.x, part.y, part.z), part.w)
+	inertia = INERTIA_PER_KG * mass + spread
+
+
+func _get_spread(center: Vector3, value: float) -> Vector3:
+	var apart: Vector3 = center - center_of_mass
+	return value * Vector3(apart.y * apart.y + apart.z * apart.z,
 			apart.x * apart.x + apart.z * apart.z, apart.x * apart.x + apart.y * apart.y)
 
 
@@ -134,6 +190,7 @@ func move_to(new_transform: Transform3D, linear: Vector3, angular: Vector3) -> v
 	for wheel: VehicleWheel in wheels:
 		wheel.spin_speed = 0.0
 		wheel.compression = 0.0
+	jack.remove()
 	reset_physics_interpolation()
 
 
@@ -175,13 +232,34 @@ func _physics_process(delta: float) -> void:
 	var drive_force: float = 0.0
 	if not opposes:
 		var limit: float = minf(max_drive_force, max_power_kw * 1000.0 / maxf(absf(speed), 1.0))
-		drive_force = throttle * limit * condition.get_power_factor()
-	var steer_angle: float = -steering * deg_to_rad(max_steering_degrees) \
+		drive_force = throttle * limit * condition.get_power_factor() * drivetrain.get_force_factor(gearbox) \
+				* _get_flood_factor(delta)
+	if drivetrain.drive == Drivetrain.Drive.LOW and is_zero_approx(throttle):
+		brake_command = maxf(brake_command, Drivetrain.ENGINE_BRAKE / brake_torque)
+	var steer_angle: float = -steering * deg_to_rad(max_steering_degrees) * drivetrain.get_steering_factor() \
 			/ (1.0 + absf(speed) * 0.08)
-	for wheel: VehicleWheel in wheels:
-		wheel.rotation.y = steer_angle if wheel.steers else 0.0
-		_update_wheel(wheel, drive_force / wheels.size(), brake_command, delta)
+	var shares: PackedFloat32Array = drivetrain.get_shares(wheels)
+	for i: int in wheels.size():
+		wheels[i].rotation.y = steer_angle if wheels[i].steers else 0.0
+		_update_wheel(wheels[i], drive_force * shares[i], brake_command, delta)
+	jack.advance(self, delta)
+	if setup.advance_air(speed, delta):
+		contact_length = _base[&"contact_length"] * setup.get_length_factor()
+	if setup.air < 0.9 and absf(speed) > VehicleSetup.SOFT_SPEED:
+		condition.wear_tires(VehicleSetup.SOFT_WEAR * delta)
 	_update_gearbox(delta)
+	drivetrain.advance(0.0 if opposes else absf(throttle), gearbox.rpm, speed, delta)
+
+
+## El agua que entra por la toma de aire ahoga el motor y lo estropea.
+func _get_flood_factor(delta: float) -> float:
+	if setup.has("snorkel") or not drivetrain.running:
+		return 1.0
+	for wheel: VehicleWheel in wheels:
+		if wheel.steers and wheel.is_in_water() and wheel.surface.water_depth > WADE_M:
+			condition.flood(FLOOD_DAMAGE * delta)
+			return FLOOD_POWER
+	return 1.0
 
 
 func _update_gearbox(delta: float) -> void:
@@ -190,6 +268,7 @@ func _update_gearbox(delta: float) -> void:
 	for wheel: VehicleWheel in wheels:
 		speed += absf(wheel.spin_speed) * wheel_radius / wheels.size()
 		slipping = slipping or (wheel.grounded and absf(wheel.slip.y) > WheelGrip.SLIP_SPEED)
+	gearbox.speed_factor = drivetrain.get_speed_factor()
 	gearbox.advance(speed, slipping, delta)
 
 
@@ -198,6 +277,7 @@ func _update_wheel(wheel: VehicleWheel, drive_force: float, brake_command: float
 	var compression: float = _find_contact(wheel)
 	wheel.grounded = compression > 0.0
 	wheel.load_n = 0.0
+	wheel.grip_n = 0.0
 	wheel.slip = Vector2.ZERO
 	wheel.surface = null
 	if wheel.grounded:
@@ -266,6 +346,8 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 		friction = wheel.surface.get_friction()
 		rolling_resistance = get_rolling_resistance(wheel)
 		friction *= wheel.get_water_grip(velocity.length())
+	friction *= setup.get_grip(wheel)
+	rolling_resistance += setup.get_extra_resistance()
 	if condition.is_flat(wheel.get_index()):
 		friction *= VehicleCondition.FLAT_GRIP
 		rolling_resistance += VehicleCondition.FLAT_RESISTANCE
@@ -285,6 +367,7 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 	var forward_mass: float = _get_contact_mass(arm, wheel.forward)
 	var gravity: Vector3 = Vector3.DOWN * GRAVITY
 	var grip: float = friction * wheel.load_n
+	wheel.grip_n = grip
 	var lateral: float = -lateral_speed * TIRE_GAIN / delta * lateral_mass \
 			- gravity.dot(right) * mass_share
 	var brake_limit: float = brake_command * brake_torque \
@@ -329,7 +412,7 @@ func _solve_longitudinal(wheel: VehicleWheel, ground_speed: float, gravity_force
 		delta: float) -> float:
 	var drive_torque: float = drive_force * wheel_radius \
 			* clampf(1.0 - absf(wheel.spin_speed) * wheel_radius
-			/ (max_speed * condition.get_speed_factor()), 0.0, 1.0)
+			/ (max_speed * condition.get_speed_factor() * drivetrain.get_speed_factor()), 0.0, 1.0)
 
 	# Rueda bloqueada: basta con que el freno aguante el par necesario.
 	var hold: float = clampf(-ground_speed * TIRE_GAIN / delta * contact_mass - gravity_force, -grip, grip)
@@ -363,7 +446,7 @@ func get_contact_pressure_kpa(wheel: VehicleWheel) -> float:
 
 func _spin_freely(wheel: VehicleWheel, drive_force: float, brake_command: float,
 		delta: float) -> void:
-	var limit: float = max_speed / wheel_radius
+	var limit: float = max_speed * drivetrain.get_speed_factor() / wheel_radius
 	wheel.spin_speed = clampf(
 			wheel.spin_speed + drive_force * wheel_radius * delta / wheel_inertia, -limit, limit)
 	wheel.spin_speed = move_toward(wheel.spin_speed, 0.0,

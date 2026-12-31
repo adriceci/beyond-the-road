@@ -15,6 +15,11 @@ static var driving_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Acelerar y frenar", "move_forward", "move_back"]),
 	PackedStringArray(["Girar", "move_left", "move_right"]),
 	PackedStringArray(["Freno", "brake"]),
+	PackedStringArray(["Cambiar de marcha", "next_tool"]),
+	PackedStringArray(["Tracción y reductora", "traction"]),
+	PackedStringArray(["Bloquear el diferencial", "diff_lock"]),
+	PackedStringArray(["Presión de las ruedas", "tire_pressure"]),
+	PackedStringArray(["Luces", "lights"]),
 	PackedStringArray(["Bajar, parado", "interact"]),
 	PackedStringArray(["Pedir un rescate", "reset_vehicle"]),
 	PackedStringArray(["Mirar", "Ratón"]),
@@ -36,6 +41,7 @@ static var game_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Ver contratos", "portfolio"]),
 	PackedStringArray(["Recoger y soltar el cable", "winch", "drag_log"]),
 	PackedStringArray(["Reparar el vehículo (mantener)", "repair"]),
+	PackedStringArray(["Poner y quitar el gato", "jack"]),
 ]
 static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
 const ROW_HEIGHT: float = 42.0

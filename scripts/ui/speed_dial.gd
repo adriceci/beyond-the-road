@@ -12,6 +12,9 @@ const STILL: float = 0.3
 
 var gear: String = "N"
 var speed_kmh: float = 0.0
+## Tracción puesta (2H, 4H o 4L) y si la marcha se ha elegido a mano.
+var traction: String = "4H"
+var manual: bool = false
 
 var _needle: float = 0.0
 
@@ -21,6 +24,8 @@ func update_from(vehicle: TestVehicleController, delta: float) -> void:
 	for wheel: VehicleWheel in vehicle.wheels:
 		wheel_speed += wheel.spin_speed * vehicle.wheel_radius / vehicle.wheels.size()
 	gear = get_gear_name(wheel_speed, vehicle.throttle, vehicle.gearbox.gear)
+	traction = Drivetrain.NAMES[vehicle.drivetrain.drive]
+	manual = vehicle.gearbox.is_manual()
 	speed_kmh = absf(vehicle.get_forward_speed() * 3.6)
 	_needle = lerpf(_needle, minf(speed_kmh, MAX_KMH), 1.0 - exp(-NEEDLE_SPEED * delta))
 	queue_redraw()
@@ -60,6 +65,9 @@ func _draw() -> void:
 	chip.set_corner_radius_all(6)
 	draw_style_box(chip, Rect2(middle + Vector2(-17.0, 45.0), Vector2(34.0, 32.0)))
 	_write(font, gear, middle + Vector2(0.0, 61.0), 24, HudStyle.DARK)
+	_write(font, traction, middle + Vector2(-37.0, 61.0), 17, HudStyle.WARNING if traction == "4L" else HudStyle.LIGHT)
+	if manual:
+		_write(font, "M", middle + Vector2(35.0, 61.0), 17, HudStyle.LIGHT)
 
 
 ## Escribe centrado en un punto.

@@ -90,6 +90,7 @@ func _process(delta: float) -> void:
 	_actions.show_actions(_get_actions())
 	_drive.visible = driving
 	if driving:
+		_drive.lights_on = session.lights.is_on
 		_drive.update_from(session.vehicle, delta)
 	# A pie, junto al vehículo, que es donde se repara.
 	_repair.visible = walking and session.is_near_vehicle()
@@ -241,8 +242,9 @@ func _get_actions() -> Array[PackedStringArray]:
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
 		var fault: int = session.repairs.find_fault()
 		if fault >= 0 and session.can_repair():
-			rows.append(PackedStringArray(["Reparar: %s" % session.vehicle.condition.describe(
-					fault as VehicleCondition.Part).to_lower(), "repair"]))
+			rows.append(PackedStringArray([session.repairs.describe_fault(), "repair"]))
+		if session.vehicle.jack.is_up():
+			rows.append(PackedStringArray(["Bajar el gato", "jack"]))
 		if session.get_near_board() == null and session.get_near_bench() == null:
 			rows.append(PackedStringArray(["Subir", "interact"]))
 	if session.get_near_board() != null:

@@ -127,10 +127,10 @@ func test_f06_saves() -> void:
 	var condition: VehicleCondition = _session.vehicle.condition
 	condition.tires[2] = 0.0
 	condition.engine = 0.4
-	_session.repairs.kits = PackedInt32Array([3, 2])
+	_session.repairs.kits = PackedInt32Array([3, 2, 1])
 	var state: Dictionary = WorldSnapshot.capture(_session)
 	condition.repair_all()
-	_session.repairs.kits = PackedInt32Array([0, 0])
+	_session.repairs.kits = PackedInt32Array([0, 0, 0])
 	check(WorldSnapshot.restore(_session, state).is_empty(), "se carga")
 	check(condition.is_flat(2) and is_equal_approx(condition.engine, 0.4) and _session.repairs.kits[1] == 2, "como estaba")
 	state.erase("condition")
