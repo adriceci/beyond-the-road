@@ -48,6 +48,8 @@ const PARALLEL_CHUNKS: int = 8
 @export var fences: Array[Vector3] = []
 ## Señales: X, Z y hacia dónde apunta cada flecha, en grados. 0 es -Z.
 @export var signs: Array[Vector4] = []
+## Ramas bajas que invaden el camino: Z y lado del que salen, 1 la derecha y -1 la izquierda.
+@export var branches: Array[Vector2] = []
 
 var service: TerrainService
 var deformation: DeformationService
@@ -61,6 +63,8 @@ var stones: Stones
 var planks: Planks
 ## Vallas y señales.
 var roadside: Roadside
+## Vacía los charcos a los que se les cava una salida.
+var drainage: Drainage
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -105,7 +109,7 @@ func _ready() -> void:
 	roadside = Roadside.new()
 	roadside.name = "Roadside"
 	add_child(roadside)
-	roadside.setup(self, fences, signs)
+	roadside.setup(self, fences, signs, branches)
 	refresh()
 
 
@@ -133,6 +137,7 @@ func _start_build() -> void:
 	deformation = DeformationService.new(service)
 	materials = MaterialService.new(service, deformation)
 	press = GroundPress.new(service, deformation)
+	drainage = Drainage.new(self)
 	_grid_mesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
 	_clutter = TerrainClutter.build(resolution)
 	if grass_per_cell > 0 and generator.grass_cover > 0.0:
@@ -153,7 +158,8 @@ func _exit_tree() -> void:
 	finish_work()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	drainage.advance(delta)
 	refresh()
 
 
@@ -209,12 +215,13 @@ func _wake_timber() -> void:
 	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
 	var bridged: bool = planks != null and not planks.planks.is_empty()
 	var fenced: bool = roadside != null and not roadside.pieces.is_empty()
-	if not (loose or bridged or fenced):
+	if not (loose or bridged or fenced or drainage.has_pools()):
 		return
 	for id: Vector2i in _dirty_ids:
 		for region: Rect2i in _dirty_regions[id]:
 			var from: Vector2 = service.grid_to_world(region.position)
 			var area := Rect2(from, Vector2(region.size) * sample_spacing)
+			drainage.wake(area)
 			if loose:
 				timber.wake(area)
 				stones.settle(area)
@@ -229,6 +236,7 @@ func _wake_timber() -> void:
 func replace_chunk(data: TerrainChunkData) -> void:
 	service.add_chunk(data)
 	_chunks[data.chunk_id].replace_data(data)
+	drainage.reset()
 
 
 ## Devuelve null si el chunk no está cargado.

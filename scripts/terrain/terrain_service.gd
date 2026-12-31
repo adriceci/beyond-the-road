@@ -108,6 +108,36 @@ func get_grid_height(grid: Vector2i) -> float:
 	return data.heights[_get_index(data, grid)]
 
 
+## Agua de una muestra global: altura (x) y humedad obligada (y). Con 1 puede haber agua.
+func get_grid_water(grid: Vector2i) -> Vector2:
+	var data: TerrainChunkData = _find_owner(grid)
+	if data == null or data.water_soak.is_empty():
+		return Vector2(TerrainChunkData.NO_WATER, 0.0)
+	var index: int = _get_index(data, grid)
+	return Vector2(data.water_level[index], data.water_soak[index])
+
+
+func get_grid_moisture(grid: Vector2i) -> float:
+	var data: TerrainChunkData = _find_owner(grid)
+	return 0.0 if data == null else data.surface_moisture[_get_index(data, grid)]
+
+
+## Cambia el agua de una muestra en todos los chunks que la tienen. No cambia el suelo.
+func set_grid_water(grid: Vector2i, level: float, soak: float) -> void:
+	for data: TerrainChunkData in _find_holders(grid):
+		data.add_water()
+		var index: int = _get_index(data, grid)
+		data.water_level[index] = level
+		data.water_soak[index] = soak
+
+
+func get_holder_ids(grid: Vector2i) -> Array[Vector2i]:
+	var ids: Array[Vector2i] = []
+	for data: TerrainChunkData in _find_holders(grid):
+		ids.append(data.chunk_id)
+	return ids
+
+
 ## Grosor suelto de un material en la superficie de una muestra global, en metros.
 func get_loose_depth(grid: Vector2i, material_id: int) -> float:
 	var data: TerrainChunkData = _find_owner(grid)

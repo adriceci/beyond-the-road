@@ -9,6 +9,9 @@ signal piece_broken(piece: Breakable)
 ## Hueco que se deja a árboles y rocas, y a los desvíos.
 const TREE_GAP_M: float = 0.35
 const DETOUR_GAP_M: float = 1.0
+## Hasta dónde se busca un árbol para una rama, y lo cerca del centro que llega.
+const BRANCH_SEARCH_M: float = 4.0
+const BRANCH_TIP_M: float = 0.7
 
 var pieces: Array[Breakable] = []
 
@@ -17,13 +20,16 @@ var _terrain: TerrainWorld
 
 ## fences son tramos (Z inicial, Z final y metros a la derecha del camino) y signs, señales
 ## (X, Z y hacia dónde apunta cada flecha, en grados; 0 es -Z).
-func setup(terrain: TerrainWorld, fences: Array[Vector3], signs: Array[Vector4]) -> void:
+## branches son sitios (Z y lado del camino, 1 o -1) donde un árbol cercano echa una rama baja.
+func setup(terrain: TerrainWorld, fences: Array[Vector3], signs: Array[Vector4], branches: Array[Vector2] = []) -> void:
 	_terrain = terrain
 	for line: Vector3 in fences:
 		_add_line(line)
 	for post: Vector4 in signs:
 		var piece: Breakable = _add(Breakable.Kind.SIGN, Vector2(post.x, post.y), 0.0)
 		piece.point_arrows(deg_to_rad(post.z), deg_to_rad(post.w))
+	for branch: Vector2 in branches:
+		_add_branch(branch)
 	settle(Rect2(-INF, -INF, INF, INF))
 
 
@@ -47,13 +53,29 @@ func _add_line(line: Vector3) -> void:
 		from = to
 
 
+## La rama sale del árbol más cercano al borde y llega hasta donde pasa el vehículo.
+func _add_branch(branch: Vector2) -> void:
+	var generator: RegionGenerator = _terrain.generator
+	var edge: Vector2 = _get_side_point(generator, branch.x, branch.y * generator.lane_width * 0.5)
+	var best: Obstacle = null
+	for obstacle: Obstacle in _terrain.obstacles.obstacles:
+		if obstacle.is_tree() and obstacle.position.distance_to(edge) < BRANCH_SEARCH_M and (best == null
+				or obstacle.position.distance_to(edge) < best.position.distance_to(edge)):
+			best = obstacle
+	if best == null:
+		return
+	var tip: Vector2 = _get_side_point(generator, branch.x, branch.y * BRANCH_TIP_M)
+	var way: Vector2 = best.position.direction_to(tip)
+	_add(Breakable.Kind.BRANCH, best.position, -way.angle(), best.position.distance_to(tip))
+
+
 func _get_side_point(generator: RegionGenerator, z: float, side: float) -> Vector2:
 	var ahead: Vector2 = generator.get_road_point(z + 0.5).direction_to(generator.get_road_point(z - 0.5))
 	return generator.get_road_point(z) + ahead.orthogonal() * -side
 
 
-func _add(kind: Breakable.Kind, at: Vector2, yaw: float) -> Breakable:
-	var piece: Breakable = Breakable.create(kind, at, yaw)
+func _add(kind: Breakable.Kind, at: Vector2, yaw: float, length: float = Breakable.LENGTH_M) -> Breakable:
+	var piece: Breakable = Breakable.create(kind, at, yaw, length)
 	piece.broken.connect(piece_broken.emit)
 	pieces.append(piece)
 	add_child(piece)
@@ -65,7 +87,7 @@ func settle(area: Rect2) -> void:
 	for piece: Breakable in pieces:
 		if area.size.x == INF or area.grow(Breakable.LENGTH_M * 0.5).has_point(piece.place):
 			var half: Vector2 = Vector2.RIGHT.rotated(-piece.yaw) * Breakable.LENGTH_M * 0.5
-			if piece.kind == Breakable.Kind.SIGN:
+			if piece.kind != Breakable.Kind.FENCE:
 				half = Vector2.ZERO
 			piece.rest_on(_get_height(piece.place - half), _get_height(piece.place + half))
 

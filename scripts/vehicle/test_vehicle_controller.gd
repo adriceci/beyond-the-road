@@ -31,6 +31,7 @@ const WOOD_LAYER: int = 16
 const CRASH_NOTICE: float = 0.5
 ## Resistencia a girar en cada eje, en m². Es la que da la forma del chasis: la cabina choca,
 ## pero no cambia cómo se conduce.
+const CARGO_CENTER := Vector3(0.0, 0.45, 0.6)
 const INERTIA_PER_KG := Vector3(0.6107, 0.7264, 0.1456)
 
 @export_group("Masa")
@@ -68,6 +69,8 @@ var towed: bool = false
 var terrain: TerrainService
 ## Averías. Nunca es null.
 var condition := VehicleCondition.new()
+## Golpes que se ven en la chapa.
+var dents := BodyDents.new()
 var gearbox := Gearbox.new()
 ## El freno está puesto: lo pisa el conductor o es el de estacionamiento.
 var brake_held: bool = false
@@ -85,16 +88,23 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 8
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = center_of_mass_offset
 	for child: Node in $Wheels.get_children():
 		wheels.append(child as VehicleWheel)
 	set_cargo_mass(_cargo_mass)
+	dents.setup($Model)
 
 
-func set_cargo_mass(value: float) -> void:
+## center es dónde está el centro de la carga, en los ejes del vehículo. El centro de
+## gravedad se acerca a ella: detrás aligera la dirección y arriba lo hace volcar antes.
+func set_cargo_mass(value: float, center: Vector3 = CARGO_CENTER) -> void:
 	_cargo_mass = value
 	mass = chassis_mass + value
-	inertia = INERTIA_PER_KG * mass
+	center_of_mass = (center_of_mass_offset * chassis_mass + center * value) / mass
+	# Dos masas separadas cuestan más de girar que una sola en su centro.
+	var apart: Vector3 = center - center_of_mass_offset
+	var spread: float = chassis_mass * value / mass
+	inertia = INERTIA_PER_KG * mass + spread * Vector3(apart.y * apart.y + apart.z * apart.z,
+			apart.x * apart.x + apart.z * apart.z, apart.x * apart.x + apart.y * apart.y)
 
 
 func get_forward_speed() -> float:
@@ -135,8 +145,22 @@ func _feel_crash() -> void:
 		return
 	if change.length() > CRASH_NOTICE:
 		crashed.emit(change.length())
+	if change.length() > BodyDents.MIN_CHANGE:
+		dents.hit(_find_blow(change), global_basis.inverse() * change)
 	if change.length() > VehicleCondition.CRASH_SPEED:
 		condition.crash(global_basis.inverse() * change)
+
+
+## Punto en el que ha chocado, en sus ejes: el contacto más enfrentado al empujón. Un roce por
+## debajo no abolla el techo.
+func _find_blow(change: Vector3) -> Vector3:
+	var state: PhysicsDirectBodyState3D = PhysicsServer3D.body_get_direct_state(get_rid())
+	var best := Vector3.INF
+	for i: int in state.get_contact_count():
+		var place: Vector3 = to_local(state.get_contact_local_position(i))
+		if not best.is_finite() or place.dot(global_basis.inverse() * change) < best.dot(global_basis.inverse() * change):
+			best = place
+	return best if best.is_finite() else global_basis.inverse() * -change.normalized()
 
 
 func _physics_process(delta: float) -> void:

@@ -509,7 +509,7 @@ func _has_room(target_inventory: MaterialInventory) -> bool:
 ## excavar otra.
 func _stow_shovel() -> void:
 	for id: int in shovel.get_material_ids():
-		var mass: float = minf(shovel.get_mass(id), inventory.get_free_capacity())
+		var mass: float = minf(shovel.get_mass(id), inventory.get_room(id))
 		terrain.materials.transfer(shovel, inventory, id, mass)
 
 

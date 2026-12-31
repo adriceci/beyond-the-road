@@ -166,6 +166,12 @@ func is_reserved(point: Vector2, margin: float, paths: Array[PackedVector2Array]
 	return false
 
 
+func get_place_name(point: Vector2) -> String:
+	if _get_landslide_depth(point) <= 0.0 and absf(_locate(point).x) < lane_width * 0.5:
+		return "el camino"
+	return super(point)
+
+
 ## Indica si un punto es barro, también el que rodea a un charco, o agua.
 func is_muddy(point: Vector2) -> bool:
 	var place: Vector2 = _locate(point)

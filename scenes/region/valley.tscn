@@ -40,7 +40,7 @@ landslide_center = Vector2(-15.5, -88)
 landslide_radius = Vector2(7.5, 6)
 hills = Array[Vector4]([Vector4(29, -180, 11, 1.6), Vector4(-20, -20, 9, 1.5), Vector4(18, -70, 10, 2), Vector4(-20, -150, 12, 2.2), Vector4(18, -230, 9, 1.8)])
 bumps = Array[Vector4]([Vector4(-5.65, -48, 0.7, 0.3), Vector4(-4.35, -49.6, 0.7, -0.32), Vector4(-4.3, -51.2, 0.7, 0.3), Vector4(-5.5, -52.8, 0.7, -0.32), Vector4(-5.3, -54.4, 0.7, 0.3), Vector4(-4, -56, 0.7, -0.32), Vector4(20.4, -174.5, 3, -0.15), Vector4(28, -186.5, 4.6, 1.8)])
-wet_spots = Array[Vector4]([Vector4(20.4, -174.5, 2.8, 0.57)])
+wet_spots = Array[Vector4]([Vector4(20.4, -174.5, 2.8, 0.47)])
 wet_compaction = 0.55
 water = ExtResource("12_water")
 pools = Array[Vector4]([Vector4(6.2, -41, 1.1, 0.13), Vector4(7.9, -174.6, 0.9, 0.12), Vector4(12.1, -179.2, 0.9, 0.12), Vector4(8.2, -15.5, 0.8, 0.12), Vector4(1.8, -111, 0.9, 0.14), Vector4(-10.6, -217.5, 0.9, 0.14)])
@@ -65,6 +65,7 @@ fallen_trunks = Array[Vector4]([Vector4(4, -132.8, 7.6, 0.36), Vector4(-5, -46.8
 stone_stretches = Array[Vector4]([Vector4(-4, -34, 22, 0.28), Vector4(-48, -80, 44, 0.38), Vector4(-97, -130, 50, 0.42), Vector4(-138, -170, 50, 0.44), Vector4(-184, -212, 46, 0.45), Vector4(-212, -266, 100, 0.46)])
 fences = Array[Vector3]([Vector3(4, -11, 4.3), Vector3(-17, -26, 4.3), Vector3(-58, -84, -4.3), Vector3(-112, -130, 4.3), Vector3(-208, -224, -4.3), Vector3(-256, -270, 4.3)])
 signs = Array[Vector4]([Vector4(3.6, -23.5, -25, 75), Vector4(7.7, -144.6, 25, -80), Vector4(-4.2, -262, -37, 180)])
+branches = Array[Vector2]([Vector2(-69, 1), Vector2(-107, -1), Vector2(-125, -1), Vector2(-152, 1), Vector2(-203, 1), Vector2(-252, -1)])
 closed_border = true
 chunk_area = Rect2i(-2, -18, 5, 20)
 

@@ -169,6 +169,11 @@ func _show_vehicle_detail() -> void:
 		elif price > 0 and here:
 			_detail.add_child(Paper.make_label("Cuesta %d €. Te faltan %d €." % [
 				price, price - _session.contracts.money], &"", 0.85))
+	var dents: BodyDents = _session.vehicle.dents
+	_detail.add_child(Paper.make_label("Chapa: %s" % ("sin golpes" if dents.places.is_empty()
+			else "1 golpe" if dents.places.size() == 1 else "%d golpes" % dents.places.size()), &"Strong"))
+	if here and dents.get_price() > 0 and dents.get_price() <= _session.contracts.money:
+		_detail.add_child(Paper.make_button("Enderezar por %d €" % dents.get_price(), _act.bind(_session.buy_body_repair)))
 
 
 func _show_kit_detail() -> void:

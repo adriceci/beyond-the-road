@@ -22,6 +22,7 @@ func _ready() -> void:
 	await (_session.get_node("Terrain") as TerrainWorld).build_ahead(get_tree(), _loading.report)
 	var session: SpikeSession = _session
 	_session = null
+	session.autosave_enabled = true
 	get_tree().root.add_child(session)
 	if get_tree().current_scene == self:
 		get_tree().current_scene = session

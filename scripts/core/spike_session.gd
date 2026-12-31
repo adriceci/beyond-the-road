@@ -15,6 +15,8 @@ signal cargo_dumped(material_id: int)
 
 const PACK_CAPACITY_KG: float = 120.0
 const CARGO_CAPACITY_KG: float = 500.0
+## Sitio en la caja del vehículo. Con tierra o grava se llega antes al peso.
+const CARGO_CAPACITY_M3: float = 0.55
 ## Material que se pasa de una vez entre la mochila y el vehículo.
 const TRANSFER_KG: float = 40.0
 ## Material que se vuelca de una vez detrás del vehículo, y dónde cae.
@@ -37,12 +39,17 @@ const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8
 ## Lo que cobra la grúa por llevar el vehículo a la cabaña. Nunca más de lo que se tiene.
 const RESCUE_COST: int = 80
+## Cada cuánto se guarda solo, y lo que espera después de algo importante.
+const AUTOSAVE_SECONDS: float = 240.0
+const AUTOSAVE_DELAY: float = 1.0
 ## Por encima de esta velocidad el cable enganchado corre libre.
 const CABLE_HOLD_SPEED: float = 2.0
 const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn")
 
 ## Partida guardada de esta escena. Cada mundo tiene la suya.
 @export var save_slot: String = "quick"
+## Cómo se llama la región, para la lista de partidas y el mapa.
+@export var region_name: String = "Valle"
 ## Encargos, en el orden en que se ofrecen, y sitios donde se aceptan y se terminan.
 @export var contract_list: Array[ContractDefinition] = []
 @export var places: Array[Place] = []
@@ -68,6 +75,10 @@ var repairs: Repairs
 var _previous_mode: Mode = Mode.DRIVING
 ## Hilo que escribe la partida, o null.
 var _save_thread: Thread
+## El juego de verdad guarda solo. Las pruebas y la zona de pruebas, no.
+var autosave_enabled: bool = false
+var _autosave_wait: float = 0.0
+var _autosaving: bool = false
 ## Partida que se ha pedido guardar mientras se escribía otra, o vacío.
 var _next_save: String = ""
 ## Hilo que lee una partida, o null.
@@ -101,7 +112,9 @@ func _ready() -> void:
 	player.terrain = terrain.service
 	pack = terrain.materials.create_inventory("pack", PACK_CAPACITY_KG)
 	cargo = terrain.materials.create_inventory("cargo", CARGO_CAPACITY_KG)
+	cargo.limit_volume(CARGO_CAPACITY_M3, terrain.palette)
 	cargo.changed.connect(_update_cargo)
+	terrain.materials.name_place = terrain.generator.get_place_name
 	shovel = terrain.materials.create_inventory("shovel",
 			tools.find_tool(ToolDefinition.Action.EXTRACT).mass_per_use)
 	delivered = terrain.materials.create_inventory("delivered", INF)
@@ -129,9 +142,18 @@ func _ready() -> void:
 		screen.visibility_changed.connect(_update_reading)
 	menu.save_requested.connect(save_in_background.bind(save_slot))
 	menu.load_requested.connect(open_game.bind(save_slot))
+	menu.slot_save_requested.connect(func(slot: String) -> void:
+		save_slot = slot
+		save_in_background(slot))
+	menu.slot_load_requested.connect(func(slot: String) -> void:
+		if slot != SaveSlots.AUTOSAVE:
+			save_slot = slot
+		open_game(slot))
 	menu.reset_requested.connect(rescue_vehicle)
 	menu.quit_requested.connect(quit_game)
 	contracts.contracts = contract_list
+	contracts.changed.connect(_autosave_soon)
+	_autosave_wait = AUTOSAVE_SECONDS
 	for place: Place in places:
 		place.settle(terrain.generator)
 	board.accept_requested.connect(accept_contract)
@@ -144,9 +166,12 @@ func _ready() -> void:
 	set_mode(Mode.DRIVING)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_saving() and not _save_thread.is_alive():
 		_finish_save()
+	_autosave_wait -= delta
+	if _autosave_wait <= 0.0 and not is_saving() and not _opening:
+		autosave()
 
 
 ## No se deja una partida a medio escribir ni un hilo que use nodos ya liberados.
@@ -422,6 +447,14 @@ func buy_repair(part: VehicleCondition.Part) -> bool:
 	return true
 
 
+func buy_body_repair() -> bool:
+	var price: int = vehicle.dents.get_price()
+	if not is_vehicle_at_garage() or price <= 0 or not contracts.spend(price):
+		return false
+	vehicle.dents.repair()
+	return true
+
+
 func buy_kit(kit: Repairs.Kit) -> bool:
 	if get_near_bench() == null or contracts.money < Repairs.PRICES[kit] or not repairs.add(kit):
 		return false
@@ -487,7 +520,7 @@ func get_accept_problem(contract: ContractDefinition) -> String:
 		return ""
 	if not place.is_in_zone(vehicle.global_position):
 		return "Trae el vehículo a la zona marcada para cargar las cajas."
-	if not cargo.can_add(contract.required_kg):
+	if not cargo.can_fit(contract.material_id, contract.required_kg):
 		return "Haz sitio en el vehículo: hacen falta %.0f kg libres." % contract.required_kg
 	return ""
 
@@ -606,7 +639,7 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 		hud.show_message("Acércate al vehículo para mover la carga")
 		return false
 	var material_id: int = _pick_material(from)
-	var mass: float = minf(TRANSFER_KG, minf(from.get_mass(material_id), to.get_free_capacity()))
+	var mass: float = minf(TRANSFER_KG, minf(from.get_mass(material_id), to.get_room(material_id)))
 	if not terrain.materials.transfer(from, to, material_id, mass):
 		hud.show_message("No hay material o no cabe más")
 		return false
@@ -623,7 +656,7 @@ func load_vehicle() -> bool:
 		return false
 	var material_id: int = _pick_material(pack)
 	var rest: float = minf(TRANSFER_KG - in_hands,
-			minf(pack.get_mass(material_id), cargo.get_free_capacity()))
+			minf(pack.get_mass(material_id), cargo.get_room(material_id)))
 	terrain.materials.transfer(pack, cargo, material_id, rest)
 	return true
 
@@ -739,6 +772,32 @@ func save_in_background(slot: String) -> void:
 	wheel_deformation.flush()
 	_save_thread = Thread.new()
 	_save_thread.start(saves.save.bind(slot, WorldSnapshot.capture(self)))
+	if slot in SaveSlots.NAMES:
+		SaveSlots.write_summary(saves, slot, get_summary())
+
+
+## Guarda en su propio hueco, sin tocar la partida del jugador. Se llama cada pocos minutos y
+## después de lo que dolería repetir: cobrar, comprar o aceptar un encargo.
+func autosave() -> void:
+	_autosave_wait = AUTOSAVE_SECONDS
+	if autosave_enabled:
+		_autosaving = true
+		save_in_background(get_autosave_slot())
+
+
+## Lo que se lee de esta partida en la lista de huecos.
+func get_summary() -> Dictionary:
+	var now: Dictionary = Time.get_datetime_dict_from_system()
+	return {"place": region_name, "money": contracts.money,
+		"date": "%02d/%02d/%d %02d:%02d" % [now["day"], now["month"], now["year"], now["hour"], now["minute"]]}
+
+
+func get_autosave_slot() -> String:
+	return SaveSlots.AUTOSAVE
+
+
+func _autosave_soon() -> void:
+	_autosave_wait = minf(_autosave_wait, AUTOSAVE_DELAY)
 
 
 func is_saving() -> bool:
@@ -757,7 +816,9 @@ func _finish_save() -> void:
 	if not next.is_empty():
 		save_in_background(next)
 		return
-	hud.show_message("Partida guardada" if result.ok else result.error)
+	if not _autosaving or not result.ok:
+		hud.show_message("Partida guardada" if result.ok else result.error)
+	_autosaving = false
 	background_save_finished.emit(result)
 
 
@@ -840,7 +901,9 @@ func quit_game(save_first: bool) -> void:
 
 func _open_menu() -> void:
 	menu.rescue_cost = -1 if contract_list.is_empty() else mini(RESCUE_COST, contracts.money)
-	menu.open(is_saving() or saves.has_save(save_slot))
+	var has_slots: bool = save_slot in SaveSlots.MANUAL
+	menu.saves = saves if has_slots else null
+	menu.open(is_saving() or (not SaveSlots.find_last(saves).is_empty() if has_slots else saves.has_save(save_slot)))
 
 
 ## Devuelve el vehículo a la cabaña, y con él a quien vaya a pie. En la zona de pruebas es

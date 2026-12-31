@@ -4,6 +4,9 @@ extends RefCounted
 ## uno, cuáles se han hecho y el dinero ganado. Se pueden llevar varios a la vez, en
 ## cualquier orden, pero no el mismo dos veces.
 
+## Se ha aceptado, entregado, cobrado o gastado algo.
+signal changed
+
 enum State { OPEN, ACTIVE, DONE }
 
 ## Menos que esto no cuenta como que falte algo: son restos de redondeo.
@@ -43,6 +46,7 @@ func accept(contract: ContractDefinition) -> bool:
 	if get_state(contract) != State.OPEN:
 		return false
 	active.append(contract)
+	changed.emit()
 	return true
 
 
@@ -76,6 +80,7 @@ func deliver(contract: ContractDefinition, mass: float) -> bool:
 	if not active.has(contract) or mass <= 0.0 or mass > get_missing(contract):
 		return false
 	_delivered[contract.contract_id] = get_delivered(contract) + mass
+	changed.emit()
 	return true
 
 
@@ -89,6 +94,7 @@ func collect(contract: ContractDefinition) -> int:
 	_done[contract.contract_id] = true
 	_delivered.erase(contract.contract_id)
 	active.erase(contract)
+	changed.emit()
 	return payment
 
 
@@ -97,11 +103,13 @@ func spend(amount: int) -> bool:
 	if amount < 0 or amount > money:
 		return false
 	money -= amount
+	changed.emit()
 	return true
 
 
 func earn(amount: int) -> void:
 	money += maxi(amount, 0)
+	changed.emit()
 
 
 func to_dictionary() -> Dictionary:

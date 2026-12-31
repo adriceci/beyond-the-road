@@ -5,6 +5,9 @@ extends CanvasLayer
 
 signal save_requested
 signal load_requested
+## Con varios huecos, lo que se elige es uno de ellos.
+signal slot_save_requested(slot: String)
+signal slot_load_requested(slot: String)
 signal reset_requested
 signal quit_requested(save_first: bool)
 
@@ -44,6 +47,9 @@ var rescue_cost: int = -1:
 		rescue_cost = value
 		(%Reset as Button).text = "Vehículo al inicio" if value < 0 else "Pedir un rescate"
 
+## Dónde se guardan las partidas con varios huecos, o null si solo hay uno.
+var saves: SaveGameService
+
 var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 
 @onready var _continue: Button = %Continue
@@ -58,7 +64,7 @@ var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 func _ready() -> void:
 	visible = false
 	_continue.pressed.connect(close)
-	(%Save as Button).pressed.connect(_choose.bind(save_requested.emit))
+	(%Save as Button).pressed.connect(_ask_save)
 	_load.pressed.connect(_ask_load)
 	(%Reset as Button).pressed.connect(ask_rescue)
 	(%ShowControls as Button).pressed.connect(func() -> void: _show_page(_controls))
@@ -106,7 +112,24 @@ func _choose(action: Callable) -> void:
 	action.call()
 
 
+func _ask_save() -> void:
+	if saves == null:
+		_choose(save_requested.emit)
+		return
+	var answers: Dictionary[String, Callable] = {}
+	for slot: String in SaveSlots.MANUAL:
+		answers["%s: %s" % [SaveSlots.NAMES[slot], SaveSlots.describe(saves, slot)]] = slot_save_requested.emit.bind(slot)
+	_ask("¿Dónde quieres guardar? Lo que hubiera en ese hueco se sustituye.", answers)
+
+
 func _ask_load() -> void:
+	if saves != null:
+		var slots: Dictionary[String, Callable] = {}
+		for slot: String in SaveSlots.NAMES:
+			if saves.has_save(slot):
+				slots["%s: %s" % [SaveSlots.NAMES[slot], SaveSlots.describe(saves, slot)]] = slot_load_requested.emit.bind(slot)
+		_ask("Se perderá lo que hayas hecho desde la última vez que guardaste.", slots)
+		return
 	_ask("Se perderá lo que hayas hecho desde la última vez que guardaste.", {
 		"Cargar partida": load_requested.emit,
 	})

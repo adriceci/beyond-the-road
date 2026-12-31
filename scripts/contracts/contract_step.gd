@@ -26,7 +26,8 @@ static func list(contract: ContractDefinition, session: SpikeSession) -> Array[C
 		if origin != null:
 			steps.append(ContractStep.new("Dejar el vehículo en la zona marcada", origin.is_in_zone(point)))
 		steps.append(ContractStep.new("Tener sitio para %.0f kg" % contract.required_kg,
-				session.cargo.can_add(contract.required_kg), "%.0f kg libres" % session.cargo.get_free_capacity()))
+				session.cargo.can_fit(contract.material_id, contract.required_kg),
+				"%.0f kg libres" % session.cargo.get_room(contract.material_id)))
 	elif contract.required_kg > 0.0:
 		var brought: float = session.contracts.get_delivered(contract) + session.get_deliverable(contract)
 		var goods: String = "las cajas" if contract.provided else session.get_material_name(contract.material_id)

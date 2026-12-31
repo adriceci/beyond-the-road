@@ -131,7 +131,8 @@ func _measure_rut(moisture: float, cargo: float, chassis: float = 1100.0) -> flo
 	var world: TerrainWorld = await _spawn_world(moisture)
 	var vehicle: TestVehicleController = await _spawn_vehicle(world)
 	vehicle.chassis_mass = chassis
-	vehicle.set_cargo_mass(cargo)
+	# Como en el spike: el peso repartido entre las cuatro ruedas.
+	vehicle.set_cargo_mass(cargo, vehicle.center_of_mass_offset)
 	var system: WheelDeformationSystem = TerrainFixture.attach_wheel_deformation(tree, world, vehicle)
 	var before: float = _rut_height(world)
 	await _drive(world, vehicle)
