@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://resources/models/heavy_recovery.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+vehicle_id = "recovery"
+display_name = "Grúa de rescate"
+description = "Pesada y con el cabrestante más fuerte: saca coches y troncos que nadie más mueve. Lenta, sedienta y se hunde."
+model = ExtResource("2")
+price = 6500
+level = 4
+chassis_mass = 3000.0
+max_drive_force = 22000.0
+max_power_kw = 150.0
+max_speed = 15.0
+brake_torque = 5200.0
+max_steering_degrees = 28.0
+tank = 90.0
+thirst = 2.1
+wheel_radius = 0.5
+tire_width = 0.36
+contact_length = 0.42
+wheel_inertia = 6.0
+spring_stiffness = 82000.0
+damping = 8300.0
+track = 0.86
+axle_height = -0.06
+cargo_kg = 700.0
+cargo_m3 = 0.7
+winch_strength = 2.6
+front_stretch = 1.25
+rear_stretch = 1.75
+side_stretch = 1.85
+body_box = AABB(-0.3, 0.3, 0.58, 0.6, 1.2, 0.75)

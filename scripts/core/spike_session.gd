@@ -76,6 +76,8 @@ var saves := SaveGameService.new()
 var contracts := ContractBook.new()
 ## Las demás regiones en las que se ha estado, comprimidas (ver RegionArchive).
 var other_regions: Dictionary = {}
+## Los vehículos que se tienen.
+var fleet := Fleet.new()
 
 ## Modo al que se vuelve al dejar de observar.
 ## Repuestos y reparaciones en el campo.
@@ -149,6 +151,7 @@ func _ready() -> void:
 	repairs = Repairs.new(vehicle.condition, vehicle.drivetrain)
 	vehicle.drivetrain.warned.connect(hud.show_message)
 	vehicle.setup.changed.connect(_update_capacity)
+	vehicle.replaced.connect(_refit_vehicle)
 	vehicle.condition.fault_appeared.connect(hud.show_message)
 	winch.message_changed.connect(hud.show_message)
 	tools.toolbox.changed.connect(_show_winch)
@@ -451,9 +454,9 @@ func is_busy() -> bool:
 ## Lo que cabe en el vehículo con las mejoras que lleva.
 func _update_capacity() -> void:
 	var extra: Vector2 = vehicle.setup.get_extra_capacity()
-	cargo.capacity_kg = CARGO_CAPACITY_KG + extra.x
+	cargo.capacity_kg = get_base_capacity().x + extra.x
 	_update_luggage()
-	vehicle.drivetrain.tank = Drivetrain.new().tank + (VehicleSetup.BIG_TANK_LITRES if vehicle.setup.has("big_tank") else 0.0)
+	vehicle.drivetrain.tank = (vehicle.definition.tank if vehicle.definition != null else Drivetrain.new().tank) + (VehicleSetup.BIG_TANK_LITRES if vehicle.setup.has("big_tank") else 0.0)
 	vehicle.drivetrain.refuel(0.0)
 
 
@@ -461,8 +464,8 @@ func _update_capacity() -> void:
 func _update_luggage() -> void:
 	var stowed: Vector2 = tools.toolbox.get_stowed()
 	var on_roof: bool = vehicle.setup.has("roof_rack")
-	vehicle.set_load(&"tools", stowed.x, ROOF_LUGGAGE if on_roof else BED_LUGGAGE)
-	cargo.limit_volume(CARGO_CAPACITY_M3 + vehicle.setup.get_extra_capacity().y
+	vehicle.set_load(&"tools", stowed.x, ROOF_LUGGAGE if on_roof else vehicle.adapt(BED_LUGGAGE))
+	cargo.limit_volume(get_base_capacity().y + vehicle.setup.get_extra_capacity().y
 			- (0.0 if on_roof else stowed.y * 0.001), terrain.palette)
 
 
@@ -504,7 +507,68 @@ func can_remove_upgrade(id: String) -> bool:
 	vehicle.setup.mounted.erase(id)
 	var extra: Vector2 = vehicle.setup.get_extra_capacity()
 	vehicle.setup.mounted = before
-	return cargo.get_total_mass() <= CARGO_CAPACITY_KG + extra.x and cargo.get_volume() <= CARGO_CAPACITY_M3 + extra.y
+	return cargo.get_total_mass() <= get_base_capacity().x + extra.x and cargo.get_volume() <= get_base_capacity().y + extra.y
+
+
+## Kilos y metros cúbicos que caben en el vehículo sin mejoras.
+func get_base_capacity() -> Vector2:
+	return Vector2(vehicle.definition.cargo_kg, vehicle.definition.cargo_m3) if vehicle.definition != null \
+			else Vector2(CARGO_CAPACITY_KG, CARGO_CAPACITY_M3)
+
+
+## Lo que depende del modelo y de las medidas del vehículo.
+func _refit_vehicle() -> void:
+	var bed: Rect2 = vehicle.definition.get_bed()
+	_cargo_view.position.z = bed.get_center().y
+	_cargo_view.bed_size = bed.size
+	winch.strength = vehicle.definition.winch_strength
+	lights.rebuild()
+	dirt.rebuild()
+	vehicle.animator.set_occupied(not is_on_foot())
+	_update_capacity()
+	_update_cargo()
+
+
+## Lo que impide coger otro de los vehículos que se tienen, o vacío.
+func get_swap_problem(id: String) -> String:
+	if not is_vehicle_at_garage():
+		return "Trae el vehículo a la zona marcada"
+	var extra: Vector2 = vehicle.setup.get_extra_capacity()
+	var next: VehicleDefinition = Fleet.find(id)
+	var stowed: float = 0.0 if vehicle.setup.has("roof_rack") else tools.toolbox.get_stowed().y * 0.001
+	if cargo.get_total_mass() > next.cargo_kg + extra.x or cargo.get_volume() + stowed > next.cargo_m3 + extra.y:
+		return "Descarga antes: no le cabe lo que llevas"
+	if winch.is_attached():
+		return "Suelta antes el cabrestante"
+	return ""
+
+
+func swap_vehicle(id: String) -> bool:
+	if not fleet.parked.has(id) or not get_swap_problem(id).is_empty():
+		return false
+	var place: Transform3D = vehicle.global_transform
+	fleet.swap(id, vehicle)
+	_update_capacity()
+	var ground: SurfaceSample = terrain.service.get_surface_sample(place.origin)
+	vehicle.reset_to(Vector3(place.origin.x, ground.height, place.origin.z), place.basis.get_euler().y)
+	return true
+
+
+func buy_vehicle(id: String) -> bool:
+	var next: VehicleDefinition = Fleet.find(id)
+	if fleet.owns(id) or next.level > contracts.get_level() or not get_swap_problem(id).is_empty() or not contracts.spend(next.price):
+		return false
+	fleet.add(id)
+	return swap_vehicle(id)
+
+
+## Solo los que esperan en el taller, y el compacto no: siempre queda uno.
+func sell_vehicle(id: String) -> bool:
+	if not fleet.parked.has(id) or Fleet.find(id).price == 0:
+		return false
+	fleet.parked.erase(id)
+	contracts.earn(Market.get_resale(Fleet.find(id).price))
+	return true
 
 
 func buy_fuel() -> bool:
@@ -535,7 +599,7 @@ func toggle_jack() -> void:
 
 
 func is_near_vehicle() -> bool:
-	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M
+	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M + get_vehicle_half_size().y - 1.5
 
 
 ## Sitio cuyo tablón se puede leer, o null. Si el vehículo está más cerca, tiene preferencia.
@@ -888,7 +952,7 @@ func dump_cargo() -> bool:
 		hud.show_message("El vehículo no lleva %s. Pulsa Q para cambiar" % get_material_name(chosen))
 		return false
 	var back: Vector3 = vehicle.global_position \
-			+ Basis(Vector3.UP, vehicle.global_rotation.y) * Vector3(0.0, 0.0, DUMP_DISTANCE_M)
+			+ Basis(Vector3.UP, vehicle.global_rotation.y) * Vector3(0.0, 0.0, get_dump_distance())
 	var mass: float = minf(DUMP_KG, cargo.get_mass(id))
 	var result: MutationResult = terrain.materials.deposit(
 			Vector2(back.x, back.z), DUMP_RADIUS_M, mass, id, cargo)
@@ -1238,7 +1302,7 @@ func respawn_vehicle() -> void:
 
 
 func _update_cargo() -> void:
-	vehicle.set_cargo_mass(cargo.get_total_mass())
+	vehicle.set_cargo_mass(cargo.get_total_mass(), vehicle.adapt(TestVehicleController.CARGO_CENTER))
 	_cargo_view.show_cargo(cargo, terrain.palette)
 
 
@@ -1257,7 +1321,7 @@ func leave_obstacles() -> void:
 	terrain.roadside.clear_around(_flatten(vehicle.global_position), 1.0)
 	var forward: Vector3 = -vehicle.global_basis.z
 	if terrain.obstacles.overlaps_box(_flatten(vehicle.global_position),
-			_flatten(forward).normalized(), Vector2(0.55, 1.4)) \
+			_flatten(forward).normalized(), get_vehicle_half_size() - Vector2(0.275, 0.1)) \
 			or _is_in_building(vehicle.global_position, 1.4):
 		respawn_vehicle()
 	if is_on_foot() and (_is_in_building(player.global_position, 0.3)
@@ -1274,6 +1338,15 @@ func _is_in_building(point: Vector3, margin: float) -> bool:
 	return false
 
 
+func get_vehicle_half_size() -> Vector2:
+	return vehicle.definition.get_half_size() if vehicle.definition != null else Vector2(0.825, 1.5)
+
+
+## Desde el centro del vehículo hasta donde cae la carga al volcarla.
+func get_dump_distance() -> float:
+	return DUMP_DISTANCE_M - 1.5 + vehicle.adapt(Vector3(0.0, 0.0, 1.5)).z
+
+
 func _flatten(point: Vector3) -> Vector2:
 	return Vector2(point.x, point.z)
 
@@ -1282,7 +1355,8 @@ func _flatten(point: Vector3) -> Vector2:
 func _find_exit_point() -> Vector3:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var frame := Basis(Vector3.UP, vehicle.global_rotation.y)
-	for offset: Vector3 in [DOOR_PLACE, Vector3(-1.6, 0, 0), Vector3(1.6, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
+	var half: Vector2 = get_vehicle_half_size() + Vector2(0.775, 1.0)
+	for offset: Vector3 in [DOOR_PLACE, Vector3(-half.x, 0, 0), Vector3(half.x, 0, 0), Vector3(0, 0, half.y), Vector3(0, 0, -half.y)]:
 		var point: Vector3 = vehicle.global_position + frame * offset
 		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
 		if surface == null:

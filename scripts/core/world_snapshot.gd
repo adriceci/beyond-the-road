@@ -32,6 +32,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"dirt": session.dirt.amount,
 		"weather": session.weather.to_dictionary(),
 		"regions": session.other_regions.duplicate(),
+		"fleet": session.fleet.to_dictionary(),
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -132,6 +133,8 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		return "Los coches atascados no son válidos"
 	if not Weather.is_valid(state.get("weather")) or not state.get("dirt") is float:
 		return "El tiempo guardado no es válido"
+	if not Fleet.is_valid(state.get("fleet")):
+		return "Los vehículos guardados no son válidos"
 	if not RegionArchive.is_valid(state.get("regions")):
 		return "Las otras regiones guardadas no son válidas"
 	if not Roadside.is_valid(state.get("roadside")):
@@ -172,6 +175,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	terrain.roadside.restore(state["roadside"])
 	session.repairs.cancel()
 	session.repairs.kits = state["kits"].duplicate()
+	session.fleet.restore(state["fleet"], session.vehicle)
 	session.vehicle.condition.restore(state["condition"])
 	session.vehicle.dents.restore(state["body"])
 	session.vehicle.setup.restore(state["setup"])
@@ -182,7 +186,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.other_regions = state["regions"].duplicate()
 	var body: TestVehicleController = session.vehicle
 	body.chassis_mass = vehicle["chassis_mass"]
-	body.set_cargo_mass(session.cargo.get_total_mass())
+	body.set_cargo_mass(session.cargo.get_total_mass(), body.adapt(TestVehicleController.CARGO_CENTER))
 	body.move_to(vehicle["transform"], vehicle["linear_velocity"], vehicle["angular_velocity"])
 	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
 	session.player.place(player["position"], player["yaw"])

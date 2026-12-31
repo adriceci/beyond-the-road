@@ -173,7 +173,7 @@ func _on_use_advanced(result: MutationResult) -> void:
 
 func _on_cargo_dumped(material_id: int) -> void:
 	var vehicle: TestVehicleController = _session.vehicle
-	var at: Vector3 = vehicle.global_position + vehicle.global_basis.z * SpikeSession.DUMP_DISTANCE_M + Vector3.UP * 0.3
+	var at: Vector3 = vehicle.global_position + vehicle.global_basis.z * _session.get_dump_distance() + Vector3.UP * 0.3
 	_throw_material(_session.terrain.palette.find(material_id), 0.2, at, vehicle.global_basis.z + Vector3.UP, 2.4, 1.0)
 	burst(ParticleKind.Kind.DUST, at, Vector3.UP, 1.4)
 

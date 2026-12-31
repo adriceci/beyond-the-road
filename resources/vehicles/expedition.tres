@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://resources/models/expedition_4x4.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+vehicle_id = "expedition"
+display_name = "Vehículo de expedición"
+description = "Caja cerrada, mucho depósito y buena altura libre. Hecho para ir lejos sin volver a repostar."
+model = ExtResource("2")
+price = 4800
+level = 3
+chassis_mass = 1850.0
+max_drive_force = 13000.0
+max_power_kw = 120.0
+max_speed = 20.0
+brake_torque = 2900.0
+max_steering_degrees = 31.0
+tank = 95.0
+thirst = 1.35
+wheel_radius = 0.43
+tire_width = 0.3
+contact_length = 0.34
+wheel_inertia = 3.0
+spring_stiffness = 50000.0
+damping = 5200.0
+track = 0.78
+axle_height = -0.01
+cargo_kg = 850.0
+cargo_m3 = 1.3
+winch_strength = 1.5
+front_stretch = 1.12
+rear_stretch = 1.45
+side_stretch = 1.42
+body_box = AABB(-0.56, 0.3, 0.55, 1.12, 1.05, 1.36)

@@ -8,6 +8,10 @@ extends RigidBody3D
 
 ## Algo lo ha frenado de golpe: cuánto ha cambiado su velocidad en un paso, en m/s.
 signal crashed(change: float)
+## Va a cambiar de vehículo: quien tenga algo colgado del modelo debe quitarlo.
+signal replacing
+## Es otro vehículo: el modelo es nuevo.
+signal replaced
 
 const GRAVITY: float = 9.8
 ## Parte del deslizamiento que se corrige en cada paso. Con 1 no queda margen frente
@@ -29,6 +33,9 @@ const RAY_HEAD_M: float = 0.4
 const WOOD_LAYER: int = 16
 ## Choques más flojos no se avisan, en m/s.
 const CRASH_NOTICE: float = 0.5
+## Medidas que cada vehículo trae en su VehicleDefinition.
+const MEASURES: Array[StringName] = [&"chassis_mass", &"max_drive_force", &"max_power_kw", &"max_speed", &"brake_torque",
+	&"max_steering_degrees", &"wheel_radius", &"tire_width", &"contact_length", &"wheel_inertia", &"spring_stiffness", &"damping"]
 ## Centro de la carga en la caja, en los ejes del vehículo.
 const CARGO_CENTER := Vector3(0.0, 0.45, 0.6)
 ## Agua a la altura de las ruedas desde la que el motor sin snorkel la traga, en metros, lo
@@ -81,6 +88,8 @@ var gearbox := Gearbox.new()
 var drivetrain := Drivetrain.new()
 var setup := VehicleSetup.new()
 var jack := Jack.new()
+## Qué vehículo es, o null si se usan las medidas de la escena.
+var definition: VehicleDefinition
 ## El freno está puesto: lo pisa el conductor o es el de estacionamiento.
 var brake_held: bool = false
 var wheels: Array[VehicleWheel] = []
@@ -95,6 +104,9 @@ var _last_velocity: Vector3
 const PAINT_MATERIAL: String = "Paint"
 
 var _paint_material: BaseMaterial3D
+## Colisiones del compacto, de las que salen las demás.
+var _hulls: Dictionary[CollisionShape3D, PackedVector3Array] = {}
+var _body_box: CollisionShape3D
 
 @onready var animator: VehicleAnimator = $Model
 
@@ -106,11 +118,67 @@ func _ready() -> void:
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
 	for child: Node in $Wheels.get_children():
 		wheels.append(child as VehicleWheel)
-	for key: StringName in [&"tire_width", &"contact_length", &"suspension_travel", &"spring_stiffness"]:
-		_base[key] = get(key)
+	_read_base()
 	setup.changed.connect(fit)
 	fit()
 	dents.setup($Model)
+
+
+func _read_base() -> void:
+	for key: StringName in [&"tire_width", &"contact_length", &"suspension_travel", &"spring_stiffness"]:
+		_base[key] = get(key)
+
+
+## Cambia de vehículo: modelo, ruedas, colisiones y medidas. Las mejoras se quedan puestas.
+func use(next: VehicleDefinition) -> void:
+	if next == definition or (definition == null and next.vehicle_id == Fleet.FIRST):
+		definition = next
+		return
+	definition = next
+	replacing.emit()
+	suspension_travel = _base[&"suspension_travel"]
+	for key: StringName in MEASURES:
+		set(key, next.get(key))
+	_read_base()
+	for wheel: VehicleWheel in wheels:
+		wheel.position = next.get_anchor(wheel.steers, wheel.position.x > 0.0)
+		wheel.spin_speed = 0.0
+		wheel.compression = 0.0
+	_reshape(next)
+	jack.remove()
+	animator.replace(next.model)
+	_paint_material = null
+	dents.setup(animator)
+	fit()
+	replaced.emit()
+
+
+func _reshape(next: VehicleDefinition) -> void:
+	for shape: CollisionShape3D in [$Collision, $CabinCollision]:
+		if not _hulls.has(shape):
+			_hulls[shape] = (shape.shape as ConvexPolygonShape3D).points
+		var points := PackedVector3Array()
+		for point: Vector3 in _hulls[shape]:
+			points.append(next.stretch(point))
+		# Una forma nueva: la de la escena la comparten todos los vehículos.
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = points
+		shape.shape = hull
+	if _body_box != null:
+		_body_box.queue_free()
+		_body_box = null
+	if next.body_box.has_volume():
+		var box := BoxShape3D.new()
+		box.size = next.body_box.size
+		_body_box = CollisionShape3D.new()
+		_body_box.shape = box
+		_body_box.position = next.body_box.get_center()
+		add_child(_body_box)
+
+
+## Un punto del compacto, en su sitio en este vehículo.
+func adapt(point: Vector3) -> Vector3:
+	return definition.stretch(point) if definition != null else point
 
 
 ## Aplica las mejoras que lleva puestas.
@@ -120,12 +188,14 @@ func fit() -> void:
 	contact_length = _base[&"contact_length"] * setup.get_length_factor()
 	suspension_travel = _base[&"suspension_travel"] + (VehicleSetup.LIFT_M if lift else 0.0)
 	spring_stiffness = _base[&"spring_stiffness"] * (VehicleSetup.LIFT_STIFFNESS if lift else 1.0)
-	drivetrain.thirst = setup.get_tires()[7]
+	drivetrain.thirst = setup.get_tires()[7] * (definition.thirst if definition != null else 1.0)
 	condition.front_guard = 0.35 if setup.has("bumper") else 1.0
 	condition.under_guard = 0.5 if setup.has("skid_plates") else 1.0
 	condition.tire_toughness = setup.get_tires()[8]
 	for id: String in VehicleSetup.WEIGHTS:
-		_loads[StringName(id)] = VehicleSetup.WEIGHTS[id] if setup.has(id) else Vector4.ZERO
+		var weight: Vector4 = VehicleSetup.WEIGHTS[id] if setup.has(id) else Vector4.ZERO
+		var place: Vector3 = adapt(Vector3(weight.x, weight.y, weight.z))
+		_loads[StringName(id)] = Vector4(place.x, place.y, place.z, weight.w)
 	_update_mass()
 	for piece: String in VehicleSetup.PIECES:
 		var view: Node3D = animator.find_child(piece, true, false) as Node3D
@@ -172,7 +242,7 @@ func _update_mass() -> void:
 	var spread: Vector3 = _get_spread(center_of_mass_offset, chassis_mass)
 	for part: Vector4 in _loads.values():
 		spread += _get_spread(Vector3(part.x, part.y, part.z), part.w)
-	inertia = INERTIA_PER_KG * mass + spread
+	inertia = INERTIA_PER_KG * (definition.get_inertia_factor() if definition != null else Vector3.ONE) * mass + spread
 
 
 func _get_spread(center: Vector3, value: float) -> Vector3:
@@ -196,7 +266,7 @@ func get_available_grip() -> float:
 
 ## Coloca el vehículo parado y derecho.
 func reset_to(position_on_ground: Vector3, yaw: float) -> void:
-	move_to(Transform3D(Basis(Vector3.UP, yaw), position_on_ground + Vector3.UP * 0.75),
+	move_to(Transform3D(Basis(Vector3.UP, yaw), position_on_ground + Vector3.UP * (0.80 + wheel_radius - 0.36 - wheels[0].position.y)),
 			Vector3.ZERO, Vector3.ZERO)
 
 

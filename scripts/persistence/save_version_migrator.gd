@@ -72,6 +72,7 @@ static func _add_expansion(state: Dictionary) -> void:
 		contracts["reputation"] = contracts["done"].size()
 	state["cars"] = {}
 	state["regions"] = {}
+	state["fleet"] = Fleet.new().to_dictionary()
 	state["lights"] = false
 	state["dirt"] = 0.0
 	var weather := Weather.new(Climate.new(), GroundWeather.new())

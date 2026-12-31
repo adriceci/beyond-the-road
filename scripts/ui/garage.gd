@@ -18,6 +18,8 @@ var _painting: bool = false
 ## Mejora que se está viendo, o vacío. Con _customizing la lista es la de las mejoras.
 var _upgrade: String = ""
 var _customizing: bool = false
+## Vehículo que se está mirando, o vacío.
+var _model: String = ""
 
 var _session: SpikeSession
 
@@ -59,6 +61,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_tool(tool: ToolDefinition) -> void:
+	_model = ""
 	opened = tool
 	_kit = -1
 	_selling = false
@@ -83,6 +86,7 @@ func show_upgrade(id: String = "") -> void:
 
 
 func show_kit(kit: int) -> void:
+	_model = ""
 	opened = null
 	_kit = kit
 	_selling = false
@@ -91,6 +95,7 @@ func show_kit(kit: int) -> void:
 
 
 func show_market() -> void:
+	_model = ""
 	opened = null
 	_kit = -1
 	_selling = true
@@ -104,12 +109,22 @@ func show_paint() -> void:
 	_refresh()
 
 
+## Los vehículos que se venden y los que ya se tienen.
+func show_model(id: String = "") -> void:
+	show_vehicle()
+	_model = id if not id.is_empty() else _session.fleet.current
+	_refresh()
+
+
 func _refresh() -> void:
 	var box: Toolbox = _session.tools.toolbox
 	HudStyle.clear(_rows)
 	var chosen: Button = null
 	if _customizing:
 		_refresh_upgrades()
+		return
+	if not _model.is_empty():
+		_refresh_models()
 		return
 	for tool: ToolDefinition in box.catalog:
 		var state: String = "%d €" % tool.price
@@ -124,6 +139,7 @@ func _refresh() -> void:
 	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
 	if opened == null and _kit < 0 and not _selling:
 		chosen = row
+	_add_row("models", "Cambiar de vehículo", Fleet.find(_session.fleet.current).display_name, show_model)
 	_add_row("upgrades", "Mejoras del vehículo", "%d puestas" % (_session.vehicle.setup.mounted.size() - 1), show_upgrade)
 	_add_row("paint", "Pintar el vehículo", VehicleSetup.COLORS[_session.vehicle.setup.color][0], show_paint)
 	for kit: int in Repairs.Kit.values():
@@ -150,6 +166,48 @@ func _refresh() -> void:
 		_show_vehicle_detail()
 	if chosen != null:
 		chosen.grab_focus()
+
+
+func _refresh_models() -> void:
+	var chosen: Button = null
+	_add_row("back", "Volver al taller", "", show_vehicle)
+	for id: String in Fleet.IDS:
+		var each: VehicleDefinition = Fleet.find(id)
+		var state: String = "En uso" if id == _session.fleet.current else "En el taller" if _session.fleet.owns(id) else "%d €" % each.price
+		var row: Button = _add_row(id, each.display_name, state, show_model.bind(id))
+		if id == _model:
+			chosen = row
+	HudStyle.clear(_detail)
+	_notice.text = "Las mejoras y la pintura valen para todos: pasan al vehículo que cojas."
+	_show_model_detail(Fleet.find(_model))
+	chosen.grab_focus()
+
+
+func _show_model_detail(model: VehicleDefinition) -> void:
+	_add_heading(model.display_name, model.description)
+	for line: String in ["Pesa %.0f kg · motor de %.0f kW · hasta %.0f km/h" % [model.chassis_mass, model.max_power_kw, model.max_speed * 3.6],
+			"Carga %.0f kg y %.0f litros · depósito de %.0f litros" % [model.cargo_kg, model.cargo_m3 * 1000.0, model.tank],
+			"Ruedas de %.0f cm · cabrestante ×%.1f · consumo ×%.1f" % [model.wheel_radius * 200.0, model.winch_strength, model.thirst]]:
+		_detail.add_child(Paper.make_label(line, &"Strong"))
+	var id: String = model.vehicle_id
+	if id == _session.fleet.current:
+		_detail.add_child(Paper.make_label("Es el que llevas.", &"", 0.85))
+		return
+	var problem: String = _session.get_swap_problem(id)
+	if not _session.fleet.owns(id):
+		if model.level > _session.contracts.get_level():
+			problem = "Solo se vende a quien es «%s». Cumple más encargos." % ContractBook.LEVEL_NAMES[model.level].to_lower()
+		elif model.price > _session.contracts.money:
+			problem = "Te faltan %d € para comprarlo." % (model.price - _session.contracts.money)
+	if not problem.is_empty():
+		_detail.add_child(Paper.make_label(problem, &"Strong"))
+	elif _session.fleet.owns(id):
+		_detail.add_child(Paper.make_button("Coger este", _act.bind(_session.swap_vehicle.bind(id))))
+	else:
+		_detail.add_child(Paper.make_button("Comprar por %d €" % model.price, _act.bind(_session.buy_vehicle.bind(id))))
+	if _session.fleet.parked.has(id) and model.price > 0:
+		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(model.price),
+				_act.bind(_session.sell_vehicle.bind(id))))
 
 
 func _refresh_upgrades() -> void:

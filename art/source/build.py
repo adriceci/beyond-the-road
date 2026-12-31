@@ -59,28 +59,28 @@ def build_character():
     return rig
 
 
-def build_vehicle(reference=False):
+def build_vehicle(reference=False, name="compact_4x4"):
     """Godot da a cada animación una clave de todas las piezas animadas del archivo. Por eso las
     que mueven ruedas y volante, que en el juego dependen de la física, van en otro archivo."""
     meshkit.reset_scene(clips.FPS)
-    vehicle_model.build()
+    vehicle_model.build(name)
     chosen = [c for c in clips.VEHICLE if reference or c[0] not in clips.PHYSICS_DRIVEN]
-    for name, length, loop, parts in chosen:
+    for clip, length, loop, parts in chosen:
         times = [i / clips.FPS for i in range(round(length * clips.FPS) + 1)]
         for part, (channel, function) in parts.items():
             obj = bpy.data.objects[part]
             obj.rotation_mode = "QUATERNION"
             if channel == "lift":
-                rigging.record(obj, name, {("location", 2, "Location"): [function(t) for t in times]})
+                rigging.record(obj, clip, {("location", 2, "Location"): [function(t) for t in times]})
                 continue
             values = [clips.part_rotation(channel, function(t)) for t in times]
             for a, b in zip(values, values[1:]):
                 if a.dot(b) < 0:
                     b.negate()
-            rigging.record(obj, name + ("-loop" if loop else ""),
+            rigging.record(obj, clip + ("-loop" if loop else ""),
                            {("rotation_quaternion", i, "Rotation"): [q[i] for q in values] for i in range(4)})
-    print("compact_4x4", meshkit.triangles(bpy.data.objects), "triángulos,", len(chosen), "animaciones")
-    export("compact_4x4_reference" if reference else "compact_4x4")
+    print(name, meshkit.triangles(bpy.data.objects), "triángulos,", len(chosen), "animaciones")
+    export("compact_4x4_reference" if reference else name)
 
 
 def build_tools(names):
@@ -127,8 +127,9 @@ if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if not asked or "character" in asked:
         build_character()
-    if not asked or "compact_4x4" in asked:
-        build_vehicle()
+    for vehicle in vehicle_model.SPECS:
+        if not asked or vehicle in asked:
+            build_vehicle(name=vehicle)
     if not asked or "compact_4x4_reference" in asked:
         build_vehicle(reference=True)
     build_tools([name for name in tools_model.BUILDERS if not asked or name in asked])

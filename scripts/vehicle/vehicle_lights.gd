@@ -21,13 +21,12 @@ var _braking: bool = false
 
 func _ready() -> void:
 	rebuild.call_deferred()
+	vehicle.replacing.connect(_remove_lamps)
 
 
 ## Vuelve a colgar los faros del modelo, que puede haber cambiado.
 func rebuild() -> void:
-	for lamp: SpotLight3D in _lamps:
-		lamp.queue_free()
-	_lamps.clear()
+	_remove_lamps()
 	for side: String in ["Left", "Right"]:
 		var mark: Node3D = vehicle.animator.find_child("Headlight%s" % side, true, false)
 		if mark == null:
@@ -45,6 +44,12 @@ func rebuild() -> void:
 		_lamps.append(lamp)
 	is_on = is_on
 	_show_glass()
+
+
+func _remove_lamps() -> void:
+	for lamp: SpotLight3D in _lamps:
+		lamp.queue_free()
+	_lamps.clear()
 
 
 func _process(_delta: float) -> void:

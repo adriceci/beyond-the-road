@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://resources/models/utility_4x4.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+vehicle_id = "utility"
+display_name = "Todoterreno de trabajo"
+description = "Equilibrado: algo más de caja, de motor y de altura que el compacto. Vale para casi todo."
+model = ExtResource("2")
+price = 1600
+level = 1
+chassis_mass = 1400.0
+max_drive_force = 9200.0
+max_power_kw = 80.0
+max_speed = 19.0
+brake_torque = 2000.0
+max_steering_degrees = 31.0
+tank = 42.0
+thirst = 1.2
+wheel_radius = 0.39
+tire_width = 0.27
+contact_length = 0.28
+wheel_inertia = 2.0
+spring_stiffness = 38000.0
+damping = 3900.0
+track = 0.74
+axle_height = 0.03
+cargo_kg = 750.0
+cargo_m3 = 0.8
+winch_strength = 1.2
+front_stretch = 1.05
+rear_stretch = 1.25
+side_stretch = 1.18

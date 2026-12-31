@@ -50,16 +50,18 @@ var _point: Vector3
 var _hook: Node3D
 var _mesh := ImmediateMesh.new()
 
-@onready var _front: Node3D = vehicle.get_node("Model/Compact4x4/Markers/TowFront")
-@onready var _rear: Node3D = vehicle.get_node("Model/Compact4x4/Markers/TowRear")
+var _front: Node3D
+var _rear: Node3D
 @onready var _model: Node3D = preload("res://resources/models/winch.glb").instantiate()
 
 
 func _ready() -> void:
 	# Antes que el vehículo, para que sepa en este mismo paso si tiran de él.
 	process_physics_priority = -10
-	_front.add_child(_model)
 	_model.visible = false
+	_hang()
+	vehicle.replacing.connect(_unhang)
+	vehicle.replaced.connect(_hang)
 	var view := MeshInstance3D.new()
 	view.mesh = _mesh
 	view.top_level = true
@@ -70,6 +72,18 @@ func _ready() -> void:
 	material.roughness = 0.6
 	view.material_override = material
 	add_child(view)
+
+
+## Los enganches son del modelo, que cambia con el vehículo.
+func _hang() -> void:
+	_front = vehicle.animator.find_child("TowFront", true, false)
+	_rear = vehicle.animator.find_child("TowRear", true, false)
+	_front.add_child(_model)
+
+
+func _unhang() -> void:
+	release()
+	_front.remove_child(_model)
 
 
 ## Se ve en el morro del vehículo cuando ya es del jugador.

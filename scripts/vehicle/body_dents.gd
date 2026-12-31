@@ -24,6 +24,7 @@ var _originals: Dictionary[MeshInstance3D, Mesh] = {}
 
 func setup(model: Node3D) -> void:
 	_model = model
+	_originals.clear()
 	for part: String in PARTS:
 		var view: MeshInstance3D = model.find_child(part, true, false) as MeshInstance3D
 		if view != null:

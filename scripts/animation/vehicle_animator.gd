@@ -22,11 +22,45 @@ var _climb_left: float = 0.0
 
 
 func _ready() -> void:
+	_hang_wheels()
+	driver.sit()
+
+
+## Pone el modelo de otro vehículo. Este nodo sigue siendo el mismo.
+func replace(model: PackedScene) -> void:
+	finish()
+	for wheel: Node3D in vehicle.get_node("Wheels").get_children():
+		for old: Node in wheel.get_node("Visual").get_children():
+			old.free()
+	for child: Node in get_children():
+		child.free()
+	var fresh: Node = model.instantiate()
+	for child: Node in fresh.get_children():
+		fresh.remove_child(child)
+		_disown(child)
+		add_child(child)
+	fresh.free()
+	_player = $AnimationPlayer
+	_steering_wheel = find_child("SteeringWheel", true, false)
+	driver.door_mark = find_child("DoorMarkLeft", true, false)
+	driver.seat = find_child("DriverSeat", true, false)
+	_hang_wheels()
+	if driver.visible:
+		driver.sit()
+
+
+## Los nodos eran de la escena del modelo; al cambiar de padre no deben apuntar a ella.
+func _disown(node: Node) -> void:
+	node.owner = null
+	for child: Node in node.get_children():
+		_disown(child)
+
+
+func _hang_wheels() -> void:
 	# Cada rueda del modelo pasa a colgar de la que mueve la física.
 	for wheel: Node3D in vehicle.get_node("Wheels").get_children():
 		var mesh: Node3D = find_child("%sMesh" % wheel.name, true, false)
 		mesh.reparent(wheel.get_node("Visual"), false)
-	driver.sit()
 
 
 func _process(delta: float) -> void:
