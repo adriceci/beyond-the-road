@@ -3,6 +3,11 @@ extends Node3D
 ## Tala los árboles y lleva la cuenta de los troncos caídos. Los troncos son cuerpos
 ## físicos; los árboles en pie y los tocones son de Forest.
 
+## Un árbol en pie acaba de ceder.
+signal tree_felled(wood: WoodLog)
+## Se ha separado un trozo.
+signal log_cut(at: Vector3)
+
 ## Largo del tronco de un árbol de tamaño 1, por encima de un tocón de altura mínima.
 const TREE_LENGTH_M: float = 3.6
 ## Empujón con el que empieza a caer, en rad/s.
@@ -61,6 +66,7 @@ func fell(obstacle: Obstacle, direction: Vector2,
 	var spin: Vector3 = Vector3.UP.cross(Vector3(way.x, 0.0, way.y)) * FALL_SPIN
 	fallen.angular_velocity = spin
 	fallen.linear_velocity = spin.cross(Vector3.UP * fallen.length * 0.5)
+	tree_felled.emit(fallen)
 	return fallen
 
 
@@ -79,6 +85,7 @@ func lower_stump(obstacle: Obstacle, direction: Vector2, height: float) -> WoodL
 			Transform3D(Basis(Vector3.UP, obstacle.yaw), _forest.get_ground(obstacle)
 			+ Vector3.UP * (obstacle.cut_height + 0.01 + length * 0.5)), obstacle.cut_height)
 	piece.cuts = _pick_cuts(cuts, obstacle.cut_height, old)
+	log_cut.emit(piece.global_position)
 	var way: Vector2 = direction.normalized()
 	piece.linear_velocity = Vector3(way.x, 0.0, way.y) * STUMP_PUSH
 	return piece
@@ -184,6 +191,7 @@ func cut(wood: WoodLog, point: Vector3) -> Array[WoodLog]:
 	# Se separan un poco, para que se vea el corte.
 	pieces[0].linear_velocity = -axis * CUT_SPEED
 	pieces[1].linear_velocity = axis * CUT_SPEED
+	log_cut.emit(base + axis * first)
 	return pieces
 
 

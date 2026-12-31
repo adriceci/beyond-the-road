@@ -142,6 +142,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
 	session.player.place(player["position"], player["yaw"])
 	session.leave_obstacles()
+	session.world_restored.emit()
 
 
 ## Huella de todo lo que no se mueve solo, para comparar dos estados.

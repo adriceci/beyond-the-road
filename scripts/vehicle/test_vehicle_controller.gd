@@ -6,6 +6,9 @@ extends RigidBody3D
 ##
 ## El frente es -Z. Los mandos se fijan desde fuera con throttle, steering y brake.
 
+## Algo lo ha frenado de golpe: cuánto ha cambiado su velocidad en un paso, en m/s.
+signal crashed(change: float)
+
 const GRAVITY: float = 9.8
 ## Parte del deslizamiento que se corrige en cada paso. Con 1 no queda margen frente
 ## a la interacción entre ruedas y suspensión.
@@ -24,6 +27,8 @@ const PROFILE_REACH: float = 0.7
 const RAY_HEAD_M: float = 0.4
 ## Capa de física de los troncos caídos, los trozos y los tocones.
 const WOOD_LAYER: int = 16
+## Choques más flojos no se avisan, en m/s.
+const CRASH_NOTICE: float = 0.5
 ## Resistencia a girar en cada eje, en m². Es la que da la forma del chasis: la cabina choca,
 ## pero no cambia cómo se conduce.
 const INERTIA_PER_KG := Vector3(0.6107, 0.7264, 0.1456)
@@ -123,7 +128,11 @@ func move_to(new_transform: Transform3D, linear: Vector3, angular: Vector3) -> v
 func _feel_crash() -> void:
 	var change: Vector3 = (linear_velocity - _last_velocity).slide(Vector3.UP)
 	_last_velocity = linear_velocity
-	if change.length() > VehicleCondition.CRASH_SPEED and get_contact_count() > 0:
+	if get_contact_count() == 0:
+		return
+	if change.length() > CRASH_NOTICE:
+		crashed.emit(change.length())
+	if change.length() > VehicleCondition.CRASH_SPEED:
 		condition.crash(global_basis.inverse() * change)
 
 

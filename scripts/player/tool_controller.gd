@@ -5,6 +5,10 @@ extends Node3D
 
 ## Cambia el mensaje para el jugador. Vacío si todo va bien.
 signal message_changed(text: String)
+## Una parte del uso ha llegado al mundo, o no ha podido.
+signal use_advanced(result: MutationResult)
+## No se puede. Una vez por clic, aunque el intento se repita con el botón pulsado.
+signal use_denied
 
 ## Huecos de la barra: uno por cada número del teclado.
 const SLOT_COUNT: int = Toolbox.SLOT_COUNT
@@ -102,6 +106,8 @@ var _applied: float = 0.0
 ## Se ha terminado de cortar o de romper algo: hace falta otro clic para seguir.
 var _done: bool = false
 var _message: String = ""
+## Todavía no se ha avisado de que no se puede con este clic.
+var _may_deny: bool = true
 ## No se puede trabajar en target porque hay algo encima.
 var _is_under_vehicle: bool = false
 
@@ -171,6 +177,7 @@ func find_tool(action: ToolDefinition.Action) -> ToolDefinition:
 ## para antes. new_click es false si el botón sigue pulsado desde el uso anterior.
 func start_use(new_click: bool = true) -> void:
 	if new_click:
+		_may_deny = true
 		_done = false
 	if not _done:
 		_start(current)
@@ -197,6 +204,7 @@ func cancel_use() -> void:
 ## Deposita material sin cambiar de herramienta, o deja la piedra que se lleva.
 func start_deposit(new_click: bool = true) -> void:
 	if new_click:
+		_may_deny = true
 		_done = false
 	if not _done:
 		_start(current if hands.is_holding() else find_tool(ToolDefinition.Action.DEPOSIT))
@@ -216,6 +224,7 @@ func _use_hands() -> void:
 		problem = hands.pick_up(aimed_stone)
 	last_result = _succeed() if problem.is_empty() else MutationResult.failure(problem)
 	_set_message(problem)
+	use_advanced.emit(last_result)
 	_update_object()
 
 
@@ -242,6 +251,7 @@ func _finish_instant(problem: String) -> void:
 		problem = winch.attach(aimed_obstacle, aimed_log, aimed_point)
 	last_result = _succeed() if problem.is_empty() else MutationResult.failure(problem)
 	_set_message(problem)
+	use_advanced.emit(last_result)
 	_update_object()
 
 
@@ -350,6 +360,7 @@ func _advance() -> void:
 			else _work_ground(_flatten(_use_target), progress - _applied)
 	_applied = progress
 	_set_message(last_result.error)
+	use_advanced.emit(last_result)
 	if not last_result.ok:
 		cancel_use()
 
@@ -795,6 +806,9 @@ func _draw_hands_marker(eye: Vector3) -> void:
 
 
 func _set_message(text: String) -> void:
+	if not text.is_empty() and _may_deny:
+		_may_deny = false
+		use_denied.emit()
 	# Un aviso se repite en cada intento, para que el jugador lo vuelva a ver.
 	if text != _message or not text.is_empty():
 		_message = text

@@ -1,5 +1,6 @@
-[gd_scene load_steps=39 format=3]
+[gd_scene load_steps=40 format=3]
 
+[ext_resource type="Script" path="res://scripts/audio/game_audio.gd" id="50_audio"]
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
 [ext_resource type="Script" path="res://tools/debug/observation_camera.gd" id="3_camera"]
@@ -198,3 +199,6 @@ session = NodePath("..")
 
 [node name="Portfolio" parent="." node_paths=PackedStringArray("session") instance=ExtResource("36_portfolio")]
 session = NodePath("..")
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("50_audio")
