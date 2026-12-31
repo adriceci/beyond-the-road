@@ -14,7 +14,7 @@ func test_e01_buy_a_tool() -> void:
 	check(_texts().has("Abrir el taller"), "%s" % _texts())
 	await _tap("interact")
 	check(_session.garage.visible and tree.paused and not _session.hud.visible, "se abre y detiene el juego")
-	check(_session.garage.get_node("%Rows").get_child_count() == 12, "nueve herramientas, el vehículo y dos repuestos")
+	check(_session.garage.get_node("%Rows").get_child_count() == 13, "nueve herramientas, el vehículo, dos repuestos y la venta")
 	var compactor: ToolDefinition = _find("compactor")
 	await _press("compactor")
 	check(_buttons().is_empty(), "sin dinero no hay botón: %s" % _buttons())
@@ -86,6 +86,69 @@ func test_e10_rescue() -> void:
 	await _finish()
 
 
+## Vender devuelve la mitad, y las herramientas del principio no se venden.
+func test_sell_tools_and_kits() -> void:
+	await _open_at_bench()
+	var box: Toolbox = _session.tools.toolbox
+	_session.contracts.money = 800
+	_session.buy_tool(_find("rake"))
+	_session.buy_tool(_find("winch"))
+	check(_session.contracts.money == 120, "comprados")
+	await _tap("interact")
+	await _press("rake")
+	check(_buttons().has("Vender por 40 €"), "%s" % _buttons())
+	await _press_detail(_buttons().find("Vender por 40 €"))
+	check(not box.owns(_find("rake")) and not box.slots.has(_find("rake")) and _session.contracts.money == 160, "vendido")
+	check(not _session.market.sell_tool(_find("rake")) and _session.contracts.money == 160, "una sola vez")
+	check(_session.market.sell_tool(_find("winch")) and _session.contracts.money == 460, "el cabrestante")
+	check(not _session.winch.is_attached() and box.find_owned(ToolDefinition.Action.WINCH) == null, "ya no está")
+	for id: String in ["shovel", "shovel_fill", "chainsaw", "hands"]:
+		check(not _session.market.sell_tool(_find(id)), "%s no se vende" % id)
+	check(_session.market.sell_kit(Repairs.Kit.TIRE) and _session.contracts.money == 480, "un repuesto")
+	check(not _session.market.sell_kit(Repairs.Kit.TIRE), "no quedan más")
+	_session.buy_tool(_find("planks"))
+	_session.terrain.planks.put_down(Vector2(3.0, -8.0), 0.0)
+	check(not _session.market.sell_tool(_find("planks")), "con una puesta no")
+	check(WorldSnapshot.restore(_session, WorldSnapshot.capture(_session)).is_empty(), "se guarda y se carga")
+	await _finish()
+
+
+## El material se vende desde la mochila y, en la zona, desde el vehículo. Las cajas no.
+func test_sell_materials() -> void:
+	await _open_at_bench()
+	var market: Market = _session.market
+	var place: Place = _session.places[0]
+	_session.contracts.money = 0
+	check(market.get_total() == 0 and not market.sell_material(2), "nada que vender")
+	_session.pack.add(2, 100.0, 0.2)
+	_session.cargo.add(2, 200.0, 0.2)
+	_session.cargo.add(100, 100.0, 0.0)
+	var zone: Vector3 = place.zone.global_position
+	_session.vehicle.reset_to(Vector3(0.0, 1.0, -20.0), 0.0)
+	await _wait(5)
+	check(market.get_material_price(2) == 12, "lejos, solo la mochila: %d" % market.get_material_price(2))
+	_session.vehicle.reset_to(zone, 0.0)
+	await _wait(5)
+	await _tap("interact")
+	await _press("market")
+	check(_buttons() == PackedStringArray(["Vender por 36 €"]), "%s" % _buttons())
+	await _press_detail(0)
+	check(_session.contracts.money == 36 and _session.pack.is_empty(), "cobrado: %d" % _session.contracts.money)
+	check(_session.cargo.get_mass(2) == 0.0 and _session.cargo.get_mass(100) == 100.0, "las cajas siguen")
+	_session.garage.close()
+	var wood: WoodLog = _session.terrain.timber.add_log(Obstacle.Kind.WIDE_FIR, 1.0, 2.0, false,
+			Transform3D(Basis(Vector3.RIGHT, PI * 0.5), zone + Vector3(1.9, 0.4, 0.0)))
+	var before: int = _session.terrain.timber.logs.size()
+	var price: int = floori(wood.mass * 0.15)
+	check(price > 5 and market.get_wood_price() == price, "la madera de la zona: %d" % market.get_wood_price())
+	check(market.sell_wood() and _session.contracts.money == 36 + price, "vendida")
+	check(_session.terrain.timber.logs.size() == before - 1, "y desaparece")
+	_session.player.place(Vector3(0.0, 1.0, -20.0), 0.0)
+	_session.pack.add(2, 100.0, 0.2)
+	check(not market.sell_material(2), "lejos del taller no")
+	await _finish()
+
+
 func _find(id: String) -> ToolDefinition:
 	for tool: ToolDefinition in _session.tools.toolbox.catalog:
 		if tool.tool_id == id:
@@ -141,6 +204,7 @@ func _finish() -> void:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	var event := InputEventAction.new()
 	event.action = action
 	event.pressed = true
@@ -150,6 +214,7 @@ func _tap(action: String) -> void:
 	event.action = action
 	Input.parse_input_event(event)
 	await _wait(3)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 func _wait(ticks: int) -> void:

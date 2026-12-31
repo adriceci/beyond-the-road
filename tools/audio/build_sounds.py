@@ -7,6 +7,7 @@ Escribe assets/audio/<grupo>/<nombre>.wav y la tabla de docs/audio-credits.md. E
 siempre el mismo. Los bucles se construyen en círculo: lo que se sale por el final entra por
 el principio, así que no tienen unión.
 """
+import itertools
 import math
 import struct
 import zlib
@@ -109,6 +110,26 @@ def scatter(rng, out, rate, make, power=2.0, wrap=True):
 
 def norm(wave):
     return wave / (np.sqrt(np.mean(wave ** 2)) + 1e-12)
+
+
+def gusts(rng, n, waves):
+    """Rachas de 0 a 1, lentas y circulares: como mucho `waves` subidas en toda la onda."""
+    t = np.arange(n) / n
+    out = sum(rng.uniform(0.5, 1) / math.sqrt(k) * np.sin(math.tau * (k * t + rng.uniform())) for k in range(1, waves + 1))
+    return (out - out.min()) / (out.max() - out.min())
+
+
+def echo(rng, wave, seconds, wet, high, wait=0.02, wrap=False):
+    """Eco de un lugar abierto: lo que devuelven los árboles y las laderas, cada vez más apagado."""
+    size = int(seconds * 1.5 * RATE)
+    tail = filtered(rng.normal(size=size), 150, high) * np.exp(-np.arange(size) / RATE * 6.9 / seconds)
+    tail = np.concatenate([np.zeros(int(wait * RATE)), tail])
+    n = len(wave) if wrap else len(wave) + len(tail)
+    if wrap:
+        tail = np.pad(tail, (0, -len(tail) % n)).reshape(-1, n).sum(0)
+    far = np.fft.irfft(np.fft.rfft(wave, n) * np.fft.rfft(tail, n), n)
+    near = np.pad(wave, (0, n - len(wave)))
+    return near + far * wet * np.abs(wave).max() / (np.abs(far).max() + 1e-12)
 
 
 # ---------- Vehículo ----------
@@ -650,42 +671,105 @@ def wood_grab(rng):
 
 # ---------- Ambiente ----------
 
-def bird(rng, species):
-    out = np.zeros(int(1.8 * RATE))
-    base = [3100, 3900, 2500, 4600, 2100, 3500, 5000, 2900][species]
-    notes = [6, 3, 2, 9, 2, 4, 12, 5][species]
-    length = [0.09, 0.16, 0.3, 0.05, 0.42, 0.12, 0.04, 0.1][species]
-    sweep = [0.35, -0.25, 0.12, 0.5, -0.1, 0.6, 0.3, -0.45][species]
-    for i in range(notes):
-        t = times(length)
-        f = base * (1 + sweep * (t / length - 0.5) + 0.05 * np.sin(math.tau * 28 * t)) * (1 + 0.08 * math.sin(i * 1.7))
-        note = np.sin(math.tau * np.cumsum(f) / RATE) * np.sin(math.pi * t / length) ** 1.3
-        add(out, note, 0.05 + i * length * 1.55, 0.6 + 0.4 * math.sin(math.pi * (i + 0.5) / notes))
+def whistle(rng, seconds, points, breath=0.03, harmonic=0.12):
+    """Silbido de pájaro: el tono pasa por varios puntos (momento de 0 a 1, frecuencia)."""
+    t = times(seconds)
+    f = np.interp(t / seconds, [p[0] for p in points], [p[1] for p in points])
+    f = f * (1 + 0.004 * np.sin(math.tau * 5.5 * t + rng.uniform(0, 6)))
+    phase = math.tau * np.cumsum(f) / RATE
+    shape = np.minimum(np.minimum(t / 0.03, (seconds - t) / (0.35 * seconds)), 1.0)
+    middle = points[len(points) // 2][1]
+    return (np.sin(phase) + harmonic * np.sin(2 * phase) + breath * band(rng, len(t), middle * 0.8, middle * 1.25)) * shape
+
+
+def titmouse(rng):
+    out = np.zeros(int(1.6 * RATE))
+    high = rng.uniform(3300, 3600)
+    add(out, whistle(rng, 0.42, [(0, high * 1.02), (1, high)]), 0)
+    add(out, whistle(rng, 0.5, [(0, high * 0.85), (1, high * 0.83)]), 0.52, 0.8)
     return out
 
 
-@sound(variants=8, text="Pájaro cercano")
+def thrush(rng):
+    out = np.zeros(int(3.4 * RATE))
+    base = rng.uniform(1750, 2050)
+    at = 0.0
+    for _ in range(4):
+        a, b = base * rng.choice([1, 1.125, 1.25, 1.5], 2, replace=False)
+        long = rng.uniform(0.22, 0.45)
+        add(out, whistle(rng, long, [(0, a), (0.45, a), (0.6, b), (1, b)]), at, rng.uniform(0.6, 1))
+        at += long + rng.uniform(0.2, 0.45)
+    return out
+
+
+def buzzard(rng):
+    top = rng.uniform(2300, 2600)
+    return whistle(rng, 1.1, [(0, top * 0.8), (0.12, top), (0.5, top * 0.86), (1, top * 0.62)], 0.12, 0.3)
+
+
+def pigeon(rng):
+    out = np.zeros(int(3.2 * RATE))
+    base = rng.uniform(430, 480)
+    for at, long, gain in ((0, 0.3, 0.5), (0.42, 0.62, 1), (1.18, 0.5, 0.8), (1.85, 0.26, 0.5), (2.22, 0.34, 0.6)):
+        note = whistle(rng, long, [(0, base * 0.95), (0.4, base * 1.04), (1, base * 0.94)], 0.1, 0.2)
+        add(out, note * (1 + 0.25 * np.sin(math.tau * 24 * times(long))), at, gain)
+    return out
+
+
+def raven(rng):
+    out = np.zeros(int(1.9 * RATE))
+    for i in range(int(rng.integers(2, 4))):
+        t = times(0.3)
+        f = rng.uniform(250, 280) * (1 + 0.12 * np.sin(math.pi * t / 0.3))
+        phase = np.cumsum(f * (1 + 0.03 * band(rng, len(t), 40, 120))) / RATE
+        voice = 2 * (phase % 1) - 1 + 0.5 * band(rng, len(t), 600, 2200)
+        voice = filtered(voice, 650, 1500) * (1 + 0.6 * np.sin(math.tau * 62 * t))
+        add(out, voice * np.sin(math.pi * t / 0.3) ** 0.7, i * 0.55 + rng.uniform(0, 0.05))
+    return out
+
+
+def woodpecker(rng):
+    out = np.zeros(int(1.3 * RATE))
+    trunk = rng.uniform(620, 820)
+    at = 0.0
+    for i in range(16):
+        hit = modes(rng, [(trunk, 0.02, 1), (trunk * 1.9, 0.01, 0.5), (trunk * 0.5, 0.025, 0.5)], 0.1, 0.004)
+        add(out, hit, at, math.sin(math.pi * (i + 3) / 20))
+        at += 0.062 - 0.0012 * i
+    return out
+
+
+# Los que se oyen en un bosque de montaña. Cada variante es el siguiente de la lista.
+BIRDS = [titmouse, thrush, woodpecker, pigeon, buzzard, raven, thrush, titmouse]
+NEXT_BIRD = itertools.cycle(BIRDS)
+
+
+@sound(variants=8, text="Pájaro entre los árboles")
 def ambience_bird(rng):
-    return bird(rng, int(rng.integers(0, 1 << 30)) % 8)
+    return filtered(echo(rng, next(NEXT_BIRD)(rng), 1.8, 0.3, 2600), 200, 4200)
 
 
 @sound(True, text="Fondo de bosque")
 def ambience_forest(rng):
-    n = int(14 * RATE)
-    out = band(rng, n, 500, 5200, -4) * drift(rng, n, 0.5, 0.45, 1.3)
-    out += 0.5 * band(rng, n, 1800, 7000, -2) * drift(rng, n, 1.1, 0.1, 1.2)
+    # Viento en las copas: grave y sin siseo. Las ráfagas mueven primero las ramas y luego las hojas.
+    n = int(32 * RATE)
+    wind = gusts(rng, n, 5)
+    out = band(rng, n, 220, 1500, -4) * (0.35 + 0.65 * wind)
+    out += 0.45 * band(rng, n, 1100, 3400, -4) * wind ** 1.6
     out = norm(out)
-    for i in range(9):
-        add(out, filtered(bird(rng, i % 8), 1500, 3600), rng.uniform(0, 14), rng.uniform(0.15, 0.5), True)
-    return out
+    far = np.zeros(n)
+    for at, singer in ((4, thrush), (13, pigeon), (21, titmouse), (27, woodpecker)):
+        add(far, norm(singer(rng)), at + rng.uniform(-1, 1), 1, True)
+    return out + 0.22 * norm(filtered(echo(rng, far, 2.6, 0.8, 1800, 0.05, True), 250, 2400))
 
 
 @sound(True, text="Viento")
 def ambience_wind(rng):
-    n = int(14 * RATE)
-    out = band(rng, n, 60, 330, -4) * drift(rng, n, 0.4, 0.35, 1.4)
-    out += 0.45 * band(rng, n, 330, 620, 0, 0.12) * drift(rng, n, 0.5, 0.0, 1.5)
-    return out + 0.25 * band(rng, n, 640, 980, 0, 0.12) * drift(rng, n, 0.6, 0.0, 1.5)
+    # En lo alto: rachas largas y graves que se aclaran al crecer, sin silbidos.
+    n = int(32 * RATE)
+    wind = gusts(rng, n, 6)
+    out = band(rng, n, 45, 260, -4) * (0.3 + 0.7 * wind)
+    return out + 0.4 * band(rng, n, 260, 1100, -6) * wind ** 2
 
 
 @sound(variants=3, text="Un árbol cruje con el viento")
@@ -765,53 +849,78 @@ def ui_money(rng):
 
 # ---------- Música ----------
 
-def pluck(rng, hertz, seconds, bright=0.5):
-    """Cuerda pulsada: un ruido corto que da vueltas y se va apagando."""
-    period = RATE / hertz
-    size = int(period)
-    line = filtered(rng.uniform(-1, 1, size * 8), 60, 1500 + 5000 * bright)[:size]
-    line -= line.mean()
-    n = int(seconds * RATE)
-    out = np.empty(n)
-    loss = 0.5 ** (1 / (hertz * 1.6 * (220 / hertz) ** 0.35))
-    done = 0
-    while done < n:
-        take = min(size, n - done)
-        out[done:done + take] = line[:take]
-        line = loss * (0.5 * line + 0.5 * np.roll(line, 1))
-        done += take
-    return out * np.minimum((n - np.arange(n)) / (0.1 * RATE), 1)
+def hertz(note):
+    return 440 * 2 ** ((note - 69) / 12)
 
 
-def song(rng, beat, bars, melody):
-    total = beat * 4 * len(bars) + 3.5
-    out = np.zeros(int(total * RATE))
-    note = lambda n: 440 * 2 ** ((n - 69) / 12)
-    for b, chord in enumerate(bars):
-        for i, k in enumerate((0, 2, 1, 3, 2, 1, 3, 2)):
-            add(out, pluck(rng, note(chord[k]), 2.4, 0.35), (b * 4 + i * 0.5) * beat + rng.uniform(0, 0.012), 0.55 - 0.05 * (i % 2))
-        add(out, pluck(rng, note(chord[0] - 12), 3.2, 0.2), b * 4 * beat, 0.8)
-    for at, pitch, gain in melody:
-        add(out, pluck(rng, note(pitch), 2.8, 0.7), at * beat + rng.uniform(0, 0.01), gain)
-    room = np.zeros(len(out))
-    for wait, gain in ((0.043, 0.25), (0.071, 0.2), (0.113, 0.15), (0.167, 0.1)):
-        add(room, out[:-int(wait * RATE)], wait, gain)
-    return out + filtered(room, 100, 2500)
+def pluck(rng, note, seconds=6.0, bright=0.5):
+    """Cuerda de guitarra acústica: cada armónico, afinado, se apaga antes cuanto más agudo es."""
+    t = times(seconds)
+    f = hertz(note)
+    out = np.zeros(len(t))
+    for k in range(1, 28):
+        high = k * f * math.sqrt(1 + 0.00012 * k * k)
+        if high > 6000:
+            break
+        gain = math.sin(math.pi * k * 0.21) / k ** (1.35 - 0.7 * bright)
+        length = 2.6 * (110 / f) ** 0.4 / (1 + 0.16 * k + (high / 2600) ** 2)
+        # La cuerda vibra en dos direcciones, casi a la vez: eso le da vida.
+        for shift, share, slow in ((1, 0.7, 1), (1.0006, 0.3, 1.8)):
+            out += gain * share * np.sin(math.tau * high * shift * t + rng.uniform(0, 0.5)) * np.exp(-t / (length * slow))
+    # La caja de la guitarra refuerza los graves; el dedo roza la cuerda.
+    out += 0.2 * filtered(out, 85, 230)
+    out += 0.05 * band(rng, len(t), 400, 2200) * np.exp(-t / 0.012)
+    return out * np.minimum(t / 0.004, 1) * np.minimum((seconds - t) / 0.5, 1)
 
 
-G, D, EM, C = (55, 59, 62, 67), (50, 57, 62, 66), (52, 59, 64, 67), (48, 55, 64, 67)
+def bowed(rng, note, seconds):
+    """Cuerda frotada, grave y lejana, que crece y se va sin ataque."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for _ in range(4):
+        f = hertz(note) * (1 + rng.uniform(-0.0025, 0.0025))
+        sway = 0.0018 / rng.uniform(4, 5) * f * np.sin(math.tau * rng.uniform(4, 5) * t + rng.uniform(0, 6))
+        for k in range(1, 11):
+            out += np.sin(k * (math.tau * f * t + sway) + rng.uniform(0, 6)) / k ** 1.5 / (1 + (k * f / 700) ** 2)
+    out = norm(out) + 0.06 * band(rng, len(t), 200, 900)
+    return out * np.sin(math.pi * t / seconds) ** 1.2
 
+
+def song(rng, beat, tail, strings, bows):
+    """strings: (tiempo, nota, fuerza). bows: (tiempo, tiempos que dura, nota, fuerza)."""
+    last = max(at for at, _, _ in strings)
+    out = np.zeros(int((last * beat + tail) * RATE))
+    for at, note, gain in strings:
+        # Nadie toca como un reloj.
+        add(out, pluck(rng, note, bright=0.25 + 0.4 * gain), max(at * beat + rng.uniform(-0.018, 0.018), 0), gain)
+    for at, long, note, gain in bows:
+        add(out, bowed(rng, note, long * beat), at * beat, 0.05 * gain)
+    out = echo(rng, out, 2.8, 0.22, 3000, 0.03)[:len(out)]
+    fade = int(2.5 * RATE)
+    out[-fade:] *= np.cos(np.linspace(0, math.pi / 2, fade)) ** 2
+    return out
+
+
+# Las dos piezas comparten el mismo motivo (re, la, re, la, do), sin acordes alegres ni tristes
+# del todo: calma tras el esfuerzo. Notas en número MIDI: 38 es un re grave.
 
 @sound(text="Llegada al refugio")
 def music_arrival(rng):
-    return song(rng, 0.62, [G, D, EM, C, G, D, C, G],
-                [(0, 79, .7), (3, 78, .5), (4, 74, .7), (7, 76, .5), (8, 79, .7), (11, 78, .5), (12, 76, .8), (16, 74, .7),
-                 (18, 76, .5), (19, 78, .5), (20, 81, .7), (23, 78, .5), (24, 79, .7), (26, 76, .6), (28, 79, .9)])
+    return song(rng, 0.82, 7.0,
+                [(0, 38, .8), (1, 45, .45), (2, 50, .5), (3, 57, .6), (4.5, 60, .55), (5.5, 57, .45), (6.5, 55, .4),
+                 (8, 46, .75), (9, 53, .4), (10, 57, .5), (11, 62, .65), (13, 60, .45), (14, 57, .4),
+                 (16, 43, .75), (17, 50, .4), (18, 57, .5), (19, 59, .55), (20.5, 57, .4),
+                 (22, 38, .8), (23, 45, .4), (24, 50, .45), (25, 52, .4), (26.5, 57, .4)],
+                [(0, 10, 38, 1), (2, 8, 45, .7), (7, 10, 46, .8), (8, 9, 53, .5), (15, 8, 43, .9), (16, 7, 50, .6),
+                 (21, 13, 38, 1), (22, 12, 45, .7)])
 
 
 @sound(text="Contrato cobrado")
 def music_paid(rng):
-    return song(rng, 0.42, [C, D, G, G], [(0, 76, .7), (1, 79, .6), (2, 83, .7), (4, 81, .7), (5, 78, .6), (6, 74, .6), (8, 79, .9), (10, 83, .6), (12, 86, .7)])
+    return song(rng, 0.66, 6.0,
+                [(0, 38, .75), (1, 45, .4), (2, 50, .5), (3, 57, .6), (4, 60, .55), (5, 43, .7), (6, 59, .5), (7, 62, .65),
+                 (9, 38, .7), (9.08, 45, .45), (9.16, 50, .45), (9.24, 57, .5)],
+                [(0, 8, 38, .8), (4, 7, 43, .7), (8, 10, 38, .9), (8, 10, 45, .6)])
 
 
 # ---------- Escritura ----------

@@ -81,6 +81,53 @@ func test_pushing_an_end_is_harder() -> void:
 	await _finish()
 
 
+## Al cambiar de rumbo sin soltar la tecla no se pierde: gira con el personaje y sigue delante.
+func test_the_log_turns_with_the_player() -> void:
+	await _start()
+	var player: PlayerController = _session.player
+	for rolls: bool in [true, false]:
+		for turn: float in [PI * 0.5, -PI * 0.5]:
+			for sudden: bool in [true, false]:
+				var wood: WoodLog = await _place(1.0, 1.2, Basis(Vector3.BACK if rolls else Vector3.RIGHT, PI * 0.5), _radius)
+				player.place(Vector3(wood.global_position.x, _height(4.6), 4.6), 0.0)
+				Input.action_press("move_forward")
+				await TerrainFixture.wait_ticks(tree, 60)
+				var axis: Vector3 = wood.global_basis.y
+				for i: int in 60:
+					player.set_view(turn if sudden else turn * (i + 1) / 60.0, -0.4)
+					await TerrainFixture.wait_ticks(tree, 1)
+				await TerrainFixture.wait_ticks(tree, 60)
+				var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, turn)
+				var to_log: Vector3 = wood.global_position - player.global_position
+				to_log.y = 0.0
+				var label: String = "%s, %.0f°, %s" % ["rodando" if rolls else "de punta", rad_to_deg(turn), "de golpe" if sudden else "poco a poco"]
+				check((_session.get_node("LogPusher") as LogPusher).is_pushing(), label + ": lo sigue empujando")
+				check(to_log.normalized().dot(way) > 0.9 and to_log.length() < 1.3, label + ": va delante (%.2f a %.2f m)" % [to_log.normalized().dot(way), to_log.length()])
+				check(absf(wood.global_basis.y.dot(axis.rotated(Vector3.UP, turn))) > 0.9, label + ": ha girado con él (%.2f)" % absf(wood.global_basis.y.dot(axis.rotated(Vector3.UP, turn))))
+				Input.action_release("move_forward")
+				await TerrainFixture.wait_ticks(tree, 20)
+				check(not (_session.get_node("LogPusher") as LogPusher).is_pushing(), label + ": al parar se suelta")
+	await _finish()
+
+
+## Arrastrando, un giro rápido de la cámara no hace que se escape.
+func test_a_held_log_survives_a_quick_turn() -> void:
+	await _start()
+	var player: PlayerController = _session.player
+	for length: float in [0.8, 2.0]:
+		var wood: WoodLog = await _place(1.0 if length < 1.0 else 0.8, length, Basis(Vector3.RIGHT, PI * 0.5), _radius)
+		player.place(Vector3(wood.global_position.x, _height(3.9 + length * 0.5), 3.4 + length * 0.5), 0.0)
+		check(_session.carrier.grab(), "lo coge")
+		await TerrainFixture.wait_ticks(tree, 60)
+		player.set_view(PI * 0.95, -0.4)
+		await TerrainFixture.wait_ticks(tree, 180)
+		check(_session.carrier.is_holding(), "%.1f m: no se suelta" % length)
+		var way: Vector3 = Basis(Vector3.UP, PI * 0.95) * Vector3.FORWARD
+		check(absf(wood.global_basis.y.dot(way)) > 0.9, "%.1f m: acaba donde mira" % length)
+		_session.carrier.release()
+	await _finish()
+
+
 ## Encima de un tronco se va a la velocidad de siempre: ni rueda con él ni sale lanzado.
 func test_walking_on_a_log_does_not_speed_up() -> void:
 	await _start()

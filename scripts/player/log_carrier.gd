@@ -21,6 +21,10 @@ const MAX_SPEED: float = 3.0
 const LOST_M: float = 1.6
 ## Parte de la velocidad normal a la que se camina arrastrando.
 const WALK_FACTOR: float = 0.55
+## Rapidez al girar con él, en rad/s, y la de su centro, en m/s. Si la cámara gira más
+## deprisa, el personaje y el tronco la siguen juntos.
+const TURN_SPEED: float = 2.6
+const SWING_SPEED: float = 2.2
 
 @export var player: PlayerController
 @export var terrain: TerrainWorld
@@ -29,6 +33,8 @@ const WALK_FACTOR: float = 0.55
 var held: WoodLog
 
 var _pulling: bool = false
+## Hacia dónde está girado el personaje mientras arrastra.
+var _yaw: float = 0.0
 
 
 func _ready() -> void:
@@ -61,7 +67,8 @@ func grab() -> bool:
 	held.add_collision_exception_with(player)
 	held.wake()
 	player.speed_factor = WALK_FACTOR
-	player.faces_view = true
+	_yaw = player.get_view_yaw()
+	player.held_yaw = _yaw
 	_pulling = true
 	return true
 
@@ -80,7 +87,7 @@ func release() -> void:
 	# El personaje también va más despacio con una piedra en las manos.
 	if _pulling:
 		player.speed_factor = 1.0
-		player.faces_view = false
+		player.held_yaw = NAN
 	_pulling = false
 	if is_holding():
 		held.held = false
@@ -91,12 +98,15 @@ func release() -> void:
 	held = null
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not is_holding():
 		if _pulling:
 			release()
 		return
-	var forward: Vector3 = Basis(Vector3.UP, player.get_view_yaw()) * Vector3.FORWARD
+	var turn: float = minf(TURN_SPEED, SWING_SPEED / (GAP_M + held.length * 0.5))
+	_yaw = rotate_toward(_yaw, player.get_view_yaw(), turn * delta)
+	player.held_yaw = _yaw
+	var forward: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 	var target: Vector3 = player.global_position + forward * (GAP_M + held.length * 0.5) \
 			+ forward.cross(Vector3.UP) * SIDE_M
 	var surface: SurfaceSample = terrain.service.get_surface_sample(target)

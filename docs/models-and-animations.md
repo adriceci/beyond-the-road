@@ -229,7 +229,7 @@ La altura del salto la pone el juego. La animación solo cambia la postura.
 
 **Las animaciones solo miran el juego; no lo cambian.** Los tiempos, los alcances y la carga son los de siempre.
 
-- **Subir, bajar, cargar y vaciar** siguen siendo instantáneos por dentro. La animación acompaña y se corta si se empieza a andar o a acelerar, para no quitar el control.
+- **Subir, bajar, cargar y vaciar** siguen siendo instantáneos por dentro. Hasta que la animación acaba no se puede andar, conducir ni empezar otra acción ([detalle](playtest-1.md)).
 - **Quien conduce es otra copia del personaje.** Solo se ve una de las dos.
 - **Bajar con animación** exige que haya sitio junto a la puerta. Si no lo hay, se baja por otro lado y sin animación.
 - **Al trabajar, el modelo se acerca o se aleja** del punto señalado para que la herramienta caiga dentro. El cuerpo que choca no se mueve. Las distancias están en `REACH_M`.

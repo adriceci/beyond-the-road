@@ -39,6 +39,7 @@ var _rows: Array[LoadRow] = []
 @onready var _grip: Label = %Grip
 @onready var _faults: Label = %Faults
 @onready var _gauge: WheelGauge = %WheelGauge
+@onready var _condition: ConditionView = %Condition
 @onready var _ring: WorkRing = %WorkRing
 @onready var _hint: HBoxContainer = %Hint
 @onready var _contract: VBoxContainer = %Contract
@@ -69,6 +70,7 @@ func get_message() -> String:
 
 
 func _create_rows() -> void:
+	_condition.setup(session)
 	var palette: MaterialPalette = session.terrain.palette
 	_rows = [LoadRow.new("Mochila", session.pack, palette), LoadRow.new("Pala", session.shovel, palette),
 			LoadRow.new("Vehículo", session.cargo, palette)]
@@ -89,6 +91,10 @@ func _process(delta: float) -> void:
 	_drive.visible = driving
 	if driving:
 		_update_drive(delta)
+	# También a pie junto al vehículo, que es donde se repara.
+	_condition.visible = driving or (walking and session.is_near_vehicle())
+	if _condition.visible:
+		_condition.update()
 	_tool.visible = walking
 	_ring.visible = walking
 	_detail.visible = false

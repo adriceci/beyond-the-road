@@ -50,6 +50,8 @@ const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
 var cargo: MaterialInventory
+## Lo que el taller compra.
+var market := Market.new(self)
 ## Lo entregado en los encargos. Así ningún kilo desaparece de las cuentas.
 var delivered: MaterialInventory
 ## Palada que se lleva en las manos.
@@ -163,19 +165,18 @@ func _physics_process(delta: float) -> void:
 	winch.reeling = winch.is_attached() and mode != Mode.OBSERVING and Input.is_action_pressed("winch")
 	match mode:
 		Mode.DRIVING:
-			vehicle.throttle = Input.get_axis("move_back", "move_forward")
-			vehicle.steering = Input.get_axis("move_left", "move_right")
-			vehicle.brake = 1.0 if _is_held_by_cable() else Input.get_action_strength("brake")
+			# Hasta que no está sentado no conduce.
+			var ready_to_drive: bool = not is_busy()
+			vehicle.throttle = Input.get_axis("move_back", "move_forward") if ready_to_drive else 0.0
+			vehicle.steering = Input.get_axis("move_left", "move_right") if ready_to_drive else 0.0
+			vehicle.brake = 1.0 if _is_held_by_cable() or not ready_to_drive else Input.get_action_strength("brake")
 		Mode.WALKING:
 			player.move_input = Input.get_vector(
-					"move_left", "move_right", "move_forward", "move_back")
+					"move_left", "move_right", "move_forward", "move_back") if not is_busy() else Vector2.ZERO
 			vehicle.brake = 0.0 if vehicle.towed else 1.0
 			player.running = Input.is_action_pressed("run")
 			_update_repair(delta)
 			_update_tool_button()
-			if player.move_input != Vector2.ZERO or player.velocity.y > 0.5 or tools.is_using() or carrier.is_holding():
-				# Quien tiene prisa no espera a cerrar la puerta.
-				vehicle.animator.finish()
 			if player.global_position.y < FALL_LIMIT_M:
 				player.place(_find_exit_point(), vehicle.global_rotation.y)
 	if vehicle.global_position.y < FALL_LIMIT_M:
@@ -201,7 +202,7 @@ func _update_reading() -> void:
 ## La herramienta trabaja mientras se mantiene su botón. Al soltarlo se para donde esté.
 func _update_tool_button() -> void:
 	var button: StringName = &""
-	if not carrier.is_holding():
+	if not carrier.is_holding() and not is_busy():
 		if Input.is_action_pressed("use_tool"):
 			button = &"use_tool"
 		elif Input.is_action_pressed("deposit"):
@@ -217,7 +218,7 @@ func _update_tool_button() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_observer"):
+	if event.is_action_pressed("toggle_observer") and not is_busy():
 		set_mode(_previous_mode if mode == Mode.OBSERVING else Mode.OBSERVING)
 	elif event.is_action_pressed("reset_vehicle"):
 		_open_menu()
@@ -230,6 +231,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		save_in_background(save_slot)
 	elif event.is_action_pressed("quick_load"):
 		open_game(save_slot)
+	elif is_busy():
+		return
 	elif event.is_action_pressed("interact"):
 		if mode == Mode.DRIVING:
 			exit_vehicle()
@@ -346,6 +349,12 @@ func enter_vehicle() -> bool:
 	return true
 
 
+## Hay una animación que tiene que terminar: subir, bajar, mover carga o coger un tronco.
+## Mientras tanto no se anda, no se conduce ni se empieza nada. Los menús y guardar, sí.
+func is_busy() -> bool:
+	return vehicle.animator.climbing != &"" or (mode == Mode.WALKING and player.animator.is_locked())
+
+
 func is_near_vehicle() -> bool:
 	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M
 
@@ -383,7 +392,8 @@ func _start_repair() -> void:
 	var problem: String = repairs.start()
 	hud.show_message(problem)
 	if problem.is_empty():
-		player.animator.gesture(&"cargo_load", vehicle.global_position)
+		# Al soltar la tecla o andar se deja a medias.
+		player.animator.gesture(&"cargo_load", vehicle.global_position, false)
 
 
 ## Hay que mantener la tecla y quedarse junto al vehículo.
@@ -503,9 +513,13 @@ func can_deliver(contract: ContractDefinition) -> bool:
 
 ## Parte del tramo de un encargo que ya aguanta un vehículo, de 0 a 1.
 func get_road_share(contract: ContractDefinition) -> float:
+	return get_road_check(contract).get_share()
+
+
+func get_road_check(contract: ContractDefinition) -> RoadCheck:
 	if not _road_checks.has(contract.contract_id):
 		_road_checks[contract.contract_id] = RoadCheck.new(terrain, contract.road_stretch)
-	return _road_checks[contract.contract_id].get_share()
+	return _road_checks[contract.contract_id]
 
 
 ## Cierto también si no hay nada que arreglar.
@@ -523,8 +537,7 @@ func get_road_work() -> ContractDefinition:
 
 ## Centro del tramo que hay que arreglar, a la altura del suelo.
 func get_road_place(contract: ContractDefinition) -> Vector3:
-	get_road_share(contract)
-	var center: Vector2 = _road_checks[contract.contract_id].center
+	var center: Vector2 = get_road_check(contract).center
 	return Vector3(center.x, terrain.service.get_surface_sample(Vector3(center.x, 0.0, center.y)).height, center.y)
 
 

@@ -255,6 +255,12 @@ func wake(area: Rect2) -> void:
 			wood.wake()
 
 
+func remove_log(wood: WoodLog) -> void:
+	logs.erase(wood)
+	remove_child(wood)
+	wood.queue_free()
+
+
 func clear() -> void:
 	for wood: WoodLog in logs:
 		wood.queue_free()

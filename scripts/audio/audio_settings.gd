@@ -9,6 +9,13 @@ const NAMES: Dictionary[StringName, String] = {
 	&"Ambiente": "Ambiente",
 	&"Musica": "Música",
 }
+## Volumen de fábrica. La música y el ambiente acompañan: mandan el motor y el suelo.
+const DEFAULTS: Dictionary[StringName, float] = {
+	&"Master": 1.0,
+	&"Efectos": 1.0,
+	&"Ambiente": 0.5,
+	&"Musica": 0.5,
+}
 const SECTION: String = "audio"
 
 ## Las pruebas usan otro archivo.
@@ -22,19 +29,19 @@ static var window_gain: float = 1.0:
 static var _volumes: Dictionary[StringName, float] = {}
 
 
-## Lee lo guardado, o deja todo al máximo.
+## Lee lo guardado, o deja el volumen de fábrica.
 static func load_saved() -> void:
 	var file := ConfigFile.new()
 	var error: Error = file.load(path)
 	for bus: StringName in NAMES:
-		var saved: Variant = file.get_value(SECTION, bus, 1.0) if error == OK else 1.0
-		_volumes[bus] = clampf(saved, 0.0, 1.0) if saved is float or saved is int else 1.0
+		var saved: Variant = file.get_value(SECTION, bus, DEFAULTS[bus]) if error == OK else DEFAULTS[bus]
+		_volumes[bus] = clampf(saved, 0.0, 1.0) if saved is float or saved is int else DEFAULTS[bus]
 		_apply(bus)
 
 
 ## De 0 a 1.
 static func get_volume(bus: StringName) -> float:
-	return _volumes.get(bus, 1.0)
+	return _volumes.get(bus, DEFAULTS.get(bus, 1.0))
 
 
 static func set_volume(bus: StringName, value: float) -> void:

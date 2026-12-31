@@ -59,6 +59,7 @@ var _hold_weight: float = 0.0
 ## Gesto que se hace una vez, y lo que le queda.
 var _gesture: StringName = &""
 var _gesture_left: float = 0.0
+var _gesture_locks: bool = false
 var _reading: StringName = &""
 var _air: float = 0.0
 var _was_dragging: bool = false
@@ -109,11 +110,17 @@ func show_load(fill: float, color: Color) -> void:
 	_load_material.albedo_color = color
 
 
-## Hace un gesto una vez, mirando a point. Andar lo interrumpe.
-func gesture(clip: StringName, point: Vector3) -> void:
+## Hace un gesto una vez, mirando a point. Si locks es falso, andar lo interrumpe.
+func gesture(clip: StringName, point: Vector3, locks: bool = true) -> void:
+	_gesture_locks = locks
 	_gesture = clip
 	_gesture_left = get_clip_length(clip)
 	player.look_point = point
+
+
+## Está en medio de un gesto que hay que terminar antes de hacer otra cosa.
+func is_locked() -> bool:
+	return _gesture != &"" and _gesture_locks and _gesture_left > 0.0
 
 
 ## Lee el tablón o el portafolios con el juego detenido. Vacío para dejarlo.
@@ -152,6 +159,8 @@ func _choose(delta: float) -> StringName:
 		_was_dragging = carrier.is_holding()
 		_gesture = &"drag_grab" if _was_dragging else &"drag_release"
 		_gesture_left = get_clip_length(_gesture)
+		# Un tronco también se suelta solo: eso no debe parar a quien anda.
+		_gesture_locks = _was_dragging
 	var grounded: bool = player.is_on_floor()
 	if not grounded:
 		_air += delta
@@ -161,11 +170,12 @@ func _choose(delta: float) -> StringName:
 	else:
 		if _gesture == &"" and get_playing(&"base") == &"jump_fall" and not moving:
 			_gesture = &"jump_land"
+			_gesture_locks = false
 			_gesture_left = get_clip_length(_gesture)
 		_air = 0.0
 	if _gesture != &"":
 		_gesture_left -= delta
-		if _gesture_left > 0.0 and not moving:
+		if _gesture_left > 0.0 and (_gesture_locks or not moving):
 			return _gesture
 		_end_gesture()
 	if carrier.is_holding():

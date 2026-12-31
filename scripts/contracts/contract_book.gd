@@ -100,6 +100,10 @@ func spend(amount: int) -> bool:
 	return true
 
 
+func earn(amount: int) -> void:
+	money += maxi(amount, 0)
+
+
 func to_dictionary() -> Dictionary:
 	var ids := PackedStringArray()
 	for contract: ContractDefinition in active:

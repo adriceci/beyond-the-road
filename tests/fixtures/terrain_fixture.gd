@@ -113,6 +113,14 @@ static func wait_ticks(tree: SceneTree, count: int) -> void:
 		await tree.physics_frame
 
 
+## Espera, como haría un jugador, a que acabe de subir, bajar o mover carga.
+static func wait_free(tree: SceneTree, session: SpikeSession) -> void:
+	for i: int in 240:
+		if not session.is_busy():
+			return
+		await tree.physics_frame
+
+
 static func free_nodes(tree: SceneTree, nodes: Array[Node]) -> void:
 	for node: Node in nodes:
 		node.queue_free()
