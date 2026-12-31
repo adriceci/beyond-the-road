@@ -2,26 +2,18 @@ class_name WheelGauge
 extends Control
 ## El vehículo visto desde arriba, con cada rueda del color de lo que le cuesta avanzar.
 
-enum Grip { AIRBORNE, FIRM, SOFT, SINKING, SLIPPING }
-
 const NAMES: Dictionary[int, String] = {
-	Grip.AIRBORNE: "Sin apoyo",
-	Grip.FIRM: "Firme",
-	Grip.SOFT: "Blando",
-	Grip.SINKING: "Se hunde",
-	Grip.SLIPPING: "Patina",
+	WheelGrip.Grip.AIRBORNE: "Sin apoyo",
+	WheelGrip.Grip.FIRM: "Firme",
+	WheelGrip.Grip.SOFT: "Blando",
+	WheelGrip.Grip.SINKING: "Se hunde",
+	WheelGrip.Grip.SLIPPING: "Patina",
 }
-## Resistencia a la rodadura desde la que el suelo se considera blando, y desde la que se
-## hunde: ahí la presión del neumático dobla lo que el suelo aguanta.
-const SOFT_RESISTANCE: float = 0.03
-const SINKING_RESISTANCE: float = 0.115
-## Diferencia de velocidad entre la rueda y el suelo desde la que patina, en m/s.
-const SLIP_SPEED: float = 1.5
 ## Rapidez con la que sigue a los datos, para que no parpadee.
 const SMOOTHING: float = 8.0
 const WHEEL_PX := Vector2(17.0, 34.0)
 
-var grips: Array[Grip] = []
+var grips: Array[WheelGrip.Grip] = []
 
 ## Ruedas pinchadas, que se ven tachadas.
 var _flat: Array[bool] = []
@@ -46,35 +38,25 @@ func update_from(vehicle: TestVehicleController, delta: float) -> void:
 		_slip[i] = lerpf(_slip[i], absf(wheel.slip.y) if wheel.grounded else 0.0, weight)
 		_places[i] = Vector2(signf(wheel.position.x), signf(wheel.position.z))
 		_flat[i] = vehicle.condition.is_flat(i)
-		grips[i] = classify(wheel.grounded, _resistance[i], _slip[i])
+		grips[i] = WheelGrip.classify(wheel.grounded, _resistance[i], _slip[i])
 	queue_redraw()
 
 
-static func classify(grounded: bool, resistance: float, slip: float) -> Grip:
-	if not grounded:
-		return Grip.AIRBORNE
-	if slip > SLIP_SPEED:
-		return Grip.SLIPPING
-	if resistance > SINKING_RESISTANCE:
-		return Grip.SINKING
-	return Grip.SOFT if resistance > SOFT_RESISTANCE else Grip.FIRM
-
-
 ## El estado de la rueda que peor está.
-func get_worst() -> Grip:
-	var worst: Grip = Grip.AIRBORNE
-	for grip: Grip in grips:
-		worst = maxi(worst, grip) as Grip
+func get_worst() -> WheelGrip.Grip:
+	var worst: WheelGrip.Grip = WheelGrip.Grip.AIRBORNE
+	for grip: WheelGrip.Grip in grips:
+		worst = maxi(worst, grip) as WheelGrip.Grip
 	return worst
 
 
-static func get_color(grip: Grip) -> Color:
+static func get_color(grip: WheelGrip.Grip) -> Color:
 	match grip:
-		Grip.SLIPPING, Grip.SINKING:
+		WheelGrip.Grip.SLIPPING, WheelGrip.Grip.SINKING:
 			return HudStyle.DANGER
-		Grip.SOFT:
+		WheelGrip.Grip.SOFT:
 			return HudStyle.WARNING
-		Grip.AIRBORNE:
+		WheelGrip.Grip.AIRBORNE:
 			return Color(HudStyle.LIGHT, 0.3)
 	return HudStyle.LIGHT
 

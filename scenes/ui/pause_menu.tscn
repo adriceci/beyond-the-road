@@ -81,6 +81,12 @@ layout_mode = 2
 text = "Controles"
 alignment = 0
 
+[node name="ShowSound" type="Button" parent="Screen/Side/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sonido"
+alignment = 0
+
 [node name="Quit" type="Button" parent="Screen/Side/Options"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -138,6 +144,27 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Sound" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 1
+offset_left = 580.0
+offset_top = 150.0
+offset_right = 1140.0
+offset_bottom = 150.0
+
+[node name="Margin" type="MarginContainer" parent="Screen/Sound"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 20
+
+[node name="Volumes" type="VBoxContainer" parent="Screen/Sound/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="Confirm" type="PanelContainer" parent="Screen"]
 unique_name_in_owner = true

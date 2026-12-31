@@ -17,3 +17,5 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 11 | ¿Alguna avería debe dejar el vehículo inmóvil? | No. Siempre vuelve a casa sin carga, más despacio. Lo contrario solo obligaría a pagar el rescate | `nightwork-fase-f` |
 | 12 | ¿Se ve el daño en la carrocería? | No de momento: hacen falta modelos abollados. El GDD ya lo deja para más adelante | `nightwork-fase-f` |
 | 13 | ¿Entran combustible, gato y compresor en esta versión? | No. Añaden gestión sin mejorar todavía lo que hace especial al juego, que es el terreno | `nightwork-fase-f` |
+| 14 | Los sonidos están generados por cálculo y no son grabaciones reales, como se aprobó. ¿Valen? | Sí como primera versión, hasta que los escuches. Si alguno no convence (lo más probable es el motor), dime cuál y busco una grabación libre; necesito tu permiso para descargarla | `nightwork-fase-g-sonido` |
+| 15 | La música también es generada: una guitarra sencilla al llegar al refugio y al cobrar. ¿Se queda? | Sí, y si no gusta se quita: son dos líneas en `interface_audio.gd` | `nightwork-fase-g-sonido` |

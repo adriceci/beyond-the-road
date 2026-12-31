@@ -14,7 +14,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
-- [Audio](docs/audio.md) (diseño aprobado, sin implementar)
+- [Audio](docs/audio.md) y [créditos de los sonidos](docs/audio-credits.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
@@ -28,6 +28,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase D | Región con camino, encargos y entregas | Terminada. Falta tu evaluación manual |
 | MVP, fase E | Taller, cabrestante, planchas y rescate | Terminada. Falta tu evaluación manual |
 | MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
+| MVP, fase G, sonido | Motor, suelo, herramientas, bosque, avisos y volúmenes | Terminada. Falta que la escuches |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 

@@ -11,6 +11,12 @@ extends Resource
 ## El mismo tono, más claro para que se lea sobre los paneles oscuros de la interfaz.
 @export var ui_color: Color = Color.WHITE
 
+@export_group("Sonido")
+## Cómo suena. Null si no se pisa, como las cajas.
+@export var audio: SurfaceAudio
+## Cómo suena empapado, si cambia. Se pasa de uno a otro según la humedad.
+@export var wet_audio: SurfaceAudio
+
 @export_group("Densidad")
 ## Masa seca por volumen recién removido (compactación 0).
 @export_range(100.0, 4000.0, 10.0, "suffix:kg/m³") var loose_density: float = 1200.0

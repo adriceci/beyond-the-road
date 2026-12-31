@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="1_def"]
+[ext_resource type="Resource" path="res://resources/audio/surface_earth.tres" id="a_earth"]
+[ext_resource type="Resource" path="res://resources/audio/surface_mud.tres" id="a_mud"]
 
 [resource]
 script = ExtResource("1_def")
@@ -8,3 +10,5 @@ material_id = 1
 display_name = "Tierra"
 surface_color = Color(0.5, 0.36, 0.23, 1)
 ui_color = Color(0.663, 0.475, 0.298, 1)
+audio = ExtResource("a_earth")
+wet_audio = ExtResource("a_mud")

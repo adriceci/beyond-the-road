@@ -3,6 +3,9 @@ extends Node3D
 ## Crea los chunks y mantiene su malla y su colisión al día con TerrainService.
 ## El nodo debe estar en el origen del mundo, sin rotación ni escala.
 
+## Una roca o una piedra ha dejado de existir.
+signal rock_broken(at: Vector3)
+
 ## La grava de una piedra rota ocupa algo más que ella.
 const RUBBLE_MARGIN_M: float = 0.25
 const RUBBLE_MOISTURE: float = 0.1
@@ -325,6 +328,7 @@ func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
 		rock.hits.append(hit)
 	if rock.damage >= 0.999:
 		rock.state = Obstacle.State.GONE
+		rock_broken.emit(point)
 	stones.chip(rock, point)
 	_forest.refresh_obstacle(rock)
 	var result := MutationResult.new()
@@ -337,6 +341,7 @@ func break_stone(stone: Stone, material_id: int) -> MutationResult:
 	var result: MutationResult = deformation.deposit(Vector2(stone.position.x, stone.position.z),
 			stone.radius + RUBBLE_MARGIN_M, stone.get_mass(), material_id, RUBBLE_MOISTURE, true)
 	if result.ok:
+		rock_broken.emit(stone.global_position)
 		stones.remove(stone)
 	return result
 

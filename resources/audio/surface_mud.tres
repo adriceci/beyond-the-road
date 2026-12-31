@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SurfaceAudio" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/surface_audio.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+roll = &"ground_roll_mud"
+slip = &"ground_slip_mud"
+step = &"player_step_mud"
+dig = &"tool_dig_mud"
+drop = &"tool_drop_mud"
+rake = &"tool_rake_earth"
+dump = &"tool_dump_earth"

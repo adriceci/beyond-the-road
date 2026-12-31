@@ -71,11 +71,11 @@ func test_actions_and_loads_only_when_useful() -> void:
 
 
 func test_wheel_states() -> void:
-	check(WheelGauge.classify(true, 0.015, 0.0) == WheelGauge.Grip.FIRM, "firme")
-	check(WheelGauge.classify(true, 0.06, 0.0) == WheelGauge.Grip.SOFT, "blando")
-	check(WheelGauge.classify(true, 0.215, 0.0) == WheelGauge.Grip.SINKING, "se hunde")
-	check(WheelGauge.classify(true, 0.015, 3.0) == WheelGauge.Grip.SLIPPING, "patina")
-	check(WheelGauge.classify(false, 0.0, 0.0) == WheelGauge.Grip.AIRBORNE, "en el aire")
+	check(WheelGrip.classify(true, 0.015, 0.0) == WheelGrip.Grip.FIRM, "firme")
+	check(WheelGrip.classify(true, 0.06, 0.0) == WheelGrip.Grip.SOFT, "blando")
+	check(WheelGrip.classify(true, 0.215, 0.0) == WheelGrip.Grip.SINKING, "se hunde")
+	check(WheelGrip.classify(true, 0.015, 3.0) == WheelGrip.Grip.SLIPPING, "patina")
+	check(WheelGrip.classify(false, 0.0, 0.0) == WheelGrip.Grip.AIRBORNE, "en el aire")
 
 
 func test_menu_pauses_and_resumes() -> void:

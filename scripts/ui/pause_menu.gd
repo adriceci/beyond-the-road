@@ -36,6 +36,7 @@ static var game_controls: Array[PackedStringArray] = [
 ]
 static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
 const ROW_HEIGHT: float = 42.0
+const VOLUME_STEP: float = 0.05
 
 ## Lo que cuesta devolver el vehículo a la cabaña, o -1 si es gratis y no se pregunta.
 var rescue_cost: int = -1:
@@ -49,6 +50,7 @@ var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 @onready var _load: Button = %Load
 @onready var _controls: PanelContainer = %Controls
 @onready var _confirm: PanelContainer = %Confirm
+@onready var _sound: PanelContainer = %Sound
 @onready var _question: Label = %Question
 @onready var _answers: VBoxContainer = %Answers
 
@@ -60,6 +62,7 @@ func _ready() -> void:
 	_load.pressed.connect(_ask_load)
 	(%Reset as Button).pressed.connect(ask_rescue)
 	(%ShowControls as Button).pressed.connect(func() -> void: _show_page(_controls))
+	(%ShowSound as Button).pressed.connect(_show_sound)
 	(%Quit as Button).pressed.connect(_ask_quit)
 	for button: Node in %Options.get_children():
 		_follow_mouse(button as Button)
@@ -157,6 +160,41 @@ func _follow_mouse(button: Button) -> void:
 func _show_page(page: Control) -> void:
 	_controls.visible = page == _controls
 	_confirm.visible = page == _confirm
+	_sound.visible = page == _sound
+
+
+## Los volúmenes se vuelven a leer cada vez que se abre la página.
+func _show_sound() -> void:
+	HudStyle.clear(%Volumes)
+	for bus: StringName in AudioSettings.NAMES:
+		_add_volume(bus)
+	_show_page(_sound)
+	(%Volumes.get_child(0).get_child(1) as HSlider).grab_focus()
+
+
+func _add_volume(bus: StringName) -> void:
+	var line := HBoxContainer.new()
+	line.custom_minimum_size.y = ROW_HEIGHT
+	line.add_theme_constant_override("separation", 14)
+	var title: Label = HudStyle.make_label(AudioSettings.NAMES[bus])
+	title.custom_minimum_size.x = 120.0
+	line.add_child(title)
+	var slider := HSlider.new()
+	slider.max_value = 1.0
+	slider.step = VOLUME_STEP
+	slider.value = AudioSettings.get_volume(bus)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(slider)
+	var number: Label = HudStyle.make_label("%d %%" % roundi(slider.value * 100.0))
+	number.custom_minimum_size.x = 70.0
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_child(number)
+	slider.value_changed.connect(func(value: float) -> void:
+		number.text = "%d %%" % roundi(value * 100.0)
+		AudioSettings.set_volume(bus, value)
+		AudioSettings.save())
+	%Volumes.add_child(line)
 
 
 func _add_controls(parent: VBoxContainer, title: String, rows: Array[PackedStringArray]) -> void:

@@ -128,7 +128,7 @@ func _update_loads(walking: bool, driving: bool) -> void:
 func _update_drive(delta: float) -> void:
 	_gauge.update_from(session.vehicle, delta)
 	_speed.text = "%.0f" % absf(session.vehicle.get_forward_speed() * 3.6)
-	var worst: WheelGauge.Grip = _gauge.get_worst()
+	var worst: WheelGrip.Grip = _gauge.get_worst()
 	_grip.text = WheelGauge.NAMES[worst]
 	if session.vehicle.wheels.any(func(wheel: VehicleWheel) -> bool: return wheel.is_in_water()):
 		_grip.text = "En agua · " + _grip.text

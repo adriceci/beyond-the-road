@@ -7,6 +7,11 @@ enum Mode { DRIVING, WALKING, OBSERVING }
 
 ## Ha terminado un guardado en segundo plano.
 signal background_save_finished(result: SaveResult)
+## El vehículo o el mundo entero se han recolocado de golpe.
+signal world_restored
+## Ha pasado material entre el vehículo y la mochila o la pala.
+signal cargo_moved
+signal cargo_dumped(material_id: int)
 
 const PACK_CAPACITY_KG: float = 120.0
 const CARGO_CAPACITY_KG: float = 500.0
@@ -562,6 +567,7 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 	if not terrain.materials.transfer(from, to, material_id, mass):
 		hud.show_message("No hay material o no cabe más")
 		return false
+	cargo_moved.emit()
 	return true
 
 
@@ -598,6 +604,8 @@ func dump_cargo() -> bool:
 	var result: MutationResult = terrain.materials.deposit(
 			Vector2(back.x, back.z), DUMP_RADIUS_M, mass, id, cargo)
 	hud.show_message("Volcados %.0f kg de %s" % [mass, get_material_name(id)] if result.ok else result.error)
+	if result.ok:
+		cargo_dumped.emit(id)
 	return result.ok
 
 
@@ -817,6 +825,7 @@ func respawn_vehicle() -> void:
 	vehicle.reset_to(spawn, vehicle_spawn.global_rotation.y)
 	wheel_deformation.clear()
 	_follow_camera.snap()
+	world_restored.emit()
 
 
 func _update_cargo() -> void:
