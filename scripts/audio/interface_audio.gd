@@ -70,19 +70,27 @@ func _update_contracts() -> void:
 		board.play(&"ui_delivered", BUS, LEVEL_DB + 6.0)
 	if book.money != _money:
 		board.play(&"ui_money", BUS, LEVEL_DB + 2.0)
-		if book.money > _money:
-			board.play(&"music_paid", &"Musica", MUSIC_DB)
+		# La música es para los encargos, no para cada venta del taller.
+		if book.money > _money and book.active.size() < _active:
+			_play_music(&"music_paid")
 	_active = book.active.size()
 	_delivered = delivered
 	_money = book.money
 	for contract: ContractDefinition in _get_arrivals():
 		if not _arrived.has(contract.contract_id):
 			_arrived[contract.contract_id] = true
-			board.play(&"music_arrival", &"Musica", MUSIC_DB)
+			_play_music(&"music_arrival")
 	for id: String in _arrived.keys():
 		# Al terminar un encargo se olvida, por si se vuelve a aceptar.
 		if not book.active.any(func(contract: ContractDefinition) -> bool: return contract.contract_id == id):
 			_arrived.erase(id)
+
+
+## Sin el cambio de tono al azar de los demás sonidos: la música va siempre afinada.
+func _play_music(piece: StringName) -> void:
+	var player: AudioStreamPlayer3D = board.play(piece, &"Musica", MUSIC_DB)
+	if player != null:
+		player.pitch_scale = 1.0
 
 
 ## Encargos en curso cuyo destino es donde está el vehículo, sin contar el sitio de salida.

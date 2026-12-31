@@ -196,7 +196,11 @@ func test_contract_sounds() -> void:
 	check(_count(_audio.interface.board, "music_arrival") == 1, "una sola llegada")
 	_session.contracts.money += 100
 	await _wait(3)
-	check(heard.has(&"ui_money") and heard.has(&"music_paid"), "cobrado")
+	check(heard.has(&"ui_money") and not heard.has(&"music_paid"), "una venta suena a dinero, sin música")
+	_session.contracts.active.erase(contract)
+	_session.contracts.money += 100
+	await _wait(3)
+	check(heard.has(&"music_paid"), "un encargo cobrado, con música")
 	await _finish()
 
 

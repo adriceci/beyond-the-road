@@ -67,7 +67,7 @@ Esta tabla la escribe el mismo programa. **Si añades un sonido de otra proceden
 | `wood_knock_01 a wood_knock_03` | Troncos que chocan |
 | `wood_fence_01 a wood_fence_03` | Una valla o una señal se rompe |
 | `wood_grab_01 a wood_grab_02` | Agarrar un tronco |
-| `ambience_bird_01 a ambience_bird_08` | Pájaro cercano |
+| `ambience_bird_01 a ambience_bird_08` | Pájaro entre los árboles |
 | `ambience_forest` | Fondo de bosque |
 | `ambience_wind` | Viento |
 | `ambience_creak_01 a ambience_creak_03` | Un árbol cruje con el viento |

@@ -57,7 +57,7 @@ func update(delta: float) -> void:
 	_wind.follow(gain * (0.3 + 0.9 * height), delta)
 	_bird_in -= delta
 	if _bird_in <= 0.0:
-		_bird_in = 16.5 + SoundBank.vary(8.5)
+		_bird_in = 32.0 + SoundBank.vary(16.0)
 		if not is_hushed():
 			_sing(&"ambience_bird", -19.0 - 5.0 * height)
 	_creak_in -= delta
