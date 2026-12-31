@@ -44,6 +44,9 @@ var _rows: Array[LoadRow] = []
 @onready var _contract: VBoxContainer = %Contract
 @onready var _objective: Label = %Objective
 @onready var _mark: DestinationMark = %DestinationMark
+@onready var _compass: Compass = %Compass
+@onready var _minimap: Minimap = %Minimap
+@onready var _tips: Tips = %Tips
 
 
 func _ready() -> void:
@@ -58,6 +61,8 @@ func _ready() -> void:
 	%PortfolioKey.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
 	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
 	session.ready.connect(_create_rows)
+	session.ready.connect(func() -> void: _minimap.view.map = session.region_map)
+	session.ready.connect(func() -> void: _tips.setup(session))
 
 
 func show_message(text: String) -> void:
@@ -85,6 +90,12 @@ func _create_rows() -> void:
 		_load_rows.add_child(row)
 
 
+## Los dibujos de los botones son los de lo que se está usando.
+func _input(event: InputEvent) -> void:
+	if InputSetup.notice(event):
+		_actions.refresh()
+
+
 func _process(delta: float) -> void:
 	var walking: bool = session.mode == SpikeSession.Mode.WALKING
 	var driving: bool = session.mode == SpikeSession.Mode.DRIVING
@@ -95,6 +106,13 @@ func _process(delta: float) -> void:
 	_update_contract(walking or driving)
 	_update_loads(walking, driving)
 	_actions.show_actions(_get_actions())
+	_compass.visible = (walking or driving) and GameSettings.is_on("compass")
+	if _compass.visible:
+		_compass.show_view(session, session.region_map.marker)
+	_minimap.visible = driving and GameSettings.is_on("minimap") and session.region_map.is_complete
+	if _minimap.visible:
+		_minimap.show_around(session.vehicle)
+	_tips.update(delta)
 	_drive.visible = driving
 	if driving:
 		_drive.lights_on = session.lights.is_on

@@ -58,12 +58,15 @@ func orbit(relative: Vector2) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if current and event is InputEventMouseMotion \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		orbit((event as InputEventMouseMotion).relative)
+		orbit((event as InputEventMouseMotion).relative * float(GameSettings.get_value("mouse_speed")))
 
 
 func _process(delta: float) -> void:
 	_heading = _heading.slerp(_get_target_heading(), 1.0 - exp(-smoothing * delta)).normalized()
 	_idle_seconds += delta
+	var look: Vector2 = InputSetup.get_look(delta) if current else Vector2.ZERO
+	if look != Vector2.ZERO:
+		orbit(look * float(GameSettings.get_value("mouse_speed")))
 	if _idle_seconds > RECENTER_DELAY and target.linear_velocity.length() > RECENTER_MIN_SPEED:
 		var weight: float = 1.0 - exp(-RECENTER_SPEED * delta)
 		_orbit_yaw = lerpf(_orbit_yaw, 0.0, weight)

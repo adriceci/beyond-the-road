@@ -62,6 +62,16 @@ func get_stock(material_id: int) -> float:
 	return total
 
 
+## De dónde ha salido, para la lista del taller. Vacío si no se sabe.
+func get_origin_text(material_id: int) -> String:
+	var names := PackedStringArray()
+	for source: MaterialInventory in _get_sources():
+		for origin: String in source.get_origins(material_id):
+			if not names.has(origin):
+				names.append(origin)
+	return "" if names.is_empty() else ", de %s" % " y ".join(names)
+
+
 ## Lo que se paga por todo lo que hay. Se redondea hacia abajo.
 func get_material_price(material_id: int) -> int:
 	return floori(get_stock(material_id) * EURO_PER_100_KG[material_id] / 100.0 + 0.001)

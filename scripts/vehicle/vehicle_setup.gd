@@ -70,6 +70,12 @@ const PIECES: Dictionary[String, String] = {
 	"Snorkel": "snorkel", "RoofGear": "roof_rack", "BullBar": "bumper", "SkidPlates": "skid_plates",
 	"Containers": "containers",
 }
+const COLORS: Dictionary[String, Array] = {
+	"red": ["Rojo", Color("c9301f")], "blue": ["Azul", Color("2f5f8f")], "green": ["Verde", Color("46663a")],
+	"sand": ["Arena", Color("b9975f")], "white": ["Hueso", Color("d8d2c0")], "grey": ["Gris", Color("5d666b")],
+	"orange": ["Naranja", Color("d0702a")], "black": ["Negro", Color("2b2d30")],
+}
+const PAINT_PRICE: int = 60
 const LIFT_M: float = 0.05
 const LIFT_STIFFNESS: float = 1.12
 const RACK_KG: float = 80.0
@@ -88,6 +94,8 @@ const SOFT_WEAR: float = 0.004
 ## Lo que se tiene, puesto o guardado en el taller.
 var owned: Dictionary[String, bool] = {"tires_mixed": true}
 var mounted: Dictionary[String, bool] = {"tires_mixed": true}
+## Color de la carrocería, uno de COLORS.
+var color: String = "red"
 ## Presión de los neumáticos, de SOFT_AIR a 1, y a la que se quiere llegar.
 var air: float = 1.0
 var target_air: float = 1.0
@@ -130,6 +138,14 @@ func sell(id: String) -> bool:
 	owned.erase(id)
 	if mounted.erase(id) and CATALOG[id]["group"] == Group.TIRES:
 		mounted["tires_mixed"] = true
+	changed.emit()
+	return true
+
+
+func paint(id: String) -> bool:
+	if not COLORS.has(id) or id == color:
+		return false
+	color = id
 	changed.emit()
 	return true
 
@@ -198,7 +214,7 @@ func advance_air(speed: float, delta: float) -> bool:
 
 func to_dictionary() -> Dictionary:
 	return {"owned": PackedStringArray(owned.keys()), "mounted": PackedStringArray(mounted.keys()),
-		"air": air, "target_air": target_air}
+		"air": air, "target_air": target_air, "color": color}
 
 
 static func is_valid(state: Variant) -> bool:
@@ -222,6 +238,7 @@ func restore(state: Dictionary) -> void:
 			mounted[id] = true
 	if not mounted.keys().any(func(id: String) -> bool: return TIRES.has(id)):
 		mounted["tires_mixed"] = true
+	color = state.get("color", "red") if COLORS.has(state.get("color", "red")) else "red"
 	air = state["air"]
 	target_air = state["target_air"]
 	changed.emit()

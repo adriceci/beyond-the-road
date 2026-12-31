@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" path="res://scripts/ui/condition_view.gd" id="90_condition"]
 [ext_resource type="Script" path="res://scripts/ui/ground_panel.gd" id="91_ground"]
+[ext_resource type="Script" path="res://scripts/ui/compass.gd" id="92_compass"]
+[ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="93_minimap"]
+[ext_resource type="Script" path="res://scripts/ui/tips.gd" id="94_tips"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/tool_bar.gd" id="3_bar"]
@@ -75,6 +78,31 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("7_mark")
 
+[node name="Compass" type="Control" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -230.0
+offset_top = 22.0
+offset_right = 230.0
+offset_bottom = 72.0
+mouse_filter = 2
+script = ExtResource("92_compass")
+
+[node name="Tips" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_left = 40.0
+offset_top = 122.0
+offset_right = 420.0
+offset_bottom = 122.0
+mouse_filter = 2
+script = ExtResource("94_tips")
+
 [node name="Contract" type="VBoxContainer" parent="Screen"]
 unique_name_in_owner = true
 layout_mode = 1
@@ -111,9 +139,7 @@ grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="Loads" type="PanelContainer" parent="Screen"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(264, 0)
+[node name="Left" type="VBoxContainer" parent="Screen"]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -124,8 +150,23 @@ offset_right = 292.0
 offset_bottom = -28.0
 grow_vertical = 0
 mouse_filter = 2
+theme_override_constants/separation = 12
 
-[node name="LoadRows" type="VBoxContainer" parent="Screen/Loads"]
+[node name="Loads" type="PanelContainer" parent="Screen/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(264, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Minimap" type="PanelContainer" parent="Screen/Left"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+script = ExtResource("93_minimap")
+
+[node name="LoadRows" type="VBoxContainer" parent="Screen/Left/Loads"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2

@@ -107,6 +107,8 @@ var _road_checks: Dictionary[String, RoadCheck] = {}
 @onready var garage: Garage = $Garage
 @onready var winch: Winch = $Winch
 @onready var portfolio: Portfolio = $Portfolio
+@onready var region_map: RegionMap = $RegionMap
+@onready var expedition_map: ExpeditionMap = $ExpeditionMap
 @onready var lights: VehicleLights = $TestVehicle/Lights
 @onready var dirt: VehicleDirt = $TestVehicle/Dirt
 @onready var weather_view: WeatherView = $Weather
@@ -153,9 +155,11 @@ func _ready() -> void:
 	_show_winch()
 	carrier.message_changed.connect(hud.show_message)
 	($LogPusher as LogPusher).message_changed.connect(hud.show_message)
-	for screen: CanvasLayer in [menu, board, portfolio, garage]:
+	for screen: CanvasLayer in [menu, board, portfolio, garage, expedition_map]:
 		screen.visibility_changed.connect(func() -> void:
-			hud.visible = not (menu.visible or board.visible or portfolio.visible or garage.visible))
+			hud.visible = not (menu.visible or board.visible or portfolio.visible or garage.visible or expedition_map.visible))
+	menu.options_changed.connect(apply_options)
+	apply_options()
 	for screen: CanvasLayer in [board, portfolio]:
 		screen.visibility_changed.connect(_update_reading)
 	menu.save_requested.connect(save_in_background.bind(save_slot))
@@ -205,6 +209,11 @@ func _exit_tree() -> void:
 		get_tree().paused = false
 
 
+## Lleva al mundo las opciones de imagen.
+func apply_options() -> void:
+	GameSettings.apply_quality($Sun, ($WorldEnvironment as WorldEnvironment).environment)
+
+
 ## Lleva el tiempo a lo que lo nota.
 func _update_weather(delta: float) -> void:
 	weather.advance(delta)
@@ -221,7 +230,7 @@ func _physics_process(delta: float) -> void:
 		Mode.DRIVING:
 			# Hasta que no está sentado no conduce.
 			var ready_to_drive: bool = not is_busy()
-			vehicle.throttle = Input.get_axis("move_back", "move_forward") if ready_to_drive else 0.0
+			vehicle.throttle = InputSetup.get_throttle() if ready_to_drive else 0.0
 			vehicle.steering = Input.get_axis("move_left", "move_right") if ready_to_drive else 0.0
 			vehicle.brake = 1.0 if _is_held_by_cable() or not ready_to_drive else Input.get_action_strength("brake")
 		Mode.WALKING:
@@ -281,6 +290,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_menu()
 	elif event.is_action_pressed("drag_log") and mode != Mode.OBSERVING and winch.release():
 		pass
+	elif event.is_action_pressed("map") and mode != Mode.OBSERVING:
+		expedition_map.open()
 	elif event.is_action_pressed("quick_save"):
 		save_in_background(save_slot)
 	elif event.is_action_pressed("quick_load"):
@@ -460,6 +471,12 @@ func buy_upgrade(id: String) -> bool:
 		return false
 	vehicle.setup.add(id)
 	return true
+
+
+func buy_paint(id: String) -> bool:
+	if not is_vehicle_at_garage() or id == vehicle.setup.color or not contracts.spend(VehicleSetup.PAINT_PRICE):
+		return false
+	return vehicle.setup.paint(id)
 
 
 func sell_upgrade(id: String) -> bool:

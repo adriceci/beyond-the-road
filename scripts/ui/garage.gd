@@ -13,6 +13,8 @@ var opened: ToolDefinition
 var _kit: int = -1
 ## Se está viendo la venta de material.
 var _selling: bool = false
+## Se están viendo los colores.
+var _painting: bool = false
 ## Mejora que se está viendo, o vacío. Con _customizing la lista es la de las mejoras.
 var _upgrade: String = ""
 var _customizing: bool = false
@@ -60,6 +62,7 @@ func show_tool(tool: ToolDefinition) -> void:
 	opened = tool
 	_kit = -1
 	_selling = false
+	_painting = false
 	_customizing = false
 	_refresh()
 
@@ -73,6 +76,7 @@ func show_upgrade(id: String = "") -> void:
 	opened = null
 	_kit = -1
 	_selling = false
+	_painting = false
 	_customizing = true
 	_upgrade = id if not id.is_empty() else "tires_mixed"
 	_refresh()
@@ -82,6 +86,7 @@ func show_kit(kit: int) -> void:
 	opened = null
 	_kit = kit
 	_selling = false
+	_painting = false
 	_refresh()
 
 
@@ -89,6 +94,13 @@ func show_market() -> void:
 	opened = null
 	_kit = -1
 	_selling = true
+	_painting = false
+	_refresh()
+
+
+func show_paint() -> void:
+	show_vehicle()
+	_painting = true
 	_refresh()
 
 
@@ -113,6 +125,7 @@ func _refresh() -> void:
 	if opened == null and _kit < 0 and not _selling:
 		chosen = row
 	_add_row("upgrades", "Mejoras del vehículo", "%d puestas" % (_session.vehicle.setup.mounted.size() - 1), show_upgrade)
+	_add_row("paint", "Pintar el vehículo", VehicleSetup.COLORS[_session.vehicle.setup.color][0], show_paint)
 	for kit: int in Repairs.Kit.values():
 		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
 			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
@@ -123,6 +136,9 @@ func _refresh() -> void:
 	if _selling:
 		chosen = row
 	HudStyle.clear(_detail)
+	if _painting:
+		_show_paint_detail()
+		return
 	_notice.text = "Compra y vende herramientas, repuestos y material, elige los huecos de la barra o repara el vehículo."
 	if opened != null:
 		_show_tool_detail()
@@ -266,12 +282,27 @@ func _show_kit_detail() -> void:
 				_act.bind(_session.market.sell_kit.bind(_kit))))
 
 
+func _show_paint_detail() -> void:
+	var here: bool = _session.is_vehicle_at_garage()
+	_add_heading("Pintar el vehículo", "Cada mano de pintura cuesta %d €." % VehicleSetup.PAINT_PRICE if here
+			else "Trae el vehículo a la zona marcada para pintarlo.")
+	for id: String in VehicleSetup.COLORS:
+		var title: String = VehicleSetup.COLORS[id][0]
+		var button: Button = Paper.make_button("%s · puesto" % title if id == _session.vehicle.setup.color else title,
+				_act.bind(_session.buy_paint.bind(id)))
+		button.disabled = not here or id == _session.vehicle.setup.color or _session.contracts.money < VehicleSetup.PAINT_PRICE
+		var swatch := Image.create_empty(26, 26, false, Image.FORMAT_RGB8)
+		swatch.fill(VehicleSetup.COLORS[id][1])
+		button.icon = ImageTexture.create_from_image(swatch)
+		_detail.add_child(button)
+
+
 func _show_market_detail() -> void:
 	var market: Market = _session.market
 	_add_heading("Vender material", "Se compra lo que llevas encima y, con el vehículo en la zona marcada, su carga. "
 			+ "También los troncos cortados que dejes en esa zona. Las cajas de los encargos no se venden.")
 	for id: int in market.get_materials():
-		_add_sale("%s: %.0f kg" % [_session.terrain.palette.find(id).display_name, market.get_stock(id)],
+		_add_sale("%s: %.0f kg%s" % [_session.terrain.palette.find(id).display_name, market.get_stock(id), market.get_origin_text(id)],
 				Market.EURO_PER_100_KG[id], market.get_material_price(id), market.sell_material.bind(id))
 	var count: int = market.get_logs().size()
 	_add_sale("Madera: %.0f kg en %d tronco%s" % [market.get_wood_mass(), count, "" if count == 1 else "s"],

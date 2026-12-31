@@ -31,6 +31,7 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 	_mesh_instance = $Mesh
 	_clutter = $Clutter
 	_grass = $Grass
+	_grass.add_to_group(GameSettings.GRASS_GROUP)
 	_water = $Water
 	_surface = TerrainSurfaceTexture.new(data.resolution, palette)
 	_collision = TerrainCollisionBuilder.new($Body/Collision as CollisionShape3D, data.resolution, data.sample_spacing)

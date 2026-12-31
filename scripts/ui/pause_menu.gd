@@ -10,6 +10,7 @@ signal slot_save_requested(slot: String)
 signal slot_load_requested(slot: String)
 signal reset_requested
 signal quit_requested(save_first: bool)
+signal options_changed
 
 static var driving_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Acelerar y frenar", "move_forward", "move_back"]),
@@ -39,6 +40,7 @@ static var walking_controls: Array[PackedStringArray] = [
 static var game_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"]),
 	PackedStringArray(["Ver contratos", "portfolio"]),
+	PackedStringArray(["Ver el mapa", "map"]),
 	PackedStringArray(["Recoger y soltar el cable", "winch", "drag_log"]),
 	PackedStringArray(["Reparar el vehículo (mantener)", "repair"]),
 	PackedStringArray(["Poner y quitar el gato", "jack"]),
@@ -64,6 +66,7 @@ var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 @onready var _controls: PanelContainer = %Controls
 @onready var _confirm: PanelContainer = %Confirm
 @onready var _sound: PanelContainer = %Sound
+@onready var _settings: OptionsPanel = %Settings
 @onready var _question: Label = %Question
 @onready var _answers: VBoxContainer = %Answers
 
@@ -77,6 +80,8 @@ func _ready() -> void:
 	(%ShowControls as Button).pressed.connect(func() -> void: _show_page(_controls))
 	(%ShowSound as Button).pressed.connect(_show_sound)
 	(%Quit as Button).pressed.connect(_ask_quit)
+	(%ShowOptions as Button).pressed.connect(func() -> void: _show_page(_settings))
+	_settings.changed.connect(options_changed.emit)
 	for button: Node in %Options.get_children():
 		_follow_mouse(button as Button)
 	_add_controls(%DrivingControls, "Conducir", driving_controls)
@@ -191,6 +196,9 @@ func _show_page(page: Control) -> void:
 	_controls.visible = page == _controls
 	_confirm.visible = page == _confirm
 	_sound.visible = page == _sound
+	_settings.visible = page == _settings
+	if page == _settings:
+		_settings.show_tab(0)
 
 
 ## Los volúmenes se vuelven a leer cada vez que se abre la página.

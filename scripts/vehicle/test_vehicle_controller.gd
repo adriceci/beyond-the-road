@@ -92,6 +92,10 @@ var _base: Dictionary[StringName, float] = {}
 ## Velocidad en el paso anterior, para notar los choques.
 var _last_velocity: Vector3
 
+const PAINT_MATERIAL: String = "Paint"
+
+var _paint_material: BaseMaterial3D
+
 @onready var animator: VehicleAnimator = $Model
 
 
@@ -127,8 +131,22 @@ func fit() -> void:
 		var view: Node3D = animator.find_child(piece, true, false) as Node3D
 		if view != null:
 			view.visible = setup.has(VehicleSetup.PIECES[piece])
+	_paint()
 	for wheel: VehicleWheel in wheels:
 		wheel.visual.scale = Vector3(setup.get_tires()[4], 1.0, 1.0)
+
+
+## Cambia el material de la pintura en todas las piezas del modelo.
+func _paint() -> void:
+	for view: Node in animator.find_children("*", "MeshInstance3D", true, false):
+		var piece: MeshInstance3D = view
+		for i: int in piece.mesh.get_surface_count():
+			var original: Material = piece.mesh.surface_get_material(i)
+			if original is BaseMaterial3D and original.resource_name == PAINT_MATERIAL:
+				if _paint_material == null:
+					_paint_material = original.duplicate()
+				_paint_material.albedo_color = VehicleSetup.COLORS[setup.color][1]
+				piece.set_surface_override_material(i, _paint_material)
 
 
 ## center es dónde está el centro de la carga, en los ejes del vehículo. El centro de

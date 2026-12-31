@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://scripts/weather/weather_view.gd" id="w_weather"]
 [ext_resource type="Script" path="res://scripts/terrain/terrain_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://tools/debug/debug_overlay.gd" id="2_overlay"]
+[ext_resource type="Script" path="res://scripts/ui/region_map.gd" id="w_region_map"]
+[ext_resource type="Script" path="res://scripts/ui/expedition_map.gd" id="w_expedition_map"]
 [ext_resource type="Script" path="res://tools/debug/observation_camera.gd" id="3_camera"]
 [ext_resource type="Script" path="res://tools/debug/terrain_inspector.gd" id="4_inspector"]
 [ext_resource type="Script" path="res://scripts/terrain/spike_terrain_generator.gd" id="5_generator"]
@@ -205,6 +207,15 @@ session = NodePath("..")
 [node name="ContractBoard" parent="." instance=ExtResource("35_board")]
 
 [node name="Garage" parent="." instance=ExtResource("42_garage")]
+
+[node name="RegionMap" type="Node" parent="." node_paths=PackedStringArray("session")]
+script = ExtResource("w_region_map")
+session = NodePath("..")
+
+[node name="ExpeditionMap" type="CanvasLayer" parent="." node_paths=PackedStringArray("session", "map")]
+script = ExtResource("w_expedition_map")
+session = NodePath("..")
+map = NodePath("../RegionMap")
 
 [node name="Portfolio" parent="." node_paths=PackedStringArray("session") instance=ExtResource("36_portfolio")]
 session = NodePath("..")
