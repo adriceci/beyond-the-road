@@ -71,6 +71,8 @@ var _next_save: String = ""
 ## Hilo que lee una partida, o null.
 var _load_thread: Thread
 var _opening: bool = false
+## Medidas de los tramos que hay que arreglar, por encargo.
+var _road_checks: Dictionary[String, RoadCheck] = {}
 
 @onready var terrain: TerrainWorld = $Terrain
 @onready var vehicle: TestVehicleController = $TestVehicle
@@ -495,7 +497,35 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 func can_deliver(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
 	return place != null and contracts.active.has(contract) and place.place_id == contract.destination \
+			and is_road_ready(contract) \
 			and place.is_in_zone(vehicle.global_position)
+
+
+## Parte del tramo de un encargo que ya aguanta un vehículo, de 0 a 1.
+func get_road_share(contract: ContractDefinition) -> float:
+	if not _road_checks.has(contract.contract_id):
+		_road_checks[contract.contract_id] = RoadCheck.new(terrain, contract.road_stretch)
+	return _road_checks[contract.contract_id].get_share()
+
+
+## Cierto también si no hay nada que arreglar.
+func is_road_ready(contract: ContractDefinition) -> bool:
+	return not contract.is_road_work() or get_road_share(contract) >= contract.required_share
+
+
+## Encargo en curso cuyo tramo de camino falta por arreglar, o null.
+func get_road_work() -> ContractDefinition:
+	for contract: ContractDefinition in contracts.active:
+		if not is_road_ready(contract):
+			return contract
+	return null
+
+
+## Centro del tramo que hay que arreglar, a la altura del suelo.
+func get_road_place(contract: ContractDefinition) -> Vector3:
+	get_road_share(contract)
+	var center: Vector2 = _road_checks[contract.contract_id].center
+	return Vector3(center.x, terrain.service.get_surface_sample(Vector3(center.x, 0.0, center.y)).height, center.y)
 
 
 ## Lo que el vehículo lleva para ese encargo: como mucho, lo que falta.
@@ -845,6 +875,7 @@ func _update_shovel() -> void:
 ## Una partida anterior puede tener al vehículo o al personaje donde ahora hay un árbol, una
 ## roca o una construcción. En ese caso se colocan en un sitio libre.
 func leave_obstacles() -> void:
+	terrain.roadside.clear_around(_flatten(vehicle.global_position), 1.0)
 	var forward: Vector3 = -vehicle.global_basis.z
 	if terrain.obstacles.overlaps_box(_flatten(vehicle.global_position),
 			_flatten(forward).normalized(), Vector2(0.55, 1.4)) \

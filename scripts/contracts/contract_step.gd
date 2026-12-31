@@ -33,6 +33,9 @@ static func list(contract: ContractDefinition, session: SpikeSession) -> Array[C
 		steps.append(ContractStep.new("Cargar %s en el vehículo" % goods,
 				contract.required_kg - brought <= ContractBook.MIN_MISSING_KG,
 				"%.0f / %.0f kg" % [brought, contract.required_kg]))
+	if contract.is_road_work():
+		steps.append(ContractStep.new("Dejar firme el tramo", session.is_road_ready(contract), "%d / %d %%" % [
+			roundi(session.get_road_share(contract) * 100.0), roundi(contract.required_share * 100.0)]))
 	if target == null:
 		return steps
 	steps.append(ContractStep.new("Llevar el vehículo hasta %s" % target.display_name,
@@ -45,10 +48,13 @@ static func list(contract: ContractDefinition, session: SpikeSession) -> Array[C
 	return steps
 
 
-## De 0 a 1: lo entregado o, si no hay que entregar nada, lo recorrido hasta el destino.
+## De 0 a 1: lo entregado o, si no hay que entregar nada, lo arreglado
+## del camino o lo recorrido hasta el destino.
 static func get_progress(contract: ContractDefinition, session: SpikeSession) -> float:
 	if contract.required_kg > 0.0:
 		return session.contracts.get_delivered(contract) / contract.required_kg
+	if contract.is_road_work():
+		return minf(session.get_road_share(contract) / contract.required_share, 1.0)
 	var target: Place = session.find_place(contract.destination)
 	if target == null or target.is_in_zone(session.vehicle.global_position):
 		return 1.0

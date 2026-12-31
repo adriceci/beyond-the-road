@@ -29,6 +29,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase E | Taller, cabrestante, planchas y rescate | Terminada. Falta tu evaluación manual |
 | MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
 | MVP, fase G, sonido | Motor, suelo, herramientas, bosque, avisos y volúmenes | Terminada. Falta que la escuches |
+| MVP, fase G, cierre | Vallas y señales que se rompen y encargo de arreglar el camino | Terminada. Falta tu evaluación manual |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 

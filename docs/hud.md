@@ -32,6 +32,8 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 - **Portafolios** (`portfolio.gd`): se abre y se cierra con Tab, a pie o al volante, y detiene el juego. Enseña las hojas aceptadas; al elegir una, su lista y su progreso. Los puntos de la lista salen de `contract_step.gd`, que mira el estado del juego y no guarda nada.
 - **El dinero** se ve siempre, arriba a la derecha: conduciendo, a pie, en el tablón y en el menú de pausa.
 
+- **Con un tramo de camino por arreglar**, la marca lleva primero a él y, al llegar, el objetivo dice cuánto está ya firme: «Tramo firme · 40 de 70 %».
+
 ## Menú de pausa
 
 Esc detiene el juego y lo abre. Cargar y salir piden confirmación. F5 y F9 siguen funcionando sin abrirlo.
