@@ -11,29 +11,30 @@ func test_bar_has_nine_slots_and_the_wheel_skips_empty_ones() -> void:
 	await _start()
 	await _tap("interact")
 	var tools: ToolController = _session.tools
-	tools.tools[7] = null
-	tools.tools[8] = null
+	for i: int in range(6, 9):
+		tools.tools[i] = null
 	check((_session.hud.get_node("%ToolBar") as ToolBar).get_child_count() == 9, "nueve huecos")
 	await _tap("next_tool")
 	check(tools.current == tools.tools[1], "hacia arriba, la siguiente")
 	await _tap("previous_tool")
 	await _tap("previous_tool")
-	check(tools.current == tools.tools[6], "hacia abajo desde la primera, la última")
+	check(tools.current == tools.tools[5], "hacia abajo desde la primera, la última")
 	await _tap("next_tool")
 	check(tools.current == tools.tools[0], "da la vuelta sin parar en los huecos vacíos")
 	tools.tools = tools.tools.duplicate()
 	tools.tools[1] = null
 	await _tap("next_tool")
 	check(tools.current == tools.tools[2], "se salta un hueco vacío en medio")
-	for action: String in ["tool_2", "tool_8", "tool_9"]:
+	for action: String in ["tool_2", "tool_7", "tool_9"]:
 		await _tap(action)
 		check(tools.current == tools.tools[2], "%s no elige un hueco vacío" % action)
 	_session.player.set_view(_session.player.get_view_yaw(), -0.6)
 	await _wait(10)
+	tools.select(3)
 	tools.start_use()
 	check(tools.is_using(), "empieza a trabajar")
 	tools.cycle(1)
-	check(tools.current == tools.tools[2], "no cambia mientras trabaja")
+	check(tools.current == tools.tools[3], "no cambia mientras trabaja")
 	tools.cancel_use()
 	await _finish()
 

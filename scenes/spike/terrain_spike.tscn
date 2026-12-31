@@ -22,7 +22,6 @@
 [ext_resource type="Script" path="res://scripts/player/tool_controller.gd" id="14_tools"]
 [ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="15_tooldef"]
 [ext_resource type="Resource" path="res://resources/tools/shovel.tres" id="16_shovel"]
-[ext_resource type="Resource" path="res://resources/tools/shovel_fill.tres" id="17_fill"]
 [ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="18_compactor"]
 [ext_resource type="Resource" path="res://resources/tools/rake.tres" id="19_rake"]
 [ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="30_saw"]
@@ -142,7 +141,7 @@ terrain = NodePath("../Terrain")
 
 [node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("player", "terrain")]
 script = ExtResource("14_tools")
-tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("30_saw"), ExtResource("32_pick"), ExtResource("38_hands"), ExtResource("39_winch"), ExtResource("40_planks")])
+tools = Array[ExtResource("15_tooldef")]([ExtResource("38_hands"), ExtResource("16_shovel"), ExtResource("30_saw"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("32_pick"), ExtResource("39_winch"), ExtResource("40_planks")])
 player = NodePath("../TestPlayer")
 terrain = NodePath("../Terrain")
 

@@ -1,8 +1,18 @@
 class_name Garage
 extends CanvasLayer
 ## Taller de la cabaña: se compran y se venden herramientas, repuestos y material, y se elige
-## en qué hueco de la barra va cada herramienta. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
+## en qué hueco de la barra va cada herramienta. Va en tres pestañas. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
 
+enum Tab { TOOLS, VEHICLE, SALE }
+
+const TAB_NAMES: Dictionary[int, String] = {Tab.TOOLS: "Herramientas", Tab.VEHICLE: "Vehículo", Tab.SALE: "Venta"}
+const NOTICES: Dictionary[int, String] = {
+	Tab.TOOLS: "Compra herramientas y elige en qué hueco de la barra va cada una.",
+	Tab.VEHICLE: "Repara, mejora o cambia el vehículo, y compra repuestos.",
+	Tab.SALE: "Todo lo que puedes vender ahora, con lo que te pagan.",
+}
+## Pestaña cerrada: papel a la sombra.
+const TAB_SHADE := Color(0.7, 0.63, 0.5)
 const ROW_SIZE := Vector2(416.0, 35.0)
 const SLOT_PX: float = 58.0
 
@@ -21,10 +31,13 @@ var _customizing: bool = false
 ## Vehículo que se está mirando, o vacío.
 var _model: String = ""
 
+var _tab: Tab = Tab.TOOLS
+
 var _session: SpikeSession
 
 @onready var _rows: VBoxContainer = %Rows
 @onready var _detail: VBoxContainer = %DetailRows
+@onready var _tabs: HBoxContainer = %Tabs
 @onready var _notice: Label = %Notice
 @onready var _close: Button = %Close
 
@@ -33,6 +46,10 @@ func _ready() -> void:
 	visible = false
 	_close.pressed.connect(close)
 	_close.mouse_entered.connect(_close.grab_focus)
+	for tab: int in TAB_NAMES:
+		var button: Button = Paper.make_button(TAB_NAMES[tab], show_tab.bind(tab))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_tabs.add_child(button)
 
 
 func _exit_tree() -> void:
@@ -58,74 +75,133 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
 		close()
 		get_viewport().set_input_as_handled()
+	elif visible and event is InputEventJoypadButton:
+		# Con el mando, los botones de arriba pasan de pestaña.
+		var step: int = 1 if event.is_action_pressed("next_tool") else -1 if event.is_action_pressed("previous_tool") else 0
+		if step != 0:
+			show_tab(posmod(_tab + step, TAB_NAMES.size()))
+			get_viewport().set_input_as_handled()
 
 
-func show_tool(tool: ToolDefinition) -> void:
-	_model = ""
+func show_tab(tab: int) -> void:
+	match tab:
+		Tab.TOOLS:
+			show_tool(_session.tools.current)
+		Tab.VEHICLE:
+			show_vehicle()
+		Tab.SALE:
+			show_market()
+
+
+## Con for_sale se ve sin salir de la pestaña de venta. Lo mismo en las demás.
+func show_tool(tool: ToolDefinition, for_sale: bool = false) -> void:
+	_select(Tab.SALE if for_sale else Tab.TOOLS)
 	opened = tool
-	_kit = -1
-	_selling = false
-	_painting = false
-	_customizing = false
 	_refresh()
 
 
 func show_vehicle() -> void:
-	show_tool(null)
+	_select(Tab.VEHICLE)
+	_refresh()
 
 
 ## Página de mejoras del vehículo. Sin id enseña los neumáticos puestos.
-func show_upgrade(id: String = "") -> void:
-	opened = null
-	_kit = -1
-	_selling = false
-	_painting = false
+func show_upgrade(id: String = "", for_sale: bool = false) -> void:
+	_select(Tab.SALE if for_sale else Tab.VEHICLE)
 	_customizing = true
 	_upgrade = id if not id.is_empty() else "tires_mixed"
 	_refresh()
 
 
-func show_kit(kit: int) -> void:
-	_model = ""
-	opened = null
+func show_kit(kit: int, for_sale: bool = false) -> void:
+	_select(Tab.SALE if for_sale else Tab.VEHICLE)
 	_kit = kit
-	_selling = false
-	_painting = false
 	_refresh()
 
 
 func show_market() -> void:
-	_model = ""
-	opened = null
-	_kit = -1
+	_select(Tab.SALE)
 	_selling = true
-	_painting = false
 	_refresh()
 
 
 func show_paint() -> void:
-	show_vehicle()
+	_select(Tab.VEHICLE)
 	_painting = true
 	_refresh()
 
 
 ## Los vehículos que se venden y los que ya se tienen.
-func show_model(id: String = "") -> void:
-	show_vehicle()
+func show_model(id: String = "", for_sale: bool = false) -> void:
+	_select(Tab.SALE if for_sale else Tab.VEHICLE)
 	_model = id if not id.is_empty() else _session.fleet.current
 	_refresh()
 
 
+## Cambia de pestaña sin nada elegido.
+func _select(tab: Tab) -> void:
+	_tab = tab
+	opened = null
+	_kit = -1
+	_selling = false
+	_painting = false
+	_customizing = false
+	_model = ""
+
+
 func _refresh() -> void:
-	var box: Toolbox = _session.tools.toolbox
+	_paint_tabs()
+	_notice.text = NOTICES[_tab]
 	HudStyle.clear(_rows)
 	var chosen: Button = null
-	if _customizing:
-		_refresh_upgrades()
-		return
-	if not _model.is_empty():
-		_refresh_models()
-		return
+	if _tab == Tab.TOOLS:
+		chosen = _list_tools()
+	elif _tab == Tab.SALE:
+		chosen = _list_sales()
+		if chosen == null:
+			# Lo que se estaba viendo se acaba de vender.
+			show_market()
+			return
+	elif _customizing:
+		chosen = _list_upgrades()
+	elif not _model.is_empty():
+		chosen = _list_models()
+	else:
+		chosen = _list_vehicle()
+	HudStyle.clear(_detail)
+	if opened != null:
+		_show_tool_detail()
+	elif _kit >= 0:
+		_show_kit_detail()
+	elif _selling:
+		_show_market_detail()
+	elif _painting:
+		_show_paint_detail()
+	elif _customizing:
+		_show_upgrade_detail(_session.vehicle.setup)
+	elif not _model.is_empty():
+		_show_model_detail(Fleet.find(_model))
+	else:
+		_show_vehicle_detail()
+	if chosen != null:
+		chosen.grab_focus()
+
+
+## La pestaña abierta es del mismo papel que la lista, y queda unida a ella.
+func _paint_tabs() -> void:
+	for i: int in _tabs.get_child_count():
+		var button: Button = _tabs.get_child(i)
+		for state: StringName in [&"normal", &"hover", &"focus", &"pressed", &"hover_pressed"]:
+			var style: StyleBoxFlat = button.get_theme_stylebox(state)
+			style.corner_radius_bottom_left = 0
+			style.corner_radius_bottom_right = 0
+			if state == &"normal":
+				style.bg_color = Paper.SHEET if i == _tab else TAB_SHADE
+
+
+func _list_tools() -> Button:
+	var box: Toolbox = _session.tools.toolbox
+	var chosen: Button = null
 	for tool: ToolDefinition in box.catalog:
 		var state: String = "%d €" % tool.price
 		if box.owns(tool):
@@ -133,54 +209,84 @@ func _refresh() -> void:
 			state = "Hueco %d" % (slot + 1) if slot >= 0 else "Guardada"
 			if box.is_stowed(tool):
 				state += " · coche"
-		var line: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
+		var row: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
 		if tool == opened:
-			chosen = line
-	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
-	if opened == null and _kit < 0 and not _selling:
-		chosen = row
+			chosen = row
+	return chosen
+
+
+func _list_vehicle() -> Button:
+	var setup: VehicleSetup = _session.vehicle.setup
+	var chosen: Button = _add_row("vehicle", "Estado y reparaciones", _describe_vehicle(), show_vehicle)
 	_add_row("models", "Cambiar de vehículo", Fleet.find(_session.fleet.current).display_name, show_model)
-	_add_row("upgrades", "Mejoras del vehículo", "%d puestas" % (_session.vehicle.setup.mounted.size() - 1), show_upgrade)
-	_add_row("paint", "Pintar el vehículo", VehicleSetup.COLORS[_session.vehicle.setup.color][0], show_paint)
+	_add_row("upgrades", "Mejoras", "%d puestas" % (setup.mounted.size() - 1), show_upgrade)
+	var row: Button = _add_row("paint", "Pintura", VehicleSetup.COLORS[setup.color][0], show_paint)
+	if _painting:
+		chosen = row
 	for kit: int in Repairs.Kit.values():
 		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
 			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
 		if kit == _kit:
 			chosen = row
-	var total: int = _session.market.get_total()
-	row = _add_row("market", "Vender material", "%d €" % total if total > 0 else "Nada que vender", show_market)
-	if _selling:
-		chosen = row
-	HudStyle.clear(_detail)
-	if _painting:
-		_show_paint_detail()
-		return
-	_notice.text = "Compra y vende herramientas, repuestos y material, elige los huecos de la barra o repara el vehículo."
-	if opened != null:
-		_show_tool_detail()
-	elif _kit >= 0:
-		_show_kit_detail()
-	elif _selling:
-		_show_market_detail()
-	else:
-		_show_vehicle_detail()
-	if chosen != null:
-		chosen.grab_focus()
+	return chosen
 
 
-func _refresh_models() -> void:
+func _list_models() -> Button:
 	var chosen: Button = null
-	_add_row("back", "Volver al taller", "", show_vehicle)
+	_add_row("back", "Volver", "", show_vehicle)
 	for id: String in Fleet.IDS:
 		var each: VehicleDefinition = Fleet.find(id)
 		var state: String = "En uso" if id == _session.fleet.current else "En el taller" if _session.fleet.owns(id) else "%d €" % each.price
 		var row: Button = _add_row(id, each.display_name, state, show_model.bind(id))
 		if id == _model:
 			chosen = row
-	HudStyle.clear(_detail)
 	_notice.text = "Las mejoras y la pintura valen para todos: pasan al vehículo que cojas."
-	_show_model_detail(Fleet.find(_model))
-	chosen.grab_focus()
+	return chosen
+
+
+func _list_upgrades() -> Button:
+	var setup: VehicleSetup = _session.vehicle.setup
+	var chosen: Button = null
+	_add_row("back", "Volver", "", show_vehicle)
+	for id: String in VehicleSetup.CATALOG:
+		var entry: Dictionary = VehicleSetup.CATALOG[id]
+		var state: String = "Puesto" if setup.has(id) else "Guardado" if setup.owned.has(id) else "%d €" % entry["price"]
+		var row: Button = _add_row(id, entry["name"], state, show_upgrade.bind(id))
+		if id == _upgrade:
+			chosen = row
+	_notice.text = "Cada mejora cambia cómo se conduce. Hay que traer el vehículo a la zona marcada para montarlas."
+	return chosen
+
+
+## Lo que se tiene y el taller compra. Devuelve null si ya no está lo que se veía.
+func _list_sales() -> Button:
+	var total: int = _session.market.get_total()
+	var row: Button = _add_row("market", "Material y madera", "%d €" % total if total > 0 else "Nada", show_market)
+	var chosen: Button = row if _selling else null
+	for tool: ToolDefinition in _session.tools.toolbox.catalog:
+		if tool.price > 0 and _session.tools.toolbox.owns(tool):
+			row = _add_row(tool.tool_id, tool.display_name, "%d €" % Market.get_resale(tool.price), show_tool.bind(tool, true))
+			if tool == opened:
+				chosen = row
+	for kit: int in Repairs.Kit.values():
+		if _session.repairs.kits[kit] > 0:
+			row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
+				_session.repairs.kits[kit], Market.get_resale(Repairs.PRICES[kit])], show_kit.bind(kit, true))
+			if kit == _kit:
+				chosen = row
+	for id: String in VehicleSetup.CATALOG:
+		var entry: Dictionary = VehicleSetup.CATALOG[id]
+		if entry["price"] > 0 and _session.vehicle.setup.owned.has(id):
+			row = _add_row(id, entry["name"], "%d €" % Market.get_resale(entry["price"]), show_upgrade.bind(id, true))
+			if _customizing and id == _upgrade:
+				chosen = row
+	for id: String in Fleet.IDS:
+		var model: VehicleDefinition = Fleet.find(id)
+		if model.price > 0 and _session.fleet.parked.has(id):
+			row = _add_row(id, model.display_name, "%d €" % Market.get_resale(model.price), show_model.bind(id, true))
+			if id == _model:
+				chosen = row
+	return chosen
 
 
 func _show_model_detail(model: VehicleDefinition) -> void:
@@ -208,23 +314,6 @@ func _show_model_detail(model: VehicleDefinition) -> void:
 	if _session.fleet.parked.has(id) and model.price > 0:
 		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(model.price),
 				_act.bind(_session.sell_vehicle.bind(id))))
-
-
-func _refresh_upgrades() -> void:
-	var setup: VehicleSetup = _session.vehicle.setup
-	var chosen: Button = null
-	_add_row("back", "Volver al taller", "", show_vehicle)
-	for id: String in VehicleSetup.CATALOG:
-		var entry: Dictionary = VehicleSetup.CATALOG[id]
-		var state: String = "Puesto" if setup.has(id) else "Guardado" if setup.owned.has(id) else "%d €" % entry["price"]
-		var row: Button = _add_row(id, entry["name"], state, show_upgrade.bind(id))
-		if id == _upgrade:
-			chosen = row
-	HudStyle.clear(_detail)
-	_notice.text = "Cada mejora cambia cómo se conduce. Hay que traer el vehículo a la zona marcada para montarlas."
-	_show_upgrade_detail(setup)
-	if chosen != null:
-		chosen.grab_focus()
 
 
 func _show_upgrade_detail(setup: VehicleSetup) -> void:

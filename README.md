@@ -41,7 +41,7 @@ El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tram
 
 Los encargos se aceptan a pie, en el tablón de la cabaña: cada hoja clavada es uno, y se pueden llevar varios a la vez. Con Tab se ven los aceptados y su progreso. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. El de arreglar el barro se mide en el propio suelo: tiene que aguantar un vehículo. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
 
-Con lo que se gana se compran herramientas en el banco de trabajo que hay junto a la cabaña. En el valle se empieza con la pala, la motosierra y las manos; en la zona de pruebas están todas desde el principio.
+Con lo que se gana se compran herramientas en el banco de trabajo que hay junto a la cabaña. En el valle se empieza con las manos (tecla 1), la pala (2) y la motosierra (3); en la zona de pruebas están todas desde el principio.
 
 La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
@@ -49,7 +49,7 @@ Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre
 
 Al final del camino hay un tronco cruzado que el vehículo no puede pasar. Hay que cortarlo con la motosierra y apartar los trozos, a mano o empujándolos. También se puede abrir un atajo talando árboles.
 
-El camino está sembrado de piedras pequeñas que sacuden y frenan el vehículo. Las piedras y los troncos tumbados se hunden al pasarles por encima, más cuanto más cargado vaya.
+El camino tiene tramos llanos y tramos castigados, con ondulaciones, roderas y baches, y piedras pequeñas que sacuden y frenan el vehículo. Las piedras y los troncos tumbados se hunden al pasarles por encima, más cuanto más cargado vaya.
 
 No se puede trabajar el suelo a menos de 0,6 m de un árbol, un tocón o una roca, ni debajo de un tronco: el círculo se pone rojo.
 

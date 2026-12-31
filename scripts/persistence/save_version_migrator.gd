@@ -8,11 +8,19 @@ extends RefCounted
 ## La 14, las averías y los repuestos. La 15, las vallas y señales rotas.
 ## La 16, todo lo que faltaba del GDD: abolladuras, clima, mejoras, reputación y regiones.
 ## La 17, lo explorado del mapa y sus marcas, que antes se veía entero, y la furgoneta.
-const CURRENT: int = 17
+## La 18 quita «depositar» de las herramientas y pone las manos en el primer hueco.
+const CURRENT: int = 18
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
 ## Las que tenía todo el mundo antes de que se compraran, en sus huecos.
-const FREE_TOOLS: Array[String] = ["shovel", "shovel_fill", "compactor", "rake", "chainsaw", "pickaxe", "hands"]
+const FREE_TOOLS: Array[String] = ["hands", "shovel", "chainsaw", "compactor", "rake", "pickaxe"]
+## Huecos con los que se empezaba antes de la versión 18, y los de ahora. Quien no los había
+## tocado pasa a los nuevos.
+const OLD_SLOTS: Array[Array] = [
+	[["shovel", "shovel_fill", "chainsaw", "hands"], ["hands", "shovel", "chainsaw", ""]],
+	[["shovel", "shovel_fill", "compactor", "rake", "chainsaw", "pickaxe", "hands"],
+			["hands", "shovel", "chainsaw", "compactor", "rake", "pickaxe", ""]],
+]
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -45,7 +53,7 @@ static func migrate(state: Dictionary, version: int) -> String:
 	if version < 12 and not _add_water(state):
 		return "El terreno guardado no es válido"
 	if version < 13:
-		state["tools"] = {"owned": PackedStringArray(FREE_TOOLS), "slots": PackedStringArray(FREE_TOOLS + ["", ""] as Array[String])}
+		state["tools"] = {"owned": PackedStringArray(FREE_TOOLS), "slots": PackedStringArray(FREE_TOOLS + ["", "", ""] as Array[String])}
 		state["planks"] = []
 	if version < 14:
 		var vehicle := VehicleCondition.new()
@@ -58,7 +66,30 @@ static func migrate(state: Dictionary, version: int) -> String:
 	if version < 17:
 		state["map"] = {"all": true}
 		state["supplies"] = {}
+	if version < 18:
+		_drop_deposit(state)
 	return ""
+
+
+## Versión 18: depositar ya no es una herramienta. Si estaba en la barra, su hueco queda libre.
+static func _drop_deposit(state: Dictionary) -> void:
+	if not Toolbox.is_valid(state.get("tools")):
+		return
+	var owned: PackedStringArray = state["tools"]["owned"]
+	var slots: PackedStringArray = state["tools"]["slots"]
+	for pair: Array in OLD_SLOTS:
+		if Array(slots).slice(0, pair[0].size()) == pair[0]:
+			for i: int in pair[1].size():
+				slots[i] = pair[1][i]
+			break
+	if owned.has("shovel_fill"):
+		owned.remove_at(owned.find("shovel_fill"))
+	if slots.has("shovel_fill"):
+		slots[slots.find("shovel_fill")] = ""
+	if slots.count("") == slots.size() and not owned.is_empty():
+		slots[0] = owned[0]
+	state["tools"]["owned"] = owned
+	state["tools"]["slots"] = slots
 
 
 ## Versión 16: cada sistema nuevo empieza como en una partida recién creada.

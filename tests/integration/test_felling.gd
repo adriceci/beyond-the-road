@@ -11,7 +11,7 @@ func test_c01_chainsaw_fells_the_tree_in_front() -> void:
 	await _open()
 	var trunk: Obstacle = _find_tree_with_room()
 	await _stand_facing(trunk.position, 1.4)
-	_session.tools.select(4)
+	_session.tools.select(2)
 	await TerrainFixture.wait_ticks(tree, 3)
 	check(_session.tools.aimed_obstacle == trunk, "apunta al árbol")
 	_session.tools.start_use()
@@ -258,7 +258,7 @@ func test_c18_cut_height_follows_the_cursor() -> void:
 	var timber: Timber = _session.terrain.timber
 	var trunk: Obstacle = _find_tree_with_room()
 	await _stand_facing(trunk.position, 1.4)
-	_session.tools.select(4)
+	_session.tools.select(2)
 	var ground: Vector3 = _session.terrain.get_obstacle_ground(trunk)
 	var previous: float = 0.0
 	for height: float in [0.4, 1.3, 0.9]:
@@ -299,7 +299,7 @@ func test_c18_logs_are_cut_at_the_line() -> void:
 		var feet := Vector3(point.x, 0.0, point.z + 1.4)
 		feet.y = _session.terrain.service.get_surface_sample(feet).height
 		_session.player.place(feet, 0.0)
-		_session.tools.select(4)
+		_session.tools.select(2)
 		await _look_at(point, wood.radius, wood.global_basis.y)
 		check(_session.tools.aimed_log == wood, "apunta al tronco")
 		check_near(_session.tools.aimed_along, along, 0.05, "línea")
@@ -342,7 +342,7 @@ func test_c20_half_felled_tree_waits() -> void:
 	await _open()
 	var trunk: Obstacle = _find_tree_with_room()
 	await _stand_facing(trunk.position, 1.4)
-	_session.tools.select(4)
+	_session.tools.select(2)
 	var ground: Vector3 = _session.terrain.get_obstacle_ground(trunk)
 	await _look_at(ground + Vector3.UP * 0.9, trunk.radius)
 	await _hold(90)
@@ -375,7 +375,7 @@ func test_c20_half_cut_log_waits() -> void:
 	var feet := Vector3(point.x, 0.0, point.z + 1.4)
 	feet.y = _session.terrain.service.get_surface_sample(feet).height
 	_session.player.place(feet, 0.0)
-	_session.tools.select(4)
+	_session.tools.select(2)
 	await _look_at(point, wood.radius, wood.global_basis.y)
 	await _hold(45)
 	check(timber.logs.size() == 1 and wood.cuts.size() == 1, "un corte a medias")
@@ -414,7 +414,7 @@ func test_shovel_digs_out_a_low_stump() -> void:
 	timber.clear()
 	await _stand_facing(trunk.position, 1.4)
 	await _look_at(_session.terrain.get_obstacle_ground(trunk) + Vector3.UP * trunk.cut_height * 0.5, trunk.radius)
-	_session.tools.select(0)
+	_session.tools.select(1)
 	await TerrainFixture.wait_ticks(tree, 3)
 	check(_session.tools.aimed_obstacle == trunk, "la pala apunta al tocón")
 	await _hold(120)
@@ -453,7 +453,7 @@ func test_shovel_rejects_a_high_stump() -> void:
 	timber.clear()
 	await _stand_facing(trunk.position, 1.4)
 	await _look_at(_session.terrain.get_obstacle_ground(trunk) + Vector3.UP * trunk.cut_height * 0.5, trunk.radius)
-	_session.tools.select(0)
+	_session.tools.select(1)
 	await TerrainFixture.wait_ticks(tree, 3)
 	await _hold(300)
 	check(trunk.state == Obstacle.State.STUMP and trunk.damage == 0.0, "no se mueve")
@@ -522,11 +522,12 @@ func _stand_facing(point: Vector2, distance: float) -> void:
 
 
 ## Una roca del escenario con sitio delante.
+## Una roca grande con sitio delante: de lado a lado de una pequeña llega el mismo golpe.
 func _find_rock() -> Obstacle:
 	var map: ObstacleMap = _session.terrain.obstacles
 	for obstacle: Obstacle in map.obstacles:
 		var place: Vector2 = obstacle.position - obstacle.position.normalized() * 1.7
-		if not obstacle.is_tree() and map.find_nearest(place, 0.45) == null:
+		if not obstacle.is_tree() and obstacle.scale > 1.0 and map.find_nearest(place, 0.45) == null:
 			return obstacle
 	return null
 

@@ -58,6 +58,8 @@ const LOOSEN_RADIUS_M: float = 0.45
 ## Segundos que se tarda en sacar un tocón con la pala, y cada cuánto se nota.
 const STUMP_DIG_SECONDS: float = 4.0
 const STUMP_DIG_STEP: float = 0.05
+## Depositar no es una herramienta que se tenga: es lo que hace siempre el botón derecho.
+const DEPOSIT: ToolDefinition = preload("res://resources/tools/shovel_fill.tres")
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -236,7 +238,7 @@ func start_deposit(new_click: bool = true) -> void:
 		_may_deny = true
 		_done = false
 	if not _done:
-		_start(current if hands.is_holding() else find_tool(ToolDefinition.Action.DEPOSIT))
+		_start(current if hands.is_holding() else DEPOSIT)
 
 
 ## Coge la piedra señalada o deja la que se lleva. Es inmediato, una vez por clic.

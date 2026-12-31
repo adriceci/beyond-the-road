@@ -79,8 +79,8 @@ func _get_tips() -> Dictionary[String, Array]:
 				["traction", "diff_lock"], stuck, car.drivetrain.drive != Drivetrain.Drive.REAR and absf(car.get_forward_speed()) > 1.5],
 		"soft": ["Suelo blando. Baja y mira cómo está: con grava, compactando o con planchas deja de hundirse.", ["inspect"],
 				walking and busy and session.is_near_vehicle() and _is_on_mud(car), false],
-		"tool": ["La pala saca material con el botón izquierdo y lo echa con el derecho. Mantén pulsado.", ["use_tool", "deposit"],
-				walking and busy and session.tools.current.action == ToolDefinition.Action.EXTRACT and not session.is_near_vehicle()
+		"tool": ["Con la pala, el botón izquierdo saca material. El derecho lo echa, lleves la herramienta que lleves. Mantén pulsado.", ["use_tool", "deposit"],
+				walking and busy and not session.is_near_vehicle()
 				and session.get_near_board() == null, not session.pack.is_empty()],
 		"fuel": ["Queda poco combustible. Se reposta en el taller de la cabaña; si te quedas sin él, pide un rescate.", ["reset_vehicle"],
 				driving and car.drivetrain.fuel / car.drivetrain.tank < Drivetrain.RESERVE, false],

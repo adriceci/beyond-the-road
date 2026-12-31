@@ -101,7 +101,7 @@ func test_f05_workshop() -> void:
 	check(not _session.buy_repair(VehicleCondition.Part.ENGINE), "no llega el dinero")
 	_session.contracts.money = 200
 	await _tap("interact")
-	(_session.garage.get_node("%Rows/vehicle") as Button).pressed.emit()
+	_session.garage.show_tab(Garage.Tab.VEHICLE)
 	await _wait(3)
 	var button: Button = null
 	for item: Node in _session.garage.get_node("%DetailRows").get_children():

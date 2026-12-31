@@ -46,3 +46,7 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 40 | ¿La furgoneta solo tiene tracción trasera? | Sí. Con las cuatro ruedas pasaba también por el barro sin arreglar y no probaba nada | `nightwork` |
 | 41 | ¿Niveles y pagos de los encargos del refugio (420, 650 y 780 €)? | Sí para empezar. Se cambian en `resources/contracts/refuge_*.tres` | `nightwork` |
 | 42 | ¿La furgoneta necesita un modelo propio? | Más adelante. Ahora es el todoterreno de trabajo pintado de blanco y con cajas | `nightwork` |
+| 43 | ¿«Depositar» deja de ser una herramienta? | Sí, lo pediste: es solo el clic derecho. En las partidas anteriores, quien no había cambiado los huecos recibe el orden nuevo; quien sí, se queda con ese hueco libre | `nightwork` |
+| 44 | ¿Qué época representa cada región? | Valle, verano; bosque salvaje, otoño; altos de roca, ocre y ralo; paso helado, invierno, con hojas secas; territorio perdido, seco. Se cambia en el apartado Aspecto del bosque de cada escena | `nightwork` |
+| 45 | ¿Las partidas anteriores reciben el suelo irregular? | No: guardan su propio suelo. Sale al empezar una partida o al entrar por primera vez en una región | `nightwork` |
+| 46 | ¿Cuántas piedras se quitan del camino? | Un 30 % en todas las regiones | `nightwork` |

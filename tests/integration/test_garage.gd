@@ -10,11 +10,11 @@ var _session: SpikeSession
 func test_e01_buy_a_tool() -> void:
 	await _open_at_bench()
 	var box: Toolbox = _session.tools.toolbox
-	check(box.to_dictionary()["owned"] == PackedStringArray(["shovel", "shovel_fill", "chainsaw", "hands"]), "las del principio")
+	check(box.to_dictionary()["owned"] == PackedStringArray(["hands", "shovel", "chainsaw"]) and box.slots[0] == _find("hands") and box.slots[1] == _find("shovel") and box.slots[2] == _find("chainsaw"), "manos, pala y motosierra")
 	check(_texts().has("Abrir el taller"), "%s" % _texts())
 	await _tap("interact")
 	check(_session.garage.visible and tree.paused and not _session.hud.visible, "se abre y detiene el juego")
-	check(_session.garage.get_node("%Rows").get_child_count() == 18, "diez herramientas, el vehículo, los vehículos, las mejoras, la pintura, tres repuestos y la venta")
+	check(_session.garage.get_node("%Rows").get_child_count() == 9, "se abre por las nueve herramientas")
 	var compactor: ToolDefinition = _find("compactor")
 	await _press("compactor")
 	check(_buttons().is_empty(), "sin dinero no hay botón: %s" % _buttons())
@@ -24,7 +24,7 @@ func test_e01_buy_a_tool() -> void:
 	check(_buttons() == PackedStringArray(["Comprar por 120 €"]), "%s" % _buttons())
 	await _press_detail(0)
 	check(box.owns(compactor) and _session.contracts.money == 30, "comprado")
-	check(box.slots[4] == compactor, "en el primer hueco libre")
+	check(box.slots[3] == compactor, "en el primer hueco libre")
 	check(not _session.buy_tool(compactor) and _session.contracts.money == 30, "una sola vez")
 	await _tap("interact")
 	check(not _session.garage.visible and not tree.paused, "la misma tecla lo cierra")
@@ -38,14 +38,13 @@ func test_e03_slots() -> void:
 	var hands: ToolDefinition = _find("hands")
 	await _tap("interact")
 	await _press("hands")
-	(_session.garage.get_node("%DetailRows/Slots").get_child(0) as Button).pressed.emit()
+	(_session.garage.get_node("%DetailRows/Slots").get_child(1) as Button).pressed.emit()
 	await _wait(3)
-	check(box.slots[0] == hands and box.slots[3].tool_id == "shovel", "se cambian el sitio")
-	for id: String in ["shovel_fill", "chainsaw", "shovel"]:
+	check(box.slots[1] == hands and box.slots[0].tool_id == "shovel", "se cambian el sitio")
+	for id: String in ["chainsaw", "shovel"]:
 		check(box.unassign(_find(id)), "se quita %s" % id)
 	check(not box.unassign(hands), "la última no")
 	check(_session.tools.current == hands, "la elegida sigue en la barra")
-	check(_session.tools.find_tool(ToolDefinition.Action.DEPOSIT) != null, "el botón derecho sigue depositando")
 	await _finish()
 
 
@@ -64,7 +63,14 @@ func test_e04_saves() -> void:
 	old.erase("tools")
 	old.erase("planks")
 	check(SaveVersionMigrator.migrate(old, 12).is_empty() and WorldSnapshot.restore(_session, old).is_empty(), "versión 12")
-	check(box.owns(_find("pickaxe")) and box.slots[6] == _find("hands") and not box.owns(_find("winch")), "las siete de siempre")
+	check(box.owns(_find("pickaxe")) and box.slots[0] == _find("hands") and not box.owns(_find("winch")), "las de siempre")
+	for before: PackedStringArray in [PackedStringArray(["shovel", "shovel_fill", "chainsaw", "hands", "rake", "", "", "", ""]),
+			PackedStringArray(["rake", "shovel_fill", "hands", "", "", "", "", "", "shovel"])]:
+		old = WorldSnapshot.capture(_session)
+		old["tools"] = {"owned": PackedStringArray(["shovel", "shovel_fill", "chainsaw", "hands", "rake"]), "slots": before.duplicate()}
+		check(SaveVersionMigrator.migrate(old, 17).is_empty() and WorldSnapshot.restore(_session, old).is_empty(), "versión 17")
+		check(box.to_dictionary()["slots"] == (PackedStringArray(["hands", "shovel", "chainsaw", "", "rake", "", "", "", ""]) if before[0] == "shovel"
+				else PackedStringArray(["rake", "", "hands", "", "", "", "", "", "shovel"])), "los huecos: %s" % box.to_dictionary()["slots"])
 	state["tools"]["slots"][0] = "winch"
 	check(not WorldSnapshot.restore(_session, state).is_empty(), "un hueco con algo que no se tiene no vale")
 	await _finish()
@@ -102,7 +108,7 @@ func test_sell_tools_and_kits() -> void:
 	check(not _session.market.sell_tool(_find("rake")) and _session.contracts.money == 160, "una sola vez")
 	check(_session.market.sell_tool(_find("winch")) and _session.contracts.money == 460, "el cabrestante")
 	check(not _session.winch.is_attached() and box.find_owned(ToolDefinition.Action.WINCH) == null, "ya no está")
-	for id: String in ["shovel", "shovel_fill", "chainsaw", "hands"]:
+	for id: String in ["shovel", "chainsaw", "hands"]:
 		check(not _session.market.sell_tool(_find(id)), "%s no se vende" % id)
 	check(_session.market.sell_kit(Repairs.Kit.TIRE) and _session.contracts.money == 480, "un repuesto")
 	check(not _session.market.sell_kit(Repairs.Kit.TIRE), "no quedan más")
@@ -110,6 +116,40 @@ func test_sell_tools_and_kits() -> void:
 	_session.terrain.planks.put_down(Vector2(3.0, -8.0), 0.0)
 	check(not _session.market.sell_tool(_find("planks")), "con una puesta no")
 	check(WorldSnapshot.restore(_session, WorldSnapshot.capture(_session)).is_empty(), "se guarda y se carga")
+	await _finish()
+
+
+## Tres pestañas: lo que se compra, lo del vehículo y lo que se puede vender.
+func test_tabs() -> void:
+	await _open_at_bench()
+	_session.contracts.money = 800
+	_session.buy_tool(_find("rake"))
+	await _tap("interact")
+	await _press_tab(Garage.Tab.VEHICLE)
+	check(_rows() == PackedStringArray(["vehicle", "models", "upgrades", "paint", "kit_0", "kit_1", "kit_2"]), "vehículo: %s" % _rows())
+	await _press("models")
+	check(_rows().has("back") and _rows().has("truck"), "los vehículos: %s" % _rows())
+	await _press("back")
+	check(_rows().has("paint"), "y vuelve")
+	await _press_tab(Garage.Tab.SALE)
+	check(_rows() == PackedStringArray(["market", "rake", "kit_0"]), "venta: %s" % _rows())
+	await _press("rake")
+	check(_rows().has("market"), "sin salir de la venta")
+	await _press_detail(_buttons().find("Vender por 40 €"))
+	check(_rows() == PackedStringArray(["market", "kit_0"]) and _session.contracts.money == 760, "vendido, y se va de la lista: %s" % _rows())
+	await _press_tab(Garage.Tab.TOOLS)
+	check(_rows().size() == 9, "y otra vez las herramientas")
+	InputSetup.install()
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	pad.pressed = true
+	Input.parse_input_event(pad)
+	await _wait(3)
+	check(_rows().has("paint"), "con el mando también se pasa")
+	pad = pad.duplicate()
+	pad.pressed = false
+	Input.parse_input_event(pad)
+	_session.garage.close()
 	await _finish()
 
 
@@ -131,8 +171,8 @@ func test_sell_materials() -> void:
 	_session.vehicle.reset_to(zone, 0.0)
 	await _wait(5)
 	await _tap("interact")
-	await _press("market")
-	check(_buttons() == PackedStringArray(["Vender por 36 €"]), "%s" % _buttons())
+	await _press_tab(Garage.Tab.SALE)
+	check(_session.garage.get_node("%Rows/market") != null and _buttons() == PackedStringArray(["Vender por 36 €"]), "%s" % _buttons())
 	await _press_detail(0)
 	check(_session.contracts.money == 36 and _session.pack.is_empty(), "cobrado: %d" % _session.contracts.money)
 	check(_session.cargo.get_mass(2) == 0.0 and _session.cargo.get_mass(100) == 100.0, "las cajas siguen")
@@ -160,6 +200,18 @@ func _find(id: String) -> ToolDefinition:
 func _press(id: String) -> void:
 	(_session.garage.get_node("%Rows").get_node(id) as Button).pressed.emit()
 	await _wait(3)
+
+
+func _press_tab(tab: Garage.Tab) -> void:
+	(_session.garage.get_node("%Tabs").get_child(tab) as Button).pressed.emit()
+	await _wait(3)
+
+
+func _rows() -> PackedStringArray:
+	var result := PackedStringArray()
+	for row: Node in _session.garage.get_node("%Rows").get_children():
+		result.append(row.name)
+	return result
 
 
 func _press_detail(index: int) -> void:

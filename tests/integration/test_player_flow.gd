@@ -109,16 +109,16 @@ func test_dig_carry_fill_and_compact() -> void:
 	await _aim(-0.6)
 	var fill: Vector3 = _session.tools.target
 	before = _height(fill)
-	await _tap("tool_2")
-	await _use_tool(3)
+	for i: int in 3:
+		await _deposit_once()
 	check_near(_session.pack.get_total_mass(), 0.0, 1e-6, "mochila vacía")
 	var filled: float = _height(fill)
 	check(filled > before + 0.05, "montículo: %.3f m" % (filled - before))
-	_session.tools.start_use()
+	_session.tools.start_deposit()
 	check(not _session.tools.is_using(), "sin material no deposita")
 
 	# Compactar
-	await _tap("tool_3")
+	await _tap("tool_4")
 	var loose: float = _session.terrain.service.get_surface_sample(fill).loose_depth
 	await _use_tool(4)
 	check(_height(fill) < filled - 0.01, "compactado baja")
@@ -239,10 +239,10 @@ func test_rake_levels_a_mound() -> void:
 	var point: Vector3 = _session.tools.target
 	_session.pack.add(1, 60.0, 0.2)
 	var before: float = _height(point)
-	await _tap("tool_2")
-	await _use_tool(3)
+	for i: int in 3:
+		await _deposit_once()
 	var mound: float = _height(point)
-	await _tap("tool_4")
+	await _tap("tool_5")
 	await _use_tool(5)
 	check(_height(point) - before < (mound - before) * 0.6, "el montículo se reparte")
 	await _finish()
@@ -340,6 +340,7 @@ func _start() -> void:
 	_session = SCENE.instantiate()
 	tree.root.add_child(_session)
 	await _wait(60)
+	_session.tools.select(1)
 
 
 func _finish() -> void:
