@@ -130,10 +130,17 @@ func add(material_id: int, mass: float, moisture: float, origins: Dictionary = {
 	return true
 
 
-## Devuelve false sin cambios si no hay suficiente.
-func remove(material_id: int, mass: float) -> bool:
-	if not can_remove(material_id, mass):
+## Devuelve false sin cambios si no hay suficiente. Con from, sale solo de lo que vino de ahí.
+func remove(material_id: int, mass: float, from: String = "") -> bool:
+	if not can_remove(material_id, mass) or (not from.is_empty() and mass > get_mass_from(material_id, from) + MIN_MASS_KG):
 		return false
+	if not from.is_empty():
+		_origins[material_id][from] -= mass
+		if _origins[material_id][from] <= MIN_MASS_KG:
+			_origins[material_id].erase(from)
+		_mass[material_id] -= mass
+		changed.emit()
+		return true
 	var share: float = mass / _mass[material_id]
 	var origins: Dictionary = get_origins(material_id)
 	for origin: String in origins.keys():

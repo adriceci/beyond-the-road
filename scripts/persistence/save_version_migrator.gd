@@ -67,6 +67,10 @@ static func _add_expansion(state: Dictionary) -> void:
 	var drivetrain := Drivetrain.new()
 	state["drivetrain"] = drivetrain.to_dictionary()
 	state["setup"] = VehicleSetup.new().to_dictionary()
+	var contracts: Variant = state.get("contracts")
+	if contracts is Dictionary and contracts.get("done") is PackedStringArray:
+		contracts["reputation"] = contracts["done"].size()
+	state["cars"] = {}
 	state["lights"] = false
 	state["dirt"] = 0.0
 	var weather := Weather.new(Climate.new(), GroundWeather.new())

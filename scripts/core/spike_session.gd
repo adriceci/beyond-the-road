@@ -165,6 +165,7 @@ func _ready() -> void:
 	menu.quit_requested.connect(quit_game)
 	contracts.contracts = contract_list
 	contracts.changed.connect(_autosave_soon)
+	contracts.changed.connect(_update_cars)
 	_autosave_wait = AUTOSAVE_SECONDS
 	for place: Place in places:
 		place.settle(terrain.generator)
@@ -437,7 +438,8 @@ func _update_capacity() -> void:
 
 ## Compra una mejora y la pone. Solo en el taller y con el vehículo delante.
 func buy_upgrade(id: String) -> bool:
-	if not is_vehicle_at_garage() or vehicle.setup.owned.has(id) or not contracts.spend(VehicleSetup.CATALOG[id]["price"]):
+	if not is_vehicle_at_garage() or vehicle.setup.owned.has(id) \
+			or VehicleSetup.CATALOG[id]["rep"] > contracts.get_level() or not contracts.spend(VehicleSetup.CATALOG[id]["price"]):
 		return false
 	vehicle.setup.add(id)
 	return true
@@ -648,6 +650,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 		return false
 	if contract.provided:
 		cargo.remove(contract.material_id, minf(contract.required_kg, cargo.get_mass(contract.material_id)))
+	_update_cars()
 	hud.show_message("Contrato devuelto: %s" % contract.title)
 	return true
 
@@ -656,7 +659,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 func can_deliver(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
 	return place != null and contracts.active.has(contract) and place.place_id == contract.destination \
-			and is_road_ready(contract) \
+			and is_road_ready(contract) and is_car_out(contract) \
 			and place.is_in_zone(vehicle.global_position)
 
 
@@ -668,6 +671,7 @@ func get_road_share(contract: ContractDefinition) -> float:
 func get_road_check(contract: ContractDefinition) -> RoadCheck:
 	if not _road_checks.has(contract.contract_id):
 		_road_checks[contract.contract_id] = RoadCheck.new(terrain, contract.road_stretch)
+		_road_checks[contract.contract_id].temporary = contract.temporary
 	return _road_checks[contract.contract_id]
 
 
@@ -676,23 +680,64 @@ func is_road_ready(contract: ContractDefinition) -> bool:
 	return not contract.is_road_work() or get_road_share(contract) >= contract.required_share
 
 
-## Encargo en curso cuyo tramo de camino falta por arreglar, o null.
+## Pone los coches de los rescates en curso y quita los demás.
+func _update_cars() -> void:
+	for id: String in terrain.cars.keys():
+		if not contracts.active.any(func(contract: ContractDefinition) -> bool: return contract.contract_id == id):
+			winch.release()
+			terrain.remove_car(id)
+	for contract: ContractDefinition in contracts.active:
+		if contract.is_rescue() and not terrain.cars.has(contract.contract_id):
+			terrain.add_car(contract.contract_id, contract.stranded_at, contract.pull_out_m)
+
+
+## Cierto también si no hay ningún coche que sacar.
+func is_car_out(contract: ContractDefinition) -> bool:
+	return not contract.is_rescue() or (terrain.cars.has(contract.contract_id)
+			and terrain.cars[contract.contract_id].is_out())
+
+
+## Encargo en curso con un tramo por arreglar o un coche por sacar, o null.
 func get_road_work() -> ContractDefinition:
 	for contract: ContractDefinition in contracts.active:
-		if not is_road_ready(contract):
+		if not is_road_ready(contract) or not is_car_out(contract):
 			return contract
 	return null
 
 
-## Centro del tramo que hay que arreglar, a la altura del suelo.
+## Dónde está ese trabajo: el coche o el centro del tramo, a la altura del suelo.
 func get_road_place(contract: ContractDefinition) -> Vector3:
+	if terrain.cars.has(contract.contract_id):
+		return terrain.cars[contract.contract_id].global_position
 	var center: Vector2 = get_road_check(contract).center
 	return Vector3(center.x, terrain.service.get_surface_sample(Vector3(center.x, 0.0, center.y)).height, center.y)
 
 
 ## Lo que el vehículo lleva para ese encargo: como mucho, lo que falta.
 func get_deliverable(contract: ContractDefinition) -> float:
-	return minf(cargo.get_mass(contract.material_id), contracts.get_missing(contract))
+	return minf(_get_stock(contract), contracts.get_missing(contract))
+
+
+## Todo lo que valdría para ese encargo: lo que lleva el vehículo o, si es madera, los troncos
+## que hay en la zona del destino.
+func _get_stock(contract: ContractDefinition) -> float:
+	if contract.wood:
+		var total: float = 0.0
+		for wood: WoodLog in get_logs_for(contract):
+			total += wood.mass
+		return total
+	return cargo.get_mass(contract.material_id) if contract.origin.is_empty() \
+			else cargo.get_mass_from(contract.material_id, contract.origin)
+
+
+func get_logs_for(contract: ContractDefinition) -> Array[WoodLog]:
+	var result: Array[WoodLog] = []
+	var place: Place = find_place(contract.destination)
+	if place != null and terrain.timber != null:
+		for wood: WoodLog in terrain.timber.logs:
+			if not wood.held and not wood.stuck and place.is_in_zone(wood.global_position):
+				result.append(wood)
+	return result
 
 
 ## Encargos que se pueden cumplir enteros ahora mismo, todos con lo que lleva el vehículo.
@@ -702,7 +747,7 @@ func get_completable() -> Array[ContractDefinition]:
 	for contract: ContractDefinition in contracts.active:
 		var missing: float = contracts.get_missing(contract)
 		var spent: float = used.get(contract.material_id, 0.0)
-		if can_deliver(contract) and cargo.get_mass(contract.material_id) - spent \
+		if can_deliver(contract) and _get_stock(contract) - spent \
 				>= missing - ContractBook.MIN_MISSING_KG:
 			used[contract.material_id] = spent + missing
 			result.append(contract)
@@ -712,8 +757,16 @@ func get_completable() -> Array[ContractDefinition]:
 ## Entrega lo que lleve el vehículo y deja el encargo en curso.
 func deliver(contract: ContractDefinition) -> bool:
 	var mass: float = get_deliverable(contract)
-	if not can_deliver(contract) or mass <= 0.0 \
-			or not terrain.materials.transfer(cargo, delivered, contract.material_id, mass):
+	if not can_deliver(contract) or mass <= 0.0:
+		return false
+	if contract.wood:
+		var left: float = mass
+		for wood: WoodLog in get_logs_for(contract):
+			if left > 0.0:
+				left -= wood.mass
+				winch.release()
+				terrain.timber.remove_log(wood)
+	elif not terrain.materials.transfer(cargo, delivered, contract.material_id, mass, contract.origin):
 		return false
 	contracts.deliver(contract, mass)
 	hud.show_message("%s: entregados %.0f kg, faltan %.0f kg" % [
@@ -730,10 +783,18 @@ func collect_payment(contract: ContractDefinition) -> bool:
 		return false
 	if can_deliver(contract):
 		deliver(contract)
+	var before: int = contracts.get_level()
+	var first: bool = not contracts.is_done(contract) and contracts.get_missing(contract) <= 0.0
 	var payment: int = contracts.collect(contract)
 	if payment < 0:
 		return false
-	hud.show_message("%s: cobras %d €" % [contract.title, payment])
+	var text: String = "%s: cobras %d €" % [contract.title, payment]
+	if first and not contract.reward_upgrade.is_empty() and not vehicle.setup.owned.has(contract.reward_upgrade):
+		vehicle.setup.owned[contract.reward_upgrade] = true
+		text += ". Además, %s: móntalo en el taller" % (VehicleSetup.CATALOG[contract.reward_upgrade]["name"] as String).to_lower()
+	if contracts.get_level() > before:
+		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower()
+	hud.show_message(text)
 	return true
 
 

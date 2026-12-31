@@ -120,7 +120,10 @@ func _update_contract(playing: bool) -> void:
 		var spot: Vector3 = session.get_road_place(work)
 		var away: float = body.global_position.distance_to(spot)
 		# Manda lo que esté más cerca: el tramo o el destino.
-		if away < body.global_position.distance_to(target):
+		if work.is_rescue() and not session.is_car_out(work):
+			target = spot + Vector3.UP
+			_objective.text = "Coche atascado · %s" % _format_distance(body.global_position, spot)
+		elif away < body.global_position.distance_to(target):
 			target = spot
 			_objective.text = "Tramo firme · %d de %d %%" % [roundi(session.get_road_share(work) * 100.0),
 				roundi(work.required_share * 100.0)] if away < WORK_NEAR_M else "Barro · %s" % _format_distance(body.global_position, spot)

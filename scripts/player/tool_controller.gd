@@ -31,6 +31,8 @@ const STONE_MARK_M: float = 0.08
 ## Altura máxima a la que se engancha el cable en un árbol, y tamaño de su marca.
 const ANCHOR_HEIGHT_M: float = 0.9
 const ANCHOR_MARK_M: float = 0.16
+## A lo que hay que apuntar para elegir un coche, desde su centro.
+const CAR_AIM_M: float = 1.5
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 ## Partes en que avanza cada golpe de pico mientras se mantiene el clic.
@@ -77,6 +79,7 @@ var aimed_log: WoodLog
 ## Piedra pequeña elegida con el pico o con las manos.
 var aimed_stone: Stone
 var aimed_plank: Plank
+var aimed_car: StrandedCar
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
 var aimed_normal: Vector3
@@ -248,7 +251,7 @@ func _finish_instant(problem: String) -> void:
 	_done = true
 	if problem.is_empty() and current.action == ToolDefinition.Action.WINCH:
 		winch.release()
-		problem = winch.attach(aimed_obstacle, aimed_log, aimed_point)
+		problem = winch.attach(aimed_obstacle, _get_aimed_body(), aimed_point)
 	last_result = _succeed() if problem.is_empty() else MutationResult.failure(problem)
 	_set_message(problem)
 	use_advanced.emit(last_result)
@@ -262,7 +265,7 @@ func _start(tool: ToolDefinition) -> void:
 				ToolDefinition.Action.HANDS:
 					_use_hands()
 				ToolDefinition.Action.WINCH:
-					_finish_instant(winch.get_attach_problem(aimed_obstacle, aimed_log, aimed_point))
+					_finish_instant(winch.get_attach_problem(aimed_obstacle, _get_aimed_body(), aimed_point))
 				ToolDefinition.Action.PLANKS:
 					_use_planks()
 		return
@@ -553,6 +556,7 @@ func _update_object() -> void:
 	aimed_log = null
 	aimed_stone = null
 	aimed_plank = null
+	aimed_car = null
 	if current.action == ToolDefinition.Action.PLANKS:
 		aimed_plank = terrain.planks.find_at(_flatten(target)) if has_target or _is_under_vehicle else null
 		return
@@ -600,8 +604,28 @@ func _aim_at_stump(from: Vector3, forward: Vector3) -> void:
 		aimed_point = terrain.get_obstacle_ground(near)
 
 
-## Con el cabrestante vale un árbol, un tocón, un tronco o una roca.
+## Lo que se puede mover con el cable: un coche o un tronco. Null si no se apunta a ninguno.
+func _get_aimed_body() -> RigidBody3D:
+	return aimed_car if aimed_car != null else aimed_log
+
+
+## Un coche atascado se engancha por el parachoques más cercano.
+func _aim_at_car(from: Vector3, forward: Vector3) -> bool:
+	for car: StrandedCar in terrain.cars.values():
+		var middle: Vector3 = car.to_global(Vector3.UP * 0.8)
+		var near: Vector3 = from + forward * maxf((middle - from).dot(forward), 0.0)
+		if near.distance_to(middle) < CAR_AIM_M and _is_near(_flatten(car.global_position), CAR_AIM_M):
+			aimed_car = car
+			aimed_point = car.get_hook(player.global_position)
+			aimed_normal = (from - aimed_point).normalized()
+			return true
+	return false
+
+
+## Con el cabrestante vale un coche atascado, un árbol, un tocón, un tronco o una roca.
 func _aim_at_anchor(from: Vector3, forward: Vector3) -> void:
+	if _aim_at_car(from, forward):
+		return
 	_aim_at_wood(from, forward)
 	if aimed_log != null:
 		aimed_normal = (from - aimed_point).normalized()
@@ -741,10 +765,10 @@ func _draw_marker() -> void:
 			_draw_hands_marker(eye)
 			return
 		ToolDefinition.Action.WINCH:
-			_marker.visible = aimed_obstacle != null or aimed_log != null
+			_marker.visible = aimed_obstacle != null or _get_aimed_body() != null
 			if _marker.visible:
 				_marker.draw_circle(aimed_point, aimed_normal, ANCHOR_MARK_M, VALID_COLOR if winch.get_attach_problem(
-						aimed_obstacle, aimed_log, aimed_point).is_empty() else BLOCKED_COLOR, eye)
+						aimed_obstacle, _get_aimed_body(), aimed_point).is_empty() else BLOCKED_COLOR, eye)
 			return
 		ToolDefinition.Action.PLANKS:
 			var at: Vector2 = aimed_plank.place if aimed_plank != null else _flatten(target)

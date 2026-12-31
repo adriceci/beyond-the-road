@@ -65,7 +65,7 @@ func test_road_stretch_is_marked() -> void:
 	var marks: WorkMarks = _session.get_node("WorkMarks")
 	var road: ContractDefinition = null
 	for contract: ContractDefinition in _session.contract_list:
-		if contract.is_road_work():
+		if contract.is_road_work() and contract.level == 0:
 			road = contract
 	marks.refresh()
 	check(marks.marks.is_empty(), "sin encargo no hay marcas")

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "crossing"
+title = "Un paso para hoy"
+description = "Mañana sube un médico al refugio. Hazle un paso en el barro largo, aunque sea provisional: valen planchas, troncos o lo que tengas."
+destination = "refuge"
+reward = 380
+level = 2
+reputation = 3
+reward_upgrade = "snorkel"
+required_share = 0.6
+road_stretch = Vector2(-175.5, -178.5)
+temporary = true

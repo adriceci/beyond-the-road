@@ -64,14 +64,16 @@ func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 
 ## Inventario a inventario. Devuelve false sin cambios si no se puede completar.
 func transfer(from: MaterialInventory, to: MaterialInventory, material_id: int,
-		mass: float) -> bool:
-	if from == to or not from.can_remove(material_id, mass) or not to.can_fit(material_id, mass):
+		mass: float, origin: String = "") -> bool:
+	if from == to or (not origin.is_empty() and mass > from.get_mass_from(material_id, origin) + MaterialInventory.MIN_MASS_KG) or not from.can_remove(material_id, mass) or not to.can_fit(material_id, mass):
 		return false
 	var moisture: float = from.get_moisture(material_id)
 	var origins: Dictionary = from.get_origins(material_id).duplicate()
-	for origin: String in origins:
-		origins[origin] *= mass / from.get_mass(material_id)
-	from.remove(material_id, mass)
+	for known: String in origins:
+		origins[known] *= mass / from.get_mass(material_id)
+	if not origin.is_empty():
+		origins = {origin: mass}
+	from.remove(material_id, mass, origin)
 	to.add(material_id, mass, moisture, origins)
 	return true
 

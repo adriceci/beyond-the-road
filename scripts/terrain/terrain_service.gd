@@ -108,6 +108,13 @@ func get_surface_sample(world_position: Vector3) -> SurfaceSample:
 	return result
 
 
+## Como get_surface_sample, sin lo que moja o hiela el tiempo: así se mide el estado del
+## terreno y no el del día.
+func get_dry_sample(world_position: Vector3) -> SurfaceSample:
+	var data: TerrainChunkData = _find_chunk_at(world_position)
+	return _query.sample(data, world_to_local(world_position, data.chunk_id)) if data != null else null
+
+
 ## Altura de una muestra global, o NAN si no está cargada.
 func get_grid_height(grid: Vector2i) -> float:
 	var data: TerrainChunkData = _find_owner(grid)

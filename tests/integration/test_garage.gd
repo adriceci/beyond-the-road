@@ -227,6 +227,7 @@ func test_buy_and_mount_upgrades() -> void:
 	_session.garage.close()
 	var setup: VehicleSetup = _session.vehicle.setup
 	_session.contracts.money = 1000
+	_session.contracts.reputation = 3
 	_session.vehicle.reset_to(Vector3(0.0, 0.0, -60.0), 0.0)
 	check(not _session.buy_upgrade("containers"), "con el vehículo lejos, no")
 	var zone: Vector3 = _session.places[0].zone.global_position

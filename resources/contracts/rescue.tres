@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "rescue"
+title = "Un coche en el barro"
+description = "Alguien quiso cruzar el barro largo y ahí sigue. Sácalo a suelo firme con el cabrestante y avisa en el refugio."
+destination = "refuge"
+reward = 480
+level = 1
+reputation = 3
+reward_upgrade = "skid_plates"
+stranded_at = Vector3(9.4, -177.5, 12)
+pull_out_m = 6

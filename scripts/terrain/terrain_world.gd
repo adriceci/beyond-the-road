@@ -65,6 +65,8 @@ var planks: Planks
 var roadside: Roadside
 ## Vacía los charcos a los que se les cava una salida.
 var drainage: Drainage
+## Coches atascados, por encargo.
+var cars: Dictionary[String, StrandedCar] = {}
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -242,6 +244,44 @@ func replace_chunk(data: TerrainChunkData) -> void:
 ## Devuelve null si el chunk no está cargado.
 func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
 	return _chunks.get(chunk_id)
+
+
+## Pone el coche atascado de un encargo. at es X, Z y hacia dónde mira, en grados.
+func add_car(id: String, at: Vector3, distance: float) -> StrandedCar:
+	remove_car(id)
+	var car: StrandedCar = StrandedCar.create(self, at, distance)
+	cars[id] = car
+	add_child(car)
+	return car
+
+
+func remove_car(id: String) -> void:
+	if cars.has(id):
+		cars[id].queue_free()
+		remove_child(cars[id])
+		cars.erase(id)
+
+
+## Apoyado en el suelo y algo hundido.
+func get_car_place(at: Vector3) -> Transform3D:
+	var turn := Basis(Vector3.UP, deg_to_rad(at.z))
+	var place := Vector3(at.x, 0.0, at.y)
+	var front: Vector3 = place - turn.z * 1.1
+	var back: Vector3 = place + turn.z * 1.1
+	var left: Vector3 = place - turn.x * 0.62
+	var right: Vector3 = place + turn.x * 0.62
+	for point: Vector3 in [front, back, left, right]:
+		if service.get_surface_sample(point) == null:
+			return Transform3D(turn, place)
+	front.y = _get_height(front.x, front.z)
+	back.y = _get_height(back.x, back.z)
+	left.y = _get_height(left.x, left.z)
+	right.y = _get_height(right.x, right.z)
+	place.y = (front.y + back.y) * 0.5
+	var ahead: Vector3 = front.direction_to(back)
+	var side: Vector3 = left.direction_to(right)
+	var up: Vector3 = ahead.cross(side).normalized()
+	return Transform3D(Basis(up.cross(ahead).normalized(), up, ahead), place + up * 0.02)
 
 
 ## Pone los árboles y las rocas de un mapa.

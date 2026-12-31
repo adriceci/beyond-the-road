@@ -27,6 +27,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"body": session.vehicle.dents.to_dictionary(),
 		"drivetrain": session.vehicle.drivetrain.to_dictionary(),
 		"setup": session.vehicle.setup.to_dictionary(),
+		"cars": _capture_cars(session.terrain),
 		"lights": session.lights.is_on,
 		"dirt": session.dirt.amount,
 		"weather": session.weather.to_dictionary(),
@@ -42,6 +43,13 @@ static func capture(session: SpikeSession) -> Dictionary:
 			"yaw": session.player.get_view_yaw(),
 		},
 	}
+
+
+static func _capture_cars(terrain: TerrainWorld) -> Dictionary:
+	var result: Dictionary = {}
+	for id: String in terrain.cars:
+		result[id] = terrain.cars[id].transform
+	return result
 
 
 ## Devuelve el motivo si no se puede restaurar, o una cadena vacía. En caso de error
@@ -117,6 +125,10 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 	if not Drivetrain.is_valid(state.get("drivetrain")) or not VehicleSetup.is_valid(state.get("setup")) \
 			or not state.get("lights") is bool:
 		return "La preparación del vehículo no es válida"
+	var cars: Variant = state.get("cars")
+	if not cars is Dictionary or not cars.values().all(func(place: Variant) -> bool:
+			return place is Transform3D and place.is_finite()):
+		return "Los coches atascados no son válidos"
 	if not Weather.is_valid(state.get("weather")) or not state.get("dirt") is float:
 		return "El tiempo guardado no es válido"
 	if not Roadside.is_valid(state.get("roadside")):
@@ -146,6 +158,12 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
 	session.contracts.restore(state["contracts"])
+	for id: String in terrain.cars.keys():
+		terrain.remove_car(id)
+	session.contracts.changed.emit()
+	for id: String in state["cars"]:
+		if terrain.cars.has(id):
+			terrain.cars[id].transform = state["cars"][id]
 	session.tools.toolbox.restore(state["tools"])
 	terrain.planks.restore(state["planks"])
 	terrain.roadside.restore(state["roadside"])

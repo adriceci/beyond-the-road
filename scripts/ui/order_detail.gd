@@ -45,6 +45,10 @@ func fill(contract: ContractDefinition, session: SpikeSession) -> void:
 	top.add_child(reward)
 	_rows.add_child(top)
 	_rows.add_child(Paper.make_label(contract.description, &"", 0.8))
+	var extra: String = "Reputación +%d" % (contract.reputation if not session.contracts.is_done(contract) else mini(contract.reputation, ContractBook.REPEAT_REPUTATION))
+	if not contract.reward_upgrade.is_empty() and not session.contracts.is_done(contract):
+		extra += " · Además: %s" % (VehicleSetup.CATALOG[contract.reward_upgrade]["name"] as String).to_lower()
+	_rows.add_child(Paper.make_label(extra, &"Strong", 0.8))
 	_rows.add_child(_make_line())
 	for step: ContractStep in ContractStep.list(contract, session):
 		_rows.add_child(_make_step(step))

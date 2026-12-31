@@ -158,7 +158,10 @@ func _show_upgrade_detail(setup: VehicleSetup) -> void:
 	var here: bool = _session.is_vehicle_at_garage()
 	if not setup.owned.has(_upgrade):
 		var missing: int = entry["price"] - _session.contracts.money
-		if missing > 0:
+		if entry["rep"] > _session.contracts.get_level():
+			_detail.add_child(Paper.make_label("Solo se vende a quien es «%s». Cumple más encargos." %
+					ContractBook.LEVEL_NAMES[entry["rep"]].to_lower(), &"Strong"))
+		elif missing > 0:
 			_detail.add_child(Paper.make_label("Te faltan %d € para comprarlo." % missing, &"Strong"))
 		elif here:
 			_detail.add_child(Paper.make_button("Comprar y montar por %d €" % entry["price"], _act.bind(_session.buy_upgrade.bind(_upgrade))))
