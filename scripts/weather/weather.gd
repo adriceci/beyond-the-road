@@ -23,6 +23,8 @@ const NIGHT_SECONDS: float = 45.0
 ## Lo que dura cada tiempo, en segundos, y lo que tarda en cambiar.
 const SKY_SECONDS := Vector2(200.0, 480.0)
 const BLEND_SECONDS: float = 40.0
+## Los tiempos que se deciden por adelantado. Son los que salen en la previsión.
+const PLANNED: int = 2
 ## Lo que el suelo se moja y se seca por segundo, y lo que cuaja y se funde la nieve.
 const SOAK_SPEED: float = 0.0032
 const DRY_SPEED: float = 0.0009
@@ -46,6 +48,8 @@ var fog: float = 0.0
 var temperature: float = 14.0
 
 var _sky_left: float = 300.0
+## Lo que viene después, en orden: qué cielo (x) y cuántos segundos dura (y).
+var _planned: Array[Vector2] = []
 var _random := RandomNumberGenerator.new()
 
 
@@ -81,7 +85,10 @@ func advance(delta: float) -> void:
 		day += 1
 	_sky_left -= delta
 	if _sky_left <= 0.0:
-		set_sky(_pick_sky())
+		_plan()
+		var next: Vector2 = _planned.pop_front()
+		set_sky(int(next.x) as Kind)
+		_sky_left = next.y
 	var look: Vector3 = LOOKS[sky]
 	clouds = move_toward(clouds, look.x, delta / BLEND_SECONDS)
 	rain = move_toward(rain, look.y, delta / BLEND_SECONDS)
@@ -94,6 +101,40 @@ func set_sky(value: Kind) -> void:
 	sky = value
 	_sky_left = _random.randf_range(SKY_SECONDS.x, SKY_SECONDS.y)
 	changed_sky.emit(sky)
+
+
+func _plan() -> void:
+	while _planned.size() < PLANNED:
+		_planned.append(Vector2(_pick_sky(), _random.randf_range(SKY_SECONDS.x, SKY_SECONDS.y)))
+
+
+## El tiempo de ahora y los que vienen: qué cielo (x) y a qué hora se acaba (y).
+func get_forecast() -> Array[Vector2]:
+	_plan()
+	var end: float = _get_hour_after(hour, maxf(_sky_left, 0.0))
+	var result: Array[Vector2] = [Vector2(sky, end)]
+	for next: Vector2 in _planned:
+		end = _get_hour_after(end, next.y)
+		if int(result[-1].x) == int(next.x):
+			result[-1].y = end
+		else:
+			result.append(Vector2(next.x, end))
+	return result
+
+
+## La hora que será dentro de unos segundos. De noche el reloj corre más.
+static func _get_hour_after(from: float, seconds: float) -> float:
+	var at: float = from
+	while seconds > 0.0:
+		var night: bool = at < SUNRISE or at >= SUNSET
+		var speed: float = NIGHT_SECONDS if night else DAY_SECONDS
+		var limit: float = SUNRISE if at < SUNRISE else 24.0 if night else SUNSET
+		var step: float = minf(seconds / speed, limit - at)
+		at += step
+		seconds -= maxf(step, 0.0001) * speed
+		if at >= 24.0:
+			at = 0.0
+	return at
 
 
 ## Llega de golpe a lo que pide el cielo. Para las pruebas y al viajar.
@@ -152,7 +193,8 @@ func _change_ground(delta: float) -> void:
 
 func to_dictionary() -> Dictionary:
 	return {"hour": hour, "day": day, "sky": int(sky), "left": _sky_left, "temperature": temperature,
-		"look": Vector3(clouds, rain, fog), "wetness": ground.wetness, "snow": ground.snow, "running": running}
+		"look": Vector3(clouds, rain, fog), "wetness": ground.wetness, "snow": ground.snow, "running": running,
+		"planned": PackedVector2Array(_planned)}
 
 
 static func is_valid(state: Variant) -> bool:
@@ -163,7 +205,17 @@ static func is_valid(state: Variant) -> bool:
 			return false
 	return state["hour"] >= 0.0 and state["hour"] < 24.0 and state.get("day") is int and state.get("sky") is int \
 			and LOOKS.has(state["sky"]) and state.get("look") is Vector3 and state.get("running") is bool \
-			and absf(state["wetness"]) <= 1.0 and state["snow"] >= 0.0 and state["snow"] <= 1.0
+			and _is_valid_plan(state.get("planned", PackedVector2Array())) and absf(state["wetness"]) <= 1.0 and state["snow"] >= 0.0 and state["snow"] <= 1.0
+
+
+## Las partidas anteriores a la previsión no lo traen: se decide al cargar.
+static func _is_valid_plan(plan: Variant) -> bool:
+	if not plan is PackedVector2Array or plan.size() > PLANNED:
+		return false
+	for next: Vector2 in plan:
+		if not LOOKS.has(int(next.x)) or not (next.y > 0.0 and next.y <= SKY_SECONDS.y):
+			return false
+	return true
 
 
 ## state tiene que haber pasado por is_valid.
@@ -172,6 +224,7 @@ func restore(state: Dictionary) -> void:
 	day = state["day"]
 	sky = state["sky"] as Kind
 	_sky_left = state["left"]
+	_planned.assign(state.get("planned", PackedVector2Array()))
 	temperature = state["temperature"]
 	var look: Vector3 = state["look"]
 	clouds = look.x
@@ -183,4 +236,8 @@ func restore(state: Dictionary) -> void:
 
 
 func get_clock() -> String:
-	return "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)]
+	return format_hour(hour)
+
+
+static func format_hour(value: float) -> String:
+	return "%02d:%02d" % [int(value), int(fmod(value, 1.0) * 60.0)]

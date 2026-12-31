@@ -58,6 +58,34 @@ func test_cold_snows_and_freezes() -> void:
 	check(weather.ground.frost > 0.9 and weather.ground.wetness <= 0.0, "y el suelo está helado")
 
 
+## Lo que dice la previsión es lo que pasa, también después de guardar y cargar.
+func test_forecast_comes_true() -> void:
+	var weather := _create()
+	weather.set_sky(Weather.Kind.STORM)
+	var said: Array[Vector2] = weather.get_forecast()
+	check(said.size() >= 1 and said[0].x == Weather.Kind.STORM, "empieza por lo de ahora")
+	var saved: Dictionary = weather.to_dictionary()
+	check(Weather.is_valid(saved), "se guarda")
+	var other := _create()
+	other.restore(saved)
+	check(other.get_forecast() == said, "y vuelve igual")
+	for i: int in said.size() - 1:
+		var kind: int = int(said[i].x)
+		for n: int in 3000:
+			if weather.sky != kind:
+				break
+			weather.advance(1.0)
+		check(weather.sky == int(said[i + 1].x), "llega %s" % Weather.NAMES[int(said[i + 1].x)])
+		check(absf(angle_difference(weather.hour * TAU / 24.0, said[i].y * TAU / 24.0)) < 0.02, "a su hora: %.2f y %.2f" % [weather.hour, said[i].y])
+	check(ContractBoard.describe_forecast(weather).begins_with("Ahora: "), "se lee en el tablón")
+	saved.erase("planned")
+	check(Weather.is_valid(saved), "una partida anterior también vale")
+	other.restore(saved)
+	check(other.get_forecast().size() >= 1, "y decide entonces")
+	check(is_equal_approx(Weather._get_hour_after(20.0, 0.5 * Weather.DAY_SECONDS + Weather.NIGHT_SECONDS), 21.5), "de noche el reloj corre más")
+	check(is_equal_approx(Weather._get_hour_after(23.0, 2.0 * Weather.NIGHT_SECONDS), 1.0), "pasa de medianoche")
+
+
 func test_saved_state() -> void:
 	var weather := _create()
 	weather.set_sky(Weather.Kind.RAIN)

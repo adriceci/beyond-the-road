@@ -273,6 +273,13 @@ func _use_planks() -> void:
 		_finish_instant("")
 
 
+func _use_probe() -> void:
+	var found: String = terrain.probes.probe(_flatten(target)) if has_target else ""
+	_finish_instant("Aquí no se puede clavar" if found.is_empty() else "")
+	if not found.is_empty():
+		_set_message(found)
+
+
 func _finish_instant(problem: String) -> void:
 	_done = true
 	if problem.is_empty() and current.action == ToolDefinition.Action.WINCH:
@@ -294,6 +301,8 @@ func _start(tool: ToolDefinition) -> void:
 					_finish_instant(winch.get_attach_problem(aimed_obstacle, _get_aimed_body(), aimed_point))
 				ToolDefinition.Action.PLANKS:
 					_use_planks()
+				ToolDefinition.Action.PROBE:
+					_use_probe()
 		return
 	var loosens: bool = is_loosening(tool)
 	var on_object: bool = (tool.needs_object() and not loosens) or _digs_stump(tool)

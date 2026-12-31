@@ -29,6 +29,8 @@ var _session: SpikeSession
 var _tearing: bool = false
 var _tween: Tween
 
+var _forecast: Label
+
 @onready var _surface: Control = %Surface
 @onready var _title: Label = %Title
 @onready var _sheets: Control = %Sheets
@@ -40,6 +42,16 @@ var _tween: Tween
 
 func _ready() -> void:
 	visible = false
+	var note := PanelContainer.new()
+	note.name = "Forecast"
+	note.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	note.offset_right = -30.0
+	note.offset_top = 22.0
+	_forecast = HudStyle.make_label("", &"Small")
+	note.add_child(_forecast)
+	_surface.add_child(note)
+	_surface.move_child(note, _sheets.get_index())
 
 
 func _exit_tree() -> void:
@@ -53,10 +65,20 @@ func open(place: Place, session: SpikeSession) -> void:
 	_title.text = "Contratos %s" % place.get_name_with_of() if place.gives_contracts \
 			else "Entregas en %s" % place.display_name
 	_page = 0
+	_forecast.text = describe_forecast(session.weather)
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_show_board("")
+
+
+## Una línea para ahora y otra para lo que viene, con horas redondas: es una previsión.
+static func describe_forecast(weather: Weather) -> String:
+	var parts: Array[Vector2] = weather.get_forecast()
+	var lines := PackedStringArray(["Ahora: %s, hasta las %02d" % [Weather.NAMES[int(parts[0].x)].to_lower(), roundi(parts[0].y) % 24]])
+	for i: int in range(1, parts.size()):
+		lines.append("%s: %s, hasta las %02d" % ["Luego" if i == 1 else "Más tarde", Weather.NAMES[int(parts[i].x)].to_lower(), roundi(parts[i].y) % 24])
+	return "\n".join(lines)
 
 
 func close() -> void:

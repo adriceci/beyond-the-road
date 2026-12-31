@@ -61,6 +61,8 @@ var timber: Timber
 var stones: Stones
 ## Planchas de tracción puestas.
 var planks: Planks
+## Varillas clavadas para sondear el suelo.
+var probes: GroundProbes
 ## Vallas y señales.
 var roadside: Roadside
 ## Vacía los charcos a los que se les cava una salida.
@@ -113,6 +115,10 @@ func _ready() -> void:
 	planks.name = "Planks"
 	add_child(planks)
 	planks.setup(self)
+	probes = GroundProbes.new()
+	probes.name = "Probes"
+	add_child(probes)
+	probes.setup(self)
 	roadside = Roadside.new()
 	roadside.name = "Roadside"
 	add_child(roadside)
@@ -235,7 +241,8 @@ func _wake_timber() -> void:
 	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
 	var bridged: bool = planks != null and not planks.planks.is_empty()
 	var fenced: bool = roadside != null and not roadside.pieces.is_empty()
-	if not (loose or bridged or fenced or drainage.has_pools()):
+	var probed: bool = probes != null and probes.get_child_count() > 0
+	if not (loose or bridged or fenced or probed or drainage.has_pools()):
 		return
 	for id: Vector2i in _dirty_ids:
 		for region: Rect2i in _dirty_regions[id]:
@@ -247,6 +254,8 @@ func _wake_timber() -> void:
 				stones.settle(area)
 			if bridged:
 				planks.settle(area)
+			if probed:
+				probes.forget(area)
 			if fenced:
 				roadside.settle(area)
 

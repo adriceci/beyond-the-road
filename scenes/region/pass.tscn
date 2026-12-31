@@ -18,6 +18,7 @@
 [ext_resource type="Resource" path="res://resources/tools/hands.tres" id="e16"]
 [ext_resource type="Resource" path="res://resources/tools/winch.tres" id="e17"]
 [ext_resource type="Resource" path="res://resources/tools/planks.tres" id="e18"]
+[ext_resource type="Resource" path="res://resources/tools/probe.tres" id="e_probe"]
 [ext_resource type="Resource" path="res://resources/contracts/pass_supplies.tres" id="e19"]
 [ext_resource type="Resource" path="res://resources/contracts/pass_road.tres" id="e20"]
 [ext_resource type="Resource" path="res://resources/contracts/pass_wood.tres" id="e21"]
@@ -96,7 +97,7 @@ chunk_area = Rect2i(-2, -14, 5, 16)
 
 [node name="Tools" parent="."]
 tools = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e14"), ExtResource("e16")])
-catalog = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14"), ExtResource("e15"), ExtResource("e16"), ExtResource("e17"), ExtResource("e18")])
+catalog = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14"), ExtResource("e15"), ExtResource("e16"), ExtResource("e17"), ExtResource("e18"), ExtResource("e_probe")])
 carry_limit_kg = 12.0
 
 [node name="VehicleSpawn" parent="."]

@@ -187,6 +187,8 @@ func _update_tool() -> void:
 		_tool_name.text = "Coger la piedra"
 	elif tools.current.action == ToolDefinition.Action.WINCH:
 		_tool_name.text = "Enganchar el cable"
+	elif tools.current.action == ToolDefinition.Action.PROBE:
+		_tool_name.text = "Clavar la varilla"
 	elif tools.current.action == ToolDefinition.Action.PLANKS:
 		_tool_name.text = "Poner una plancha" if tools.aimed_plank == null else "Recoger la plancha"
 	_ring.progress = session.repairs.progress if session.repairs.is_working() \

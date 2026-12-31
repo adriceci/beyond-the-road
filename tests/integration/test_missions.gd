@@ -131,6 +131,34 @@ func test_fallen_trees_are_cleared() -> void:
 	await _close()
 
 
+func test_probe_tells_what_the_ground_holds() -> void:
+	await _open()
+	var probes: GroundProbes = _session.terrain.probes
+	var road: RegionGenerator = _session.terrain.generator
+	var loads: Vector3 = _session.get_ground_loads()
+	check(absf(loads.x - RoadCheck.VEHICLE_KPA) < 5.0 and loads.y > loads.x * 1.3 and loads.z == 500.0, "lo que aprieta: %s" % loads)
+	check(probes.probe(road.get_road_point(-20.0)).begins_with("Firme"), "el camino bueno aguanta")
+	check(probes.probe(road.get_road_point(-177.0)).contains("ni el vehículo vacío"), "el barro largo, no")
+	var verdicts: Array = probes.get_children().map(func(stake: Node) -> int: return stake.get_meta(&"verdict"))
+	check(verdicts == [GroundProbes.Verdict.FIRM, GroundProbes.Verdict.SINKS], "dos varillas: %s" % [verdicts])
+	check(probes.get_child(1).position.y < _session.terrain.service.get_surface_sample(probes.get_child(1).position).height - 0.3, "en lo blando entra más")
+	var middle := SurfaceSample.new()
+	middle.support_kpa = (loads.x + loads.y) * 0.5 / RoadCheck.TOLERANCE
+	check(GroundProbes.describe(middle, loads).contains("200 kg") or GroundProbes.describe(middle, loads).contains("250 kg"), GroundProbes.describe(middle, loads))
+	_session.terrain.deformation.compact(road.get_road_point(-20.0), 0.5, 1.0)
+	await _wait(10)
+	check(probes.get_child_count() == 1, "si el suelo cambia, se quita")
+	_session.contracts.money = 60
+	var tool: ToolDefinition = _session.tools.toolbox._find("probe")
+	_session.tools.toolbox.add(tool)
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	await _wait(5)
+	_session.tools.select(_session.tools.tools.find(tool))
+	_session.tools.start_use()
+	check(_session.tools.last_result.ok and probes.get_child_count() == 2, "la herramienta clava una")
+	await _close()
+
+
 func test_fences_are_mended_with_wood() -> void:
 	await _open(3)
 	var fences: ContractDefinition = _find("fences")

@@ -35,6 +35,7 @@
 [ext_resource type="Resource" path="res://resources/tools/hands.tres" id="t_hands"]
 [ext_resource type="Resource" path="res://resources/tools/winch.tres" id="t_winch"]
 [ext_resource type="Resource" path="res://resources/tools/planks.tres" id="t_planks"]
+[ext_resource type="Resource" path="res://resources/tools/probe.tres" id="t_probe"]
 
 [sub_resource type="Resource" id="Generator_1"]
 script = ExtResource("2_generator")
@@ -84,7 +85,7 @@ chunk_area = Rect2i(-2, -18, 5, 20)
 
 [node name="Tools" parent="."]
 tools = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_chainsaw"), ExtResource("t_hands")])
-catalog = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_compactor"), ExtResource("t_rake"), ExtResource("t_chainsaw"), ExtResource("t_pickaxe"), ExtResource("t_hands"), ExtResource("t_winch"), ExtResource("t_planks")])
+catalog = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_compactor"), ExtResource("t_rake"), ExtResource("t_chainsaw"), ExtResource("t_pickaxe"), ExtResource("t_hands"), ExtResource("t_winch"), ExtResource("t_planks"), ExtResource("t_probe")])
 carry_limit_kg = 12.0
 
 [node name="VehicleSpawn" parent="."]

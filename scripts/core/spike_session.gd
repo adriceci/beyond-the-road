@@ -147,6 +147,8 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	tools.winch = winch
+	terrain.probes.get_loads = get_ground_loads
+	world_restored.connect(terrain.probes.clear)
 	tools.is_near_vehicle = is_near_vehicle
 	repairs = Repairs.new(vehicle.condition, vehicle.drivetrain)
 	vehicle.drivetrain.warned.connect(hud.show_message)
@@ -1367,6 +1369,15 @@ func _is_in_building(point: Vector3, margin: float) -> bool:
 		if place.is_in_building(point, margin):
 			return true
 	return false
+
+
+## Lo que aprieta el vehículo contra el suelo sin carga y con toda la que puede llevar, en kPa,
+## y cuánta es, en kg.
+func get_ground_loads() -> Vector3:
+	var bare: float = vehicle.mass - cargo.get_total_mass()
+	var to_kpa: float = TestVehicleController.GRAVITY / vehicle.wheels.size() \
+			/ (vehicle.tire_width * vehicle.contact_length) / 1000.0
+	return Vector3(bare * to_kpa, (bare + cargo.capacity_kg) * to_kpa, cargo.capacity_kg)
 
 
 func get_vehicle_half_size() -> Vector2:
