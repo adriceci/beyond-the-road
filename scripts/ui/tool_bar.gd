@@ -5,6 +5,8 @@ extends HBoxContainer
 
 const SLOT_PX: float = 52.0
 const ICON_PX: float = 32.0
+## Las que están en el vehículo se ven apagadas.
+const STOWED_ALPHA: float = 0.3
 
 var _selected: StyleBoxFlat = _make_box(HudStyle.LIGHT)
 var _filled: StyleBoxFlat = _make_box(Color.TRANSPARENT)
@@ -44,7 +46,7 @@ func show_tools(tools: ToolController) -> void:
 				_empty if tool == null else (_selected if is_current else _filled))
 		_numbers[i].add_theme_color_override("font_color", Color(color, 0.5 if tool == null else 1.0))
 		_icons[i].texture = tool.icon if tool != null else null
-		_icons[i].modulate = color
+		_icons[i].modulate = Color(color, STOWED_ALPHA) if tools.toolbox.is_stowed(tool) else color
 
 
 static func _make_box(color: Color, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:

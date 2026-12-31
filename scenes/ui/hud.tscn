@@ -1,6 +1,7 @@
 [gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/condition_view.gd" id="90_condition"]
+[ext_resource type="Script" path="res://scripts/ui/ground_panel.gd" id="91_ground"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/tool_bar.gd" id="3_bar"]
@@ -212,6 +213,15 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 script = ExtResource("4_actions")
+
+[node name="Ground" type="PanelContainer" parent="Screen/Right"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(264, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
+script = ExtResource("91_ground")
 
 [node name="Repair" type="PanelContainer" parent="Screen/Right"]
 unique_name_in_owner = true

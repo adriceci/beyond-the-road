@@ -222,6 +222,24 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 	return result
 
 
+## Rompe lo apretado hasta una profundidad: queda suelto y ocupa más.
+func loosen(center: Vector2, radius: float, depth: float) -> MutationResult:
+	var error: String = _validate(center, radius, depth)
+	if not error.is_empty():
+		return MutationResult.failure(error)
+	var mutation := TerrainMutation.new(TerrainMutation.Operation.LOOSEN)
+	mutation.columns = _terrain.read_columns_in_radius(center, radius)
+	var moved: float = 0.0
+	for column: TerrainColumn in mutation.columns:
+		moved += column.loosen(depth * get_falloff(_terrain.grid_to_world(column.grid), center, radius))
+	if moved <= 0.0:
+		return MutationResult.failure("Aquí ya está suelto")
+	var result: MutationResult = _terrain.apply_mutation(mutation)
+	if result.ok:
+		_wear_grass(mutation.columns, center, radius, GRASS_WEAR_DIGGING)
+	return result
+
+
 ## Paso de una rueda. Comprime el suelo hasta que aguanta la presión y desplaza
 ## parte hacia los lados si está húmedo o si el neumático patina.
 func apply_wheel(contact: WheelContact) -> MutationResult:

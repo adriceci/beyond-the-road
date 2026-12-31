@@ -81,6 +81,7 @@ chunk_area = Rect2i(-2, -18, 5, 20)
 [node name="Tools" parent="."]
 tools = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_chainsaw"), ExtResource("t_hands")])
 catalog = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_compactor"), ExtResource("t_rake"), ExtResource("t_chainsaw"), ExtResource("t_pickaxe"), ExtResource("t_hands"), ExtResource("t_winch"), ExtResource("t_planks")])
+carry_limit_kg = 12.0
 
 [node name="VehicleSpawn" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
@@ -119,7 +120,7 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.2, 0, -118)
 transform = Transform3D(-0.342, 0, -0.9397, 0, 1, 0, 0.9397, 0, -0.342, -5, 0, -113.6)
 
 [node name="Zone" parent="Lookout" index="2"]
-transform = Transform3D(0.9563, 0, -0.2924, 0, 1, 0, 0.2924, 0, 0.9563, -0.9, 0, -118.5)
+transform = Transform3D(0.9563, 0, -0.2924, 0, 1, 0, 0.2924, 0, 0.9563, -2.5, 0, -118.5)
 
 [editable path="Cabin"]
 [editable path="Refuge"]

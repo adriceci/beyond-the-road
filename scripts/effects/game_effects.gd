@@ -121,6 +121,8 @@ func _hit(tool: ToolDefinition, at: Vector3) -> void:
 	var back: Vector3 = _get_way_back(at)
 	var surface: SurfaceSample = _session.terrain.service.get_surface_sample(at)
 	match tool.action:
+		ToolDefinition.Action.BREAK when not _session.tools.is_working_on_object():
+			_throw_ground(surface, at, back + Vector3.UP * 1.4, 2.2, 0.6)
 		ToolDefinition.Action.BREAK:
 			burst(ParticleKind.Kind.ROCK, at, back + Vector3.UP, 4.2, 0.6)
 			burst(ParticleKind.Kind.DUST, at, back + Vector3.UP, 0.8, 0.4)

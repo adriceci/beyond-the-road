@@ -17,6 +17,9 @@ const PACK_CAPACITY_KG: float = 120.0
 const CARGO_CAPACITY_KG: float = 500.0
 ## Sitio en la caja del vehículo. Con tierra o grava se llega antes al peso.
 const CARGO_CAPACITY_M3: float = 0.55
+## Dónde van las herramientas guardadas, en los ejes del vehículo: en la caja o en el techo.
+const BED_LUGGAGE := Vector3(0.0, 0.55, 1.0)
+const ROOF_LUGGAGE := Vector3(0.0, 1.4, 0.0)
 ## Material que se pasa de una vez entre la mochila y el vehículo.
 const TRANSFER_KG: float = 40.0
 ## Material que se vuelca de una vez detrás del vehículo, y dónde cae.
@@ -138,12 +141,15 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	tools.winch = winch
+	tools.is_near_vehicle = is_near_vehicle
 	repairs = Repairs.new(vehicle.condition, vehicle.drivetrain)
 	vehicle.drivetrain.warned.connect(hud.show_message)
 	vehicle.setup.changed.connect(_update_capacity)
 	vehicle.condition.fault_appeared.connect(hud.show_message)
 	winch.message_changed.connect(hud.show_message)
 	tools.toolbox.changed.connect(_show_winch)
+	tools.toolbox.changed.connect(_update_luggage)
+	_update_luggage()
 	_show_winch()
 	carrier.message_changed.connect(hud.show_message)
 	($LogPusher as LogPusher).message_changed.connect(hud.show_message)
@@ -323,6 +329,8 @@ func _handle_walking_input(event: InputEvent) -> void:
 		_start_repair()
 	elif event.is_action_pressed("jack"):
 		toggle_jack()
+	elif event.is_action_pressed("inspect"):
+		hud.toggle_ground()
 	elif event.is_action_pressed("lights"):
 		lights.toggle()
 	elif event.is_action_pressed("jump"):
@@ -431,9 +439,18 @@ func is_busy() -> bool:
 func _update_capacity() -> void:
 	var extra: Vector2 = vehicle.setup.get_extra_capacity()
 	cargo.capacity_kg = CARGO_CAPACITY_KG + extra.x
-	cargo.limit_volume(CARGO_CAPACITY_M3 + extra.y, terrain.palette)
+	_update_luggage()
 	vehicle.drivetrain.tank = Drivetrain.new().tank + (VehicleSetup.BIG_TANK_LITRES if vehicle.setup.has("big_tank") else 0.0)
 	vehicle.drivetrain.refuel(0.0)
+
+
+## Las herramientas guardadas pesan y quitan sitio a la carga. Con portaequipajes van arriba.
+func _update_luggage() -> void:
+	var stowed: Vector2 = tools.toolbox.get_stowed()
+	var on_roof: bool = vehicle.setup.has("roof_rack")
+	vehicle.set_load(&"tools", stowed.x, ROOF_LUGGAGE if on_roof else BED_LUGGAGE)
+	cargo.limit_volume(CARGO_CAPACITY_M3 + vehicle.setup.get_extra_capacity().y
+			- (0.0 if on_roof else stowed.y * 0.001), terrain.palette)
 
 
 ## Compra una mejora y la pone. Solo en el taller y con el vehículo delante.

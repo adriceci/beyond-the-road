@@ -13,6 +13,12 @@ enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS, WINCH, PLANKS
 @export_range(0, 10000, 10, "suffix:€") var price: int = 0
 @export_multiline var description: String = ""
 
+@export_group("Equipaje")
+## Lo que pesa y lo que ocupa, encima o en el vehículo. 0 si no hay que llevarla: va con otra
+## o está montada.
+@export_range(0.0, 50.0, 0.1, "suffix:kg") var weight_kg: float = 0.0
+@export_range(0.0, 200.0, 0.5, "suffix:l") var volume_l: float = 0.0
+
 @export_group("Uso")
 ## Radio de la zona afectada.
 @export_range(0.1, 3.0, 0.05, "suffix:m") var radius: float = 0.5
@@ -22,6 +28,11 @@ enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS, WINCH, PLANKS
 @export_range(0.0, 200.0, 0.5, "suffix:kg") var mass_per_use: float = 0.0
 ## Intensidad por uso, de 0 a 1. Para compactar, nivelar y romper rocas.
 @export_range(0.0, 1.0, 0.05) var strength: float = 0.0
+
+
+## El nombre sin la explicación: «Pico: romper rocas» es «Pico».
+func get_short_name() -> String:
+	return display_name.get_slice(":", 0)
 
 
 ## Indica si actúa sobre un árbol, un tronco o una roca en vez de sobre el suelo.

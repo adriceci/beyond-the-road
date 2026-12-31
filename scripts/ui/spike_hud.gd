@@ -21,6 +21,7 @@ static var observing_actions: Array[PackedStringArray] = [
 ## A esta distancia del tramo por arreglar se ve cuánto falta.
 const WORK_NEAR_M: float = 12.0
 
+var _inspecting: bool = false
 var _message_left: float = 0.0
 var _hint_left: float = HINT_SECONDS
 var _rows: Array[LoadRow] = []
@@ -35,6 +36,7 @@ var _rows: Array[LoadRow] = []
 @onready var _tool_bar: ToolBar = %ToolBar
 @onready var _actions: ActionList = %Actions
 @onready var _drive: Dashboard = %Drive
+@onready var _ground: GroundPanel = %Ground
 @onready var _repair: PanelContainer = %Repair
 @onready var _repair_view: ConditionView = %RepairCondition
 @onready var _ring: WorkRing = %WorkRing
@@ -61,6 +63,11 @@ func _ready() -> void:
 func show_message(text: String) -> void:
 	_message.text = text
 	_message_left = MESSAGE_SECONDS if not text.is_empty() else 0.0
+
+
+## Enseña o esconde los datos del suelo señalado.
+func toggle_ground() -> void:
+	_inspecting = not _inspecting
 
 
 ## El último aviso, aunque ya no se vea.
@@ -99,6 +106,9 @@ func _process(delta: float) -> void:
 	_tool.visible = walking
 	_ring.visible = walking
 	_detail.visible = false
+	_ground.visible = walking and _inspecting
+	if _ground.visible:
+		_ground.show_point(session.terrain, session.tools)
 	if walking:
 		_update_tool()
 
@@ -151,6 +161,8 @@ func _update_tool() -> void:
 	var tools: ToolController = session.tools
 	_tool_bar.show_tools(tools)
 	_tool_name.text = tools.current.display_name
+	if tools.is_loosening(tools.current):
+		_tool_name.text = "Pico: aflojar el suelo"
 	if tools.hands.is_holding():
 		_tool_name.text = "Dejar la piedra"
 	elif tools.current.action == ToolDefinition.Action.HANDS and is_instance_valid(tools.aimed_stone):

@@ -104,6 +104,8 @@ func _refresh() -> void:
 		if box.owns(tool):
 			var slot: int = box.slots.find(tool)
 			state = "Hueco %d" % (slot + 1) if slot >= 0 else "Guardada"
+			if box.is_stowed(tool):
+				state += " · coche"
 		var line: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
 		if tool == opened:
 			chosen = line
@@ -292,6 +294,12 @@ func _show_tool_detail() -> void:
 		else:
 			_detail.add_child(Paper.make_button("Comprar por %d €" % opened.price, _buy))
 		return
+	if opened.weight_kg > 0.0:
+		_detail.add_child(Paper.make_label("Pesa %.1f kg y ocupa %.0f l. Llevas encima %.1f de %.0f kg." % [opened.weight_kg,
+				opened.volume_l, box.get_carried_kg(), box.limit_kg], &"", 0.85))
+	if box.can_stow(opened):
+		_detail.add_child(Paper.make_button("Llevarla encima", _act.bind(_take_tool)) if box.is_stowed(opened)
+				else Paper.make_button("Dejarla en el vehículo", _act.bind(box.stow.bind(opened))))
 	_detail.add_child(Paper.make_label("Hueco de la barra", &"Strong"))
 	var line := HBoxContainer.new()
 	line.name = "Slots"
@@ -309,6 +317,10 @@ func _show_tool_detail() -> void:
 				_act.bind(_session.market.sell_tool.bind(opened))))
 	else:
 		_detail.add_child(Paper.make_label(problem, &"", 0.85))
+
+
+func _take_tool() -> void:
+	_session.tools.toolbox.take(opened)
 
 
 func _make_slot(index: int, tool: ToolDefinition) -> Button:

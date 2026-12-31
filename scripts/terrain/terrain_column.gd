@@ -191,6 +191,31 @@ func compact_layer(index: int, loose_fraction: float, target: float) -> void:
 	_limit_layers()
 
 
+## Afloja la superficie hasta esa profundidad, contando lo que ya está suelto. Conserva la
+## masa y devuelve los kilos aflojados.
+func loosen(depth: float) -> float:
+	var index: int = layers.size() - 1
+	var pending: float = depth
+	while index >= 0 and layers[index].is_loose():
+		pending -= get_depth(layers[index])
+		index -= 1
+	if index < 0 or pending <= 0.0:
+		return 0.0
+	var firm: TerrainLayer = layers[index]
+	var mass: float = minf(firm.mass, pending * area * firm.material.get_density(firm.compaction))
+	firm.mass -= mass
+	if index + 1 < layers.size() and layers[index + 1].material == firm.material:
+		var above: TerrainLayer = layers[index + 1]
+		above.moisture = lerpf(above.moisture, firm.moisture, mass / (above.mass + mass))
+		above.mass += mass
+	else:
+		layers.insert(index + 1, TerrainLayer.create(firm.material, mass, 0.0, firm.moisture))
+	if firm.mass <= 0.0:
+		layers.remove_at(index)
+	_limit_layers()
+	return mass
+
+
 func is_valid() -> bool:
 	for layer: TerrainLayer in layers:
 		if not layer.is_valid():

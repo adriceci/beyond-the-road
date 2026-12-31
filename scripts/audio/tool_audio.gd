@@ -79,6 +79,9 @@ func _beat(tool: ToolDefinition) -> void:
 					and surface.loose_depth < 0.01 else &"tool_tamp_soft"
 		ToolDefinition.Action.LEVEL:
 			sound = ground.rake if ground != null else &""
+		ToolDefinition.Action.BREAK when not _tools.is_working_on_object():
+			sound = ground.dig if ground != null else &""
+			pitch = 0.8
 		ToolDefinition.Action.BREAK:
 			sound = &"tool_pick"
 			if _tools.aimed_obstacle != null:
