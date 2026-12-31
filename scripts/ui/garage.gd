@@ -3,11 +3,14 @@ extends CanvasLayer
 ## Taller de la cabaña: se compran herramientas y se elige en qué hueco de la barra va cada
 ## una. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
 
-const ROW_SIZE := Vector2(430.0, 46.0)
+const ROW_SIZE := Vector2(430.0, 39.0)
 const SLOT_PX: float = 58.0
 
-## Herramienta que se está viendo, o null.
+## Herramienta que se está viendo, o null si es el vehículo o un repuesto.
 var opened: ToolDefinition
+
+## El repuesto que se está viendo, o -1.
+var _kit: int = -1
 
 var _session: SpikeSession
 
@@ -50,6 +53,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_tool(tool: ToolDefinition) -> void:
 	opened = tool
+	_kit = -1
+	_refresh()
+
+
+func show_vehicle() -> void:
+	show_tool(null)
+
+
+func show_kit(kit: int) -> void:
+	opened = null
+	_kit = kit
 	_refresh()
 
 
@@ -62,12 +76,25 @@ func _refresh() -> void:
 		if box.owns(tool):
 			var slot: int = box.slots.find(tool)
 			state = "Hueco %d" % (slot + 1) if slot >= 0 else "Guardada"
-		var row: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
+		var line: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
 		if tool == opened:
+			chosen = line
+	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
+	if opened == null and _kit < 0:
+		chosen = row
+	for kit: int in Repairs.Kit.values():
+		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
+			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
+		if kit == _kit:
 			chosen = row
 	HudStyle.clear(_detail)
-	_show_tool_detail()
-	_notice.text = "Elige una herramienta para comprarla o cambiarla de hueco."
+	_notice.text = "Compra herramientas y repuestos, elige los huecos de la barra o repara el vehículo."
+	if opened != null:
+		_show_tool_detail()
+	elif _kit >= 0:
+		_show_kit_detail()
+	else:
+		_show_vehicle_detail()
 	if chosen != null:
 		chosen.grab_focus()
 
@@ -94,12 +121,53 @@ func _add_row(id: String, title: String, state: String, action: Callable) -> But
 	return row
 
 
+func _describe_vehicle() -> String:
+	var faults: int = 0
+	for part: int in VehicleCondition.Part.values():
+		if not _session.vehicle.condition.describe(part as VehicleCondition.Part).is_empty():
+			faults += 1
+	return "En buen estado" if faults == 0 else "1 avería" if faults == 1 else "%d averías" % faults
+
+
+func _add_heading(title: String, description: String) -> void:
+	var label: Label = Paper.make_label(title, &"Title")
+	label.add_theme_font_size_override("font_size", 34)
+	_detail.add_child(label)
+	_detail.add_child(Paper.make_label(description, &"", 0.85))
+
+
+func _show_vehicle_detail() -> void:
+	var condition: VehicleCondition = _session.vehicle.condition
+	var here: bool = _session.is_vehicle_at_garage()
+	_add_heading("Vehículo", "Aquí las reparaciones lo dejan como nuevo." if here
+			else "Trae el vehículo a la zona marcada para repararlo.")
+	for value: int in VehicleCondition.Part.values():
+		var part := value as VehicleCondition.Part
+		var price: int = condition.get_price(part)
+		var state: String = "%s: %d %%" % [VehicleCondition.NAMES[part], floori(condition.get_health(part) * 100.0)]
+		var flat: String = condition.describe(part) if part == VehicleCondition.Part.TIRES else ""
+		_detail.add_child(Paper.make_label(state if flat.is_empty() else "%s · %s" % [state, flat], &"Strong"))
+		if price > 0 and here and price <= _session.contracts.money:
+			_detail.add_child(Paper.make_button("Reparar por %d €" % price, _act.bind(_session.buy_repair.bind(part))))
+		elif price > 0 and here:
+			_detail.add_child(Paper.make_label("Cuesta %d €. Te faltan %d €." % [
+				price, price - _session.contracts.money], &"", 0.85))
+
+
+func _show_kit_detail() -> void:
+	_add_heading(Repairs.NAMES[_kit], Repairs.DESCRIPTIONS[_kit])
+	_detail.add_child(Paper.make_label("Llevas %d de %d." % [_session.repairs.kits[_kit], Repairs.MAX_KITS], &"Strong"))
+	var missing: int = Repairs.PRICES[_kit] - _session.contracts.money
+	if missing > 0:
+		_detail.add_child(Paper.make_label("Te faltan %d € para comprarlo." % missing, &"Strong"))
+	elif _session.repairs.kits[_kit] < Repairs.MAX_KITS:
+		_detail.add_child(Paper.make_button("Comprar por %d €" % Repairs.PRICES[_kit],
+				_act.bind(_session.buy_kit.bind(_kit))))
+
+
 func _show_tool_detail() -> void:
 	var box: Toolbox = _session.tools.toolbox
-	var title: Label = Paper.make_label(opened.display_name, &"Title")
-	title.add_theme_font_size_override("font_size", 34)
-	_detail.add_child(title)
-	_detail.add_child(Paper.make_label(opened.description, &"", 0.85))
+	_add_heading(opened.display_name, opened.description)
 	if not box.owns(opened):
 		var missing: int = opened.price - _session.contracts.money
 		if missing > 0:

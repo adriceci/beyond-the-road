@@ -5,7 +5,8 @@ extends RefCounted
 
 ## La 11 añade las piedras pequeñas. Si faltan, se ponen las del principio. La 12, los charcos.
 ## La 13, las herramientas del jugador, sus huecos y las planchas puestas.
-const CURRENT: int = 13
+## La 14, las averías y los repuestos.
+const CURRENT: int = 14
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
 ## Las que tenía todo el mundo antes de que se compraran, en sus huecos.
@@ -44,6 +45,10 @@ static func migrate(state: Dictionary, version: int) -> String:
 	if version < 13:
 		state["tools"] = {"owned": PackedStringArray(FREE_TOOLS), "slots": PackedStringArray(FREE_TOOLS + ["", ""] as Array[String])}
 		state["planks"] = []
+	if version < 14:
+		var vehicle := VehicleCondition.new()
+		state["condition"] = vehicle.to_dictionary()
+		state["kits"] = Repairs.new(vehicle).kits
 	return ""
 
 

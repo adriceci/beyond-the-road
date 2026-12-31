@@ -23,6 +23,8 @@ const WHEEL_PX := Vector2(17.0, 34.0)
 
 var grips: Array[Grip] = []
 
+## Ruedas pinchadas, que se ven tachadas.
+var _flat: Array[bool] = []
 var _resistance: PackedFloat32Array = []
 var _slip: PackedFloat32Array = []
 var _places: PackedVector2Array = []
@@ -35,6 +37,7 @@ func update_from(vehicle: TestVehicleController, delta: float) -> void:
 		_resistance.resize(count)
 		_slip.resize(count)
 		_places.resize(count)
+		_flat.resize(count)
 	var weight: float = 1.0 - exp(-SMOOTHING * delta)
 	for i: int in count:
 		var wheel: VehicleWheel = vehicle.wheels[i]
@@ -42,6 +45,7 @@ func update_from(vehicle: TestVehicleController, delta: float) -> void:
 		_resistance[i] = lerpf(_resistance[i], resistance, weight)
 		_slip[i] = lerpf(_slip[i], absf(wheel.slip.y) if wheel.grounded else 0.0, weight)
 		_places[i] = Vector2(signf(wheel.position.x), signf(wheel.position.z))
+		_flat[i] = vehicle.condition.is_flat(i)
 		grips[i] = classify(wheel.grounded, _resistance[i], _slip[i])
 	queue_redraw()
 
@@ -94,3 +98,9 @@ func _draw() -> void:
 		wheel.bg_color = get_color(grips[i])
 		wheel.set_corner_radius_all(4)
 		draw_style_box(wheel, Rect2(middle + _places[i] * axle - WHEEL_PX * 0.5, WHEEL_PX))
+		if _flat[i]:
+			var half: Vector2 = WHEEL_PX * 0.5 + Vector2(4.0, -4.0)
+			for side: float in [-1.0, 1.0]:
+				var way := Vector2(half.x * side, half.y)
+				draw_line(middle + _places[i] * axle - way, middle + _places[i] * axle + way, HudStyle.DARK, 7.0)
+				draw_line(middle + _places[i] * axle - way, middle + _places[i] * axle + way, HudStyle.DANGER, 4.0)

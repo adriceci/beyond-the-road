@@ -61,15 +61,21 @@ var brake: float = 0.0
 var towed: bool = false
 
 var terrain: TerrainService
+## Averías. Nunca es null.
+var condition := VehicleCondition.new()
 var wheels: Array[VehicleWheel] = []
 
 var _cargo_mass: float = 0.0
+## Velocidad en el paso anterior, para notar los choques.
+var _last_velocity: Vector3
 
 @onready var animator: VehicleAnimator = $Model
 
 
 func _ready() -> void:
 	can_sleep = false
+	contact_monitor = true
+	max_contacts_reported = 8
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = center_of_mass_offset
 	for child: Node in $Wheels.get_children():
@@ -105,6 +111,7 @@ func reset_to(position_on_ground: Vector3, yaw: float) -> void:
 func move_to(new_transform: Transform3D, linear: Vector3, angular: Vector3) -> void:
 	global_transform = new_transform
 	linear_velocity = linear
+	_last_velocity = linear
 	angular_velocity = angular
 	for wheel: VehicleWheel in wheels:
 		wheel.spin_speed = 0.0
@@ -112,7 +119,16 @@ func move_to(new_transform: Transform3D, linear: Vector3, angular: Vector3) -> v
 	reset_physics_interpolation()
 
 
+## Un frenazo no llega a tanto en un solo paso: solo cuenta si toca algo.
+func _feel_crash() -> void:
+	var change: Vector3 = (linear_velocity - _last_velocity).slide(Vector3.UP)
+	_last_velocity = linear_velocity
+	if change.length() > VehicleCondition.CRASH_SPEED and get_contact_count() > 0:
+		condition.crash(global_basis.inverse() * change)
+
+
 func _physics_process(delta: float) -> void:
+	_feel_crash()
 	var speed: float = get_forward_speed()
 	var opposes: bool = throttle * speed < 0.0 and absf(speed) > 0.5
 	var brake_command: float = maxf(brake, absf(throttle)) if opposes else brake
@@ -122,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	var drive_force: float = 0.0
 	if not opposes:
 		var limit: float = minf(max_drive_force, max_power_kw * 1000.0 / maxf(absf(speed), 1.0))
-		drive_force = throttle * limit
+		drive_force = throttle * limit * condition.get_power_factor()
 	var steer_angle: float = -steering * deg_to_rad(max_steering_degrees) \
 			/ (1.0 + absf(speed) * 0.08)
 	for wheel: VehicleWheel in wheels:
@@ -152,11 +168,14 @@ func _find_contact(wheel: VehicleWheel) -> float:
 	var up: Vector3 = global_basis.y
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var deepest: float = 0.0
+	var radius: float = wheel_radius
+	if condition.is_flat(wheel.get_index()):
+		radius -= VehicleCondition.FLAT_DROP_M
 	for i: int in PROFILE_RAYS:
 		var offset: float = lerpf(-1.0, 1.0, float(i) / (PROFILE_RAYS - 1)) \
-				* wheel_radius * PROFILE_REACH
+				* radius * PROFILE_REACH
 		var origin: Vector3 = wheel.global_position - wheel.global_basis.z * offset
-		var reach: float = suspension_travel + sqrt(wheel_radius * wheel_radius - offset * offset)
+		var reach: float = suspension_travel + sqrt(radius * radius - offset * offset)
 		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(
 				origin + up * RAY_HEAD_M, origin - up * reach, RAY_MASK, [get_rid()]))
 		if hit.is_empty():
@@ -181,9 +200,13 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 
 	# Suspensión. Al hacer tope, un muelle más rígido evita atravesar el suelo.
 	wheel.compression = minf(compression, suspension_travel)
-	var force: float = spring_stiffness * compression - damping * velocity.dot(normal)
+	var force: float = spring_stiffness * condition.get_spring_factor() * compression \
+			- damping * condition.get_damping_factor() * velocity.dot(normal)
 	force += maxf(compression - suspension_travel, 0.0) * spring_stiffness * 5.0
 	wheel.load_n = clampf(force, 0.0, mass * GRAVITY * 3.0)
+
+	condition.bump(wheel.get_index(), wheel.load_n * wheels.size() / (mass * GRAVITY),
+			wheel.pressed is Stone and wheel.on_wood, delta)
 
 	# Sobre un tronco no hay suelo que deformar.
 	if terrain != null and not wheel.on_wood:
@@ -196,6 +219,9 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 		friction = wheel.surface.get_friction()
 		rolling_resistance = get_rolling_resistance(wheel)
 		friction *= wheel.get_water_grip(velocity.length())
+	if condition.is_flat(wheel.get_index()):
+		friction *= VehicleCondition.FLAT_GRIP
+		rolling_resistance += VehicleCondition.FLAT_RESISTANCE
 
 	# Ejes del neumático sobre el plano del suelo.
 	var right: Vector3 = wheel.global_basis.x.slide(normal).normalized()
@@ -223,6 +249,7 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 	var tire := Vector2(lateral, longitudinal).limit_length(grip)
 	wheel.slip = Vector2(lateral_speed if absf(lateral) > grip else 0.0,
 			wheel.spin_speed * wheel_radius - forward_speed)
+	condition.spin(absf(wheel.slip.y), delta)
 	apply_force(normal * wheel.load_n + right * tire.x + wheel.forward * tire.y,
 			wheel.contact_point - global_position)
 	_apply_water_drag(wheel, velocity.slide(normal), delta)
@@ -254,7 +281,8 @@ func _solve_longitudinal(wheel: VehicleWheel, ground_speed: float, gravity_force
 		drive_force: float, brake_limit: float, grip: float, contact_mass: float,
 		delta: float) -> float:
 	var drive_torque: float = drive_force * wheel_radius \
-			* clampf(1.0 - absf(wheel.spin_speed) * wheel_radius / max_speed, 0.0, 1.0)
+			* clampf(1.0 - absf(wheel.spin_speed) * wheel_radius
+			/ (max_speed * condition.get_speed_factor()), 0.0, 1.0)
 
 	# Rueda bloqueada: basta con que el freno aguante el par necesario.
 	var hold: float = clampf(-ground_speed * TIRE_GAIN / delta * contact_mass - gravity_force, -grip, grip)
