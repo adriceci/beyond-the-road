@@ -24,6 +24,7 @@ func _ready() -> void:
 	_session = null
 	session.autosave_enabled = true
 	get_tree().root.add_child(session)
+	session.weather.running = true
 	if get_tree().current_scene == self:
 		get_tree().current_scene = session
 	await _loading.close()

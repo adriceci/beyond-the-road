@@ -1,6 +1,7 @@
 [gd_scene load_steps=16 format=3]
 
 [ext_resource type="Resource" path="res://resources/contracts/road.tres" id="20_road"]
+[ext_resource type="Resource" path="res://resources/climates/valley.tres" id="21_climate"]
 [ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="3_forest"]
@@ -54,6 +55,7 @@ barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6,
 
 [node name="Valley" node_paths=PackedStringArray("places") instance=ExtResource("1_base")]
 save_slot = "valley"
+climate = ExtResource("21_climate")
 contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road")])
 places = [NodePath("Cabin"), NodePath("Refuge")]
 

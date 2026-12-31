@@ -772,6 +772,28 @@ def ambience_wind(rng):
     return out + 0.4 * band(rng, n, 260, 1100, -6) * wind ** 2
 
 
+@sound(True, text="Lluvia sobre el bosque")
+def ambience_rain(rng):
+    # Un fondo grave y miles de gotas sueltas sobre hojas y tierra.
+    n = int(16 * RATE)
+    out = band(rng, n, 300, 2600, -4) * (0.8 + 0.2 * gusts(rng, n, 4))
+    drops = np.zeros(n)
+    for _ in range(2600):
+        add(drops, grain(rng, 700, 4200, 0.008, 0.003), rng.uniform(0, 16), rng.uniform(0.1, 1) ** 2, True)
+    return norm(out) + 0.5 * norm(drops)
+
+
+@sound(variants=2, text="Trueno lejano")
+def ambience_thunder(rng):
+    n = int(6.5 * RATE)
+    t = np.arange(n) / RATE
+    shape = np.zeros(n)
+    for _ in range(7):
+        at = rng.uniform(0, 2.6)
+        shape += rng.uniform(0.3, 1) * np.where(t > at, np.exp(-(t - at) / rng.uniform(0.4, 1.4)), 0) * np.clip((t - at) / 0.05, 0, 1)
+    return (band(rng, n, 30, 190, -4) + 0.25 * band(rng, n, 190, 700, -6) * np.exp(-t / 1.2)) * shape
+
+
 @sound(variants=3, text="Un árbol cruje con el viento")
 def ambience_creak(rng):
     t = times(1.1)

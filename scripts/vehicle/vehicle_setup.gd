@@ -151,8 +151,9 @@ func get_grip(wheel: VehicleWheel) -> float:
 	var material: MaterialDefinition = wheel.surface.material
 	if material.is_snow:
 		return tires[Ground.SNOW]
-	return lerpf(tires[Ground.ROAD], tires[Ground.MUD],
+	var grip: float = lerpf(tires[Ground.ROAD], tires[Ground.MUD],
 			clampf(wheel.surface.moisture * material.moisture_sensitivity * 1.6, 0.0, 1.0))
+	return lerpf(grip, tires[Ground.SNOW], maxf(wheel.surface.snow, wheel.surface.frost * wheel.surface.moisture))
 
 
 ## Con menos aire la huella es más larga: se hunde menos, pero rueda peor.

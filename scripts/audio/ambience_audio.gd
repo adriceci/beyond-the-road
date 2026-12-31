@@ -16,6 +16,8 @@ const LOOK_SECONDS: float = 1.0
 
 var _forest: SoundLoop
 var _wind: SoundLoop
+var _rain: SoundLoop
+var _thunder_in: float = 20.0
 var _bird_in: float = 6.0
 var _creak_in: float = 40.0
 var _hush: float = 0.0
@@ -28,6 +30,7 @@ var _low_height: float = 0.0
 func _prepare() -> void:
 	_forest = add_loop(&"ambience_forest", BUS, ON_FOOT_DB, false)
 	_wind = add_loop(&"ambience_wind", BUS, ON_FOOT_DB, false)
+	_rain = add_loop(&"ambience_rain", BUS, ON_FOOT_DB + 3.0, false)
 	_low_height = session.vehicle_spawn.global_position.y
 	var ground: SurfaceSample = session.terrain.service.get_surface_sample(session.vehicle_spawn.global_position)
 	if ground != null:
@@ -55,10 +58,18 @@ func update(delta: float) -> void:
 	var height: float = get_height_share()
 	_forest.follow(gain * (0.35 + 0.65 * _density) * (1.0 - 0.5 * height), delta)
 	_wind.follow(gain * (0.3 + 0.9 * height), delta)
+	var weather: Weather = session.weather
+	_rain.follow(gain * weather.rain if not weather.is_snowing() else 0.0, delta)
+	if weather.sky == Weather.Kind.STORM and weather.rain > 0.7:
+		_thunder_in -= delta
+		if _thunder_in <= 0.0:
+			_thunder_in = 28.0 + SoundBank.vary(16.0)
+			board.play(&"ambience_thunder", BUS, -9.0 + SoundBank.vary(3.0), _get_place() + Vector3(SoundBank.vary(60.0), 30.0, SoundBank.vary(60.0)))
 	_bird_in -= delta
 	if _bird_in <= 0.0:
 		_bird_in = 32.0 + SoundBank.vary(16.0)
-		if not is_hushed():
+		# Los pájaros callan de noche y con lluvia.
+		if not is_hushed() and weather.rain < 0.1 and not weather.is_night():
 			_sing(&"ambience_bird", -19.0 - 5.0 * height)
 	_creak_in -= delta
 	if _creak_in <= 0.0:

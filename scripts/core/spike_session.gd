@@ -53,10 +53,12 @@ const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn
 ## Cómo se llama la región, para la lista de partidas y el mapa.
 @export var region_name: String = "Valle"
 ## Encargos, en el orden en que se ofrecen, y sitios donde se aceptan y se terminan.
+@export var climate: Climate
 @export var contract_list: Array[ContractDefinition] = []
 @export var places: Array[Place] = []
 
 var mode: Mode = Mode.DRIVING
+var weather: Weather
 var pack: MaterialInventory
 var cargo: MaterialInventory
 ## Lo que el taller compra.
@@ -103,6 +105,8 @@ var _road_checks: Dictionary[String, RoadCheck] = {}
 @onready var winch: Winch = $Winch
 @onready var portfolio: Portfolio = $Portfolio
 @onready var lights: VehicleLights = $TestVehicle/Lights
+@onready var dirt: VehicleDirt = $TestVehicle/Dirt
+@onready var weather_view: WeatherView = $Weather
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
@@ -111,6 +115,9 @@ var _road_checks: Dictionary[String, RoadCheck] = {}
 
 
 func _ready() -> void:
+	weather = Weather.new(climate if climate != null else Climate.new(), terrain.service.get_ground_weather())
+	weather_view.setup(weather)
+	weather.changed_sky.connect(func(sky: Weather.Kind) -> void: hud.show_message(Weather.NAMES[sky]))
 	vehicle.terrain = terrain.service
 	player.terrain = terrain.service
 	pack = terrain.materials.create_inventory("pack", PACK_CAPACITY_KG)
@@ -191,7 +198,17 @@ func _exit_tree() -> void:
 		get_tree().paused = false
 
 
+## Lleva el tiempo a lo que lo nota.
+func _update_weather(delta: float) -> void:
+	weather.advance(delta)
+	var falling: float = 0.0 if weather.is_snowing() else weather.rain
+	terrain.drainage.rain = falling
+	vehicle.drivetrain.air_temperature = weather.temperature
+	dirt.rain = falling
+
+
 func _physics_process(delta: float) -> void:
+	_update_weather(delta)
 	winch.reeling = winch.is_attached() and mode != Mode.OBSERVING and Input.is_action_pressed("winch")
 	match mode:
 		Mode.DRIVING:

@@ -963,6 +963,25 @@ map={
 )]
 }
 
+[shader_globals]
+
+weather_wetness={
+"type": "float",
+"value": 0.0
+}
+weather_frost={
+"type": "float",
+"value": 0.0
+}
+weather_snow={
+"type": "float",
+"value": 0.0
+}
+weather_rain={
+"type": "float",
+"value": 0.0
+}
+
 [layer_names]
 
 3d_physics/layer_1="Terreno"

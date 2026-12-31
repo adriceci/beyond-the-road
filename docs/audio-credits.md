@@ -70,6 +70,8 @@ Esta tabla la escribe el mismo programa. **Si añades un sonido de otra proceden
 | `ambience_bird_01 a ambience_bird_08` | Pájaro entre los árboles |
 | `ambience_forest` | Fondo de bosque |
 | `ambience_wind` | Viento |
+| `ambience_rain` | Lluvia sobre el bosque |
+| `ambience_thunder_01 a ambience_thunder_02` | Trueno lejano |
 | `ambience_creak_01 a ambience_creak_03` | Un árbol cruje con el viento |
 | `ui_select_01 a ui_select_03` | Cambiar de herramienta |
 | `ui_denied` | No se puede |

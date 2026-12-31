@@ -17,6 +17,11 @@ uniform float spacing = 0.25;
 uniform vec3 grass_color : source_color = vec3(0.36, 0.41, 0.2);
 // Cuadrícula de 1 m del modo observador.
 uniform float grid_strength : hint_range(0.0, 1.0) = 0.0;
+// El tiempo (ver GroundWeather y WeatherView).
+global uniform float weather_wetness;
+global uniform float weather_frost;
+global uniform float weather_snow;
+global uniform float weather_rain;
 
 varying vec3 state;
 varying vec3 weights;
@@ -145,7 +150,8 @@ void vertex() {
 }
 
 void fragment() {
-	float moisture = state.x;
+	float moisture = weather_wetness > 0.0 ? mix(state.x, 1.0, weather_wetness * 0.6)
+			: state.x * (1.0 + weather_wetness * 0.5);
 	float firmness = state.y;
 	float loose = smoothstep(0.0, 0.02, state.z);
 	float mud = smoothstep(0.3, 0.62, moisture);
@@ -195,8 +201,20 @@ void fragment() {
 	// A lo lejos las líneas se desvanecen para no crear ruido.
 	line *= 1.0 - smoothstep(0.2, 0.6, max(width.x, width.y));
 
+	// La lluvia oscurece y abrillanta; la helada blanquea lo mojado y la nieve lo tapa a manchas,
+	// menos donde hay rodadas.
+	color *= mix(1.0, 0.8, weather_rain * (1.0 - mud));
+	float rime = weather_frost * smoothstep(0.35, 0.8, moisture) * mix(0.25, 0.6, noise(ground * 9.0));
+	color = mix(color, vec3(0.72, 0.78, 0.84), rime);
+	float drift = noise(ground * 0.9) * 0.55 + noise(ground * 6.0) * 0.2 + 0.25;
+	float white = smoothstep(0.0, 0.25, weather_snow * 1.35 - drift + hollow * 0.4)
+			* mix(1.0, 0.55, firmness * (1.0 - turf) * step(0.62, state.x));
+	color = mix(color, vec3(0.72, 0.75, 0.79) * mix(0.94, 1.03, noise(ground * 14.0)), white);
+	tilt *= 1.0 - 0.8 * white;
+
 	ALBEDO = color * (1.0 - line * grid_strength);
 	ROUGHNESS = earth_roughness * weights.r + mix(0.9, 0.6, moisture) * weights.g + 0.85 * weights.b;
+	ROUGHNESS = mix(ROUGHNESS * mix(1.0, 0.6, weather_rain), 0.8, white);
 	SPECULAR = 0.4;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz);
 }

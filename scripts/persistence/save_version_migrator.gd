@@ -68,6 +68,10 @@ static func _add_expansion(state: Dictionary) -> void:
 	state["drivetrain"] = drivetrain.to_dictionary()
 	state["setup"] = VehicleSetup.new().to_dictionary()
 	state["lights"] = false
+	state["dirt"] = 0.0
+	var weather := Weather.new(Climate.new(), GroundWeather.new())
+	weather.running = true
+	state["weather"] = weather.to_dictionary()
 	state["body"] = {"places": PackedVector3Array(), "pushes": PackedVector3Array()}
 
 
