@@ -35,7 +35,7 @@ func _draw() -> void:
 	if map == null or map.texture == null:
 		return
 	if not show_names:
-		draw_rect(Rect2(Vector2.ZERO, size), RegionMap.LAWN.darkened(0.25))
+		draw_rect(Rect2(Vector2.ZERO, size), Paper.SHEET.darkened(0.15))
 	draw_set_transform(size * 0.5, turn, Vector2.ONE * zoom)
 	draw_texture_rect(map.texture, Rect2(map.area.position - center, map.area.size), false)
 	draw_set_transform(Vector2.ZERO)
@@ -54,8 +54,10 @@ func _draw() -> void:
 	for place: Place in session.places:
 		var at := Vector2(place.zone.global_position.x, place.zone.global_position.z)
 		_draw_dot(to_screen(at), HudStyle.WARNING if place == destination else HudStyle.LIGHT, place.get_short_name())
+	for mark: Vector3 in map.marks:
+		_draw_dot(to_screen(Vector2(mark.x, mark.y)), RegionMap.MARK_COLORS[int(mark.z)], RegionMap.MARK_NAMES[int(mark.z)])
 	if map.marker.is_finite():
-		_draw_dot(to_screen(map.marker), HudStyle.INFO, "")
+		_draw_dot(to_screen(map.marker), RegionMap.MARK_COLORS[RegionMap.Mark.GOAL], "")
 	_draw_arrow(session.vehicle, HudStyle.DANGER, 10.0)
 	if session.is_on_foot():
 		_draw_arrow(session.player, HudStyle.LIGHT, 7.0, session.player.get_view_yaw())

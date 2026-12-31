@@ -23,8 +23,43 @@ func test_map_and_marker() -> void:
 	check(screen.view.to_world(Vector2(200.0, 100.0)).distance_to(before) < 0.01, "se acerca a lo señalado")
 	screen.toggle_marker(screen.view.to_screen(spot))
 	check(not map.marker.is_finite(), "y la quita")
+	for kind: RegionMap.Mark in [RegionMap.Mark.MUD, RegionMap.Mark.DANGER]:
+		screen.pen = kind
+		screen.toggle_marker(screen.view.to_screen(Vector2(3.0 + kind * 10.0, -100.0)))
+	check(map.marks.size() == 2 and int(map.marks[1].z) == RegionMap.Mark.DANGER and not map.marker.is_finite(), "varias, cada una de su clase")
+	screen.toggle_marker(screen.view.to_screen(Vector2(13.0, -100.0)))
+	check(map.marks.size() == 1 and int(map.marks[0].z) == RegionMap.Mark.DANGER, "un clic encima la quita")
 	screen.close()
 	check(not tree.paused, "sigue el juego")
+	await _close()
+
+
+## Empieza en blanco, se dibuja por donde se pasa y se guarda con la partida.
+func test_map_is_drawn_while_exploring() -> void:
+	await _open()
+	var map: RegionMap = _session.region_map
+	map.finish()
+	var car: Vector3 = _session.vehicle.global_position
+	check(map.is_seen(Vector2(car.x, car.z)) and not map.is_seen(Vector2(0.0, -150.0)), "solo lo de alrededor")
+	var share: float = map.get_seen_share()
+	check(share > 0.02 and share < 0.2, "al empezar, %.2f" % share)
+	var blank: Color = map._shown.get_pixel(5, 100)
+	check(blank.is_equal_approx(Color8(roundi(Paper.SHEET.r8), roundi(Paper.SHEET.g8), roundi(Paper.SHEET.b8))), "lo demás, papel: %s" % blank)
+	map.reveal(Vector2(0.0, -150.0), 20.0)
+	check(map.is_seen(Vector2(0.0, -150.0)) and map.is_seen(Vector2(17.0, -150.0)) and not map.is_seen(Vector2(0.0, -174.0)), "se apunta un círculo")
+	map.add_mark(Vector2(4.0, -40.0), RegionMap.Mark.MUD)
+	map.marker = Vector2(1.0, -9.0)
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	var before: PackedByteArray = map._shown.get_data()
+	map.restore({"all": true})
+	check(is_equal_approx(map.get_seen_share(), 1.0) and map.marks.is_empty(), "una partida anterior lo tiene entero")
+	check(WorldSnapshot.restore(_session, state).is_empty(), "se recupera")
+	check(map._shown.get_data() == before and map.marks.size() == 1 and map.marker == Vector2(1.0, -9.0), "igual que estaba")
+	check(not RegionMap.is_valid({"seen": PackedByteArray(), "marks": PackedVector3Array([Vector3(0.0, 0.0, 9.0)]), "marker": Vector2.INF}), "una marca desconocida no vale")
+	_session.portfolio.open()
+	_session.portfolio.open_map()
+	check(_session.expedition_map.visible and not _session.portfolio.visible and tree.paused, "se abre desde el portafolios")
+	_session.expedition_map.close()
 	await _close()
 
 

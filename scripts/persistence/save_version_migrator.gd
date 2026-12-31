@@ -7,7 +7,8 @@ extends RefCounted
 ## La 13, las herramientas del jugador, sus huecos y las planchas puestas.
 ## La 14, las averías y los repuestos. La 15, las vallas y señales rotas.
 ## La 16, todo lo que faltaba del GDD: abolladuras, clima, mejoras, reputación y regiones.
-const CURRENT: int = 16
+## La 17, lo explorado del mapa y sus marcas. Antes se veía entero.
+const CURRENT: int = 17
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
 ## Las que tenía todo el mundo antes de que se compraran, en sus huecos.
@@ -54,6 +55,8 @@ static func migrate(state: Dictionary, version: int) -> String:
 		state["roadside"] = {}
 	if version < 16:
 		_add_expansion(state)
+	if version < 17:
+		state["map"] = {"all": true}
 	return ""
 
 

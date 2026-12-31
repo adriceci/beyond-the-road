@@ -20,6 +20,14 @@ func _ready() -> void:
 	visible = false
 	(%Close as Button).pressed.connect(close)
 	(%Close as Button).mouse_entered.connect((%Close as Button).grab_focus)
+	var map := Button.new()
+	map.name = "Map"
+	map.text = "Mapa"
+	map.position = Vector2(214.0, 602.0)
+	map.size = Vector2(170.0, 58.0)
+	map.pressed.connect(open_map)
+	map.mouse_entered.connect(map.grab_focus)
+	%Close.get_parent().add_child(map)
 
 
 func _exit_tree() -> void:
@@ -45,7 +53,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
+	if visible and event.is_action_pressed("map"):
+		open_map()
+		get_viewport().set_input_as_handled()
+	elif visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -61,6 +72,12 @@ func close() -> void:
 	visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## El mapa va doblado en el portafolios.
+func open_map() -> void:
+	close()
+	session.expedition_map.open()
 
 
 func open_sheet(contract: ContractDefinition) -> void:
