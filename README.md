@@ -8,7 +8,8 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
 - [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md) y su [informe](docs/phase-b-report.md)
 - [Fase C del MVP: talar y despejar](docs/mvp-phase-c-clearing.md) y su [informe](docs/phase-c-report.md)
-- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (en desarrollo)
+- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) y su [informe](docs/phase-d-report.md)
+- [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
 - [Audio](docs/audio.md) (diseño aprobado, sin implementar)
@@ -22,7 +23,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 | MVP, fase B | Hierba, bosque y desvíos | Aprobada |
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
-| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: los tres encargos ya se pueden jugar |
+| MVP, fase D | Región con camino, encargos y entregas | Terminada. Falta tu evaluación manual |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
@@ -90,7 +91,7 @@ En modo de observación:
 
 En cualquier modo, F5 guarda la partida sin detener el juego y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba, árboles y el tronco cruzado.
 
-La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado los charcos y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
+La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado, los charcos y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
 
 ## Versión fijada
 

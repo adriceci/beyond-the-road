@@ -1,7 +1,7 @@
 # MVP, fase D — Primera expedición
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada. Etapas D1 a D5 hechas.  
+**Estado:** Aprobada. Etapas D1 a D6 hechas; ver el [informe](phase-d-report.md).  
 **Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
 
 ## 1. Objetivo
