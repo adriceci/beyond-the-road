@@ -198,6 +198,27 @@ func _ready() -> void:
 	terrain.zones.update(true)
 
 
+func _enter_tree() -> void:
+	# Al cerrar la ventana se guarda antes de salir (ver leave).
+	get_tree().auto_accept_quit = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		leave()
+		get_tree().quit()
+
+
+## Se cierra el juego sin pasar por el menú: lo hecho va al guardado automático, y espera a
+## que esté escrito.
+func leave() -> void:
+	if not autosave_enabled or _opening:
+		return
+	autosave()
+	while is_saving():
+		_finish_save()
+
+
 func _process(delta: float) -> void:
 	if is_saving() and not _save_thread.is_alive():
 		_finish_save()
@@ -208,6 +229,7 @@ func _process(delta: float) -> void:
 
 ## No se deja una partida a medio escribir ni un hilo que use nodos ya liberados.
 func _exit_tree() -> void:
+	get_tree().auto_accept_quit = true
 	if is_saving():
 		_save_thread.wait_to_finish()
 		_save_thread = null

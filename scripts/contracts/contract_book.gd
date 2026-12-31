@@ -40,6 +40,10 @@ func is_done(contract: ContractDefinition) -> bool:
 	return _done.has(contract.contract_id)
 
 
+func has_finished_any() -> bool:
+	return not _done.is_empty()
+
+
 func get_level() -> int:
 	return get_level_for(reputation)
 

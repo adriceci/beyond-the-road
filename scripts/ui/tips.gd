@@ -49,12 +49,31 @@ func _get_tips() -> Dictionary[String, Array]:
 	var grips: Array = car.wheels.map(func(wheel: VehicleWheel) -> bool: return wheel.grounded and absf(wheel.slip.y) > 1.5)
 	var stuck: bool = driving and grips.count(true) >= 2 and absf(car.get_forward_speed()) < 1.0
 	var busy: bool = not session.contracts.active.is_empty()
+	# Lo más básico solo se explica hasta terminar el primer encargo.
+	var first: bool = not session.contracts.has_finished_any()
+	var speed: float = absf(car.get_forward_speed())
+	var target: Place = session.get_destination()
+	var arrived: bool = busy and target != null and target.is_in_zone(car.global_position)
 	return {
 		"exit": ["Los encargos están en el tablón de la cabaña. Baja del vehículo y acércate.", ["interact"],
 				driving and not busy and session.places.size() > 0 and session.can_exit_vehicle(), walking or busy],
+		"walk": ["Para andar, estas teclas; el ratón gira la vista. El tablón está junto a la cabaña.",
+				["move_forward", "move_left", "move_back", "move_right", "run"], walking and first and not busy and session.get_near_board() == null,
+				_shown > 4.0 and session.player.velocity.length() > 1.0],
 		"board": ["Mira el tablón y acepta el primer encargo.", ["interact"], walking and session.get_near_board() != null and not busy, busy],
 		"drive": ["Ya tienes encargo. Vuelve al vehículo: la flecha del borde y la brújula dicen por dónde se va.",
 				["interact"], walking and busy, driving],
+		"gas": ["Acelera, frena y gira con estas teclas. El freno fuerte es la última. El ratón gira la cámara.",
+				["move_forward", "move_back", "move_left", "move_right", "brake"], driving and busy and first and speed < 2.0 and not session.is_busy(),
+				speed > 5.0 or walking],
+		"arrive": ["Has llegado. Baja y da parte en el tablón para cobrar.", ["interact"], driving and arrived and first and speed < 1.0,
+				not busy or not arrived],
+		"trunk": ["Un tronco corta el paso. Baja, córtalo con la motosierra y arrastra los trozos fuera del camino.", ["use_tool", "drag_log"],
+				busy and first and _is_trunk_ahead(car), not _is_trunk_ahead(car)],
+		"mud": ["Barro delante. Para antes de entrar y baja a mirarlo: se puede rodear por un desvío, rellenarlo con grava o cruzarlo despacio con la reductora.",
+				["inspect", "traction"], driving and busy and first and speed > 1.0 and _is_mud_ahead(car), false],
+		"paid": ["Con lo ganado se compran herramientas y mejoras en el banco de trabajo de la cabaña. La partida se guarda sola; también puedes guardarla tú.",
+				["quick_save"], not first and not busy, false],
 		"map": ["En el mapa se ven el camino, los desvíos y el barro.", ["map"], driving and busy and absf(car.get_forward_speed()) > 3.0, false],
 		"stuck": ["Patinas. Pon la tracción a las cuatro ruedas o la reductora, y acelera poco. Si no sale, bloquea el diferencial o usa el cabrestante.",
 				["traction", "diff_lock"], stuck, car.drivetrain.drive != Drivetrain.Drive.REAR and absf(car.get_forward_speed()) > 1.5],
@@ -68,6 +87,20 @@ func _get_tips() -> Dictionary[String, Array]:
 		"night": ["Se hace de noche.", ["lights"], driving and session.weather.is_night() and not session.lights.is_on, session.lights.is_on],
 		"rain": ["Llueve: la tierra se ablanda y los charcos crecen. La grava aguanta mejor.", [], session.weather.rain > 0.4, false],
 	}
+
+
+func _is_mud_ahead(car: TestVehicleController) -> bool:
+	for away: float in [6.0, 9.0, 12.0]:
+		var surface: SurfaceSample = session.terrain.service.get_surface_sample(car.global_position - car.global_basis.z * away)
+		if surface != null and surface.support_kpa < RoadCheck.VEHICLE_KPA * 0.6:
+			return true
+	return false
+
+
+func _is_trunk_ahead(car: TestVehicleController) -> bool:
+	var ahead: Vector3 = car.global_position - car.global_basis.z * 5.0
+	var wood: WoodLog = session.terrain.timber.find_nearest(Vector2(ahead.x, ahead.z), 4.0) if session.terrain.timber != null else null
+	return wood != null and wood.mass > LogCarrier.MAX_MASS_KG
 
 
 func _is_on_mud(car: TestVehicleController) -> bool:

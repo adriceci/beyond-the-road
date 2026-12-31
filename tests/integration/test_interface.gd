@@ -128,6 +128,59 @@ func test_keys_and_pad() -> void:
 	AudioSettings.path = "user://settings.cfg"
 
 
+## El primer encargo enseña lo básico, por orden y solo esa vez.
+func test_first_steps_are_guided() -> void:
+	_use_test_settings()
+	await _open(false)
+	var tips: Tips = _session.hud.get_node("%Tips")
+	var wanted: Callable = func(id: String) -> bool:
+		var tip: Array = tips._get_tips()[id]
+		return tip[2] and not tip[3]
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	_session.player.place(Vector3(2.0, 0.6, 14.0), 0.0)
+	await _wait(5)
+	check(wanted.call("walk") and not wanted.call("gas"), "a pie, cómo andar")
+	_session.contracts.accept(_session.contract_list[0])
+	_session.set_mode(SpikeSession.Mode.DRIVING)
+	await _wait(5)
+	check(wanted.call("gas") and not wanted.call("walk"), "al subir, cómo conducir")
+	var road: RegionGenerator = _session.terrain.generator
+	var before: Vector2 = road.get_road_point(-126.0)
+	_session.vehicle.reset_to(Vector3(before.x, road.get_height(before), before.y), 0.0)
+	await _wait(5)
+	check(wanted.call("trunk"), "el tronco")
+	before = road.get_road_point(-166.0)
+	_session.vehicle.reset_to(Vector3(before.x, road.get_height(before), before.y), 0.0)
+	_session.vehicle.linear_velocity = Vector3(0.0, 0.0, -4.0)
+	await _wait(2)
+	check(wanted.call("mud") and not wanted.call("trunk"), "el barro")
+	_session.vehicle.reset_to(_session.find_place("refuge").zone.global_position, 0.0)
+	await _wait(10)
+	check(wanted.call("arrive"), "la llegada")
+	_session.contracts.collect(_session.contract_list[0])
+	check(wanted.call("paid") and not wanted.call("arrive"), "y qué hacer con lo ganado")
+	await _close()
+
+
+## Cerrar la ventana no pierde nada: queda en el guardado automático.
+func test_closing_the_window_saves() -> void:
+	await _open()
+	check(not tree.auto_accept_quit, "la sesión decide cuándo se sale")
+	var slot: String = _session.get_autosave_slot()
+	DirAccess.remove_absolute(_session.saves.get_path(slot))
+	_session.leave()
+	check(not FileAccess.file_exists(_session.saves.get_path(slot)), "las pruebas no guardan solas")
+	_session.autosave_enabled = true
+	_session.contracts.money = 432
+	_session.leave()
+	check(not _session.is_saving() and _session.saves.has_save(slot), "guardado y escrito")
+	_session.autosave_enabled = false
+	_session.contracts.money = 0
+	check(_session.load_game(slot).ok and _session.contracts.money == 432, "se recupera")
+	await _close()
+	check(tree.auto_accept_quit, "sin sesión se cierra como siempre")
+
+
 func test_tips_and_paint() -> void:
 	_use_test_settings()
 	await _open(false)
