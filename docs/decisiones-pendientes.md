@@ -19,7 +19,7 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 13 | ¿Entran combustible, gato y compresor en esta versión? | No. Añaden gestión sin mejorar todavía lo que hace especial al juego, que es el terreno | `nightwork-fase-f` |
 | 14 | Los sonidos están generados por cálculo y no son grabaciones reales, como se aprobó. ¿Valen? | Sí como primera versión, hasta que los escuches. Si alguno no convence (lo más probable es el motor), dime cuál y busco una grabación libre; necesito tu permiso para descargarla | `nightwork-fase-g-sonido` |
 | 15 | La música también es generada: una guitarra sencilla al llegar al refugio y al cobrar. ¿Se queda? | Sí, y si no gusta se quita: son dos líneas en `interface_audio.gd` | `nightwork-fase-g-sonido` |
-| 16 | ¿Las vallas y señales rotas se pueden reparar o cuestan dinero? | No de momento. Quedan rotas para siempre en esa partida: son la huella de cómo conduces. Reparar vallas sería un buen encargo futuro | `nightwork-fase-g-vallas` |
+| 16 | ¿Las vallas y señales rotas se pueden reparar o cuestan dinero? | Se reparan con madera: se arrastra un tronco de 18 kg o más hasta lo roto y se pulsa E. No cuesta dinero | `nightwork-fase-g-vallas` |
 | 17 | El encargo de arreglar el primer barro paga 500 € y pide el 70 % del tramo firme para un vehículo vacío. Son unos 800 kg de grava, dos viajes. ¿Es lo justo? | Sí. Exigirlo para uno cargado pedía más de 1.200 kg y se hacía largo. Las dos cifras se cambian en `resources/contracts/road.tres` | `nightwork-fase-g-vallas` |
 | 18 | ¿Son justos los precios de venta? | Sí para empezar: la mitad del precio por herramientas y repuestos, y 3, 12 y 15 € cada 100 kg de tierra, grava y madera. Un encargo debe pagar siempre más que vender | `nightwork-fase-h` |
 | 19 | ¿Se pueden vender la pala, la motosierra y las manos? | No. Sin ellas una partida podría quedarse sin forma de seguir | `nightwork-fase-h` |
@@ -38,3 +38,11 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 32 | ¿Quedarse sin combustible debe dejarte parado? | Sí, con aviso antes y el rescate de siempre. Es lo contrario de lo decidido en la 13, porque el documento de pendientes lo pedía | `nightwork` |
 | 33 | ¿Un día dura unos 33 minutos? | Sí: 26 de día y 7 de noche | `nightwork` |
 | 34 | ¿Descargo las plantillas de exportación de Godot para generar el `.exe`? | Sí, el 31-12-2026. El paquete completo pesa 1.351 MB; se bajaron solo las de Windows de 64 bits | `nightwork` |
+| 35 | ¿El mapa enseña desde el principio el trazado del camino? | Sí, a trazos: sin él no se sabría ni hacia dónde salir. Las partidas anteriores conservan el mapa entero | `nightwork` |
+| 36 | ¿Se quedan el mapa con M y el minimapa? | Sí. El minimapa enseña lo mismo que el mapa de papel, así que también empieza en blanco, y se puede quitar en Opciones | `nightwork` |
+| 37 | ¿La previsión del tiempo puede fallar? | No. Una previsión que falla convertiría en suerte lo que debe ser una decisión | `nightwork` |
+| 38 | ¿Un camino de troncos vale como arreglo definitivo? | Sí. Cuesta más trabajo que la grava, porque hay que talar, cortar y arrastrar unos 20 trozos para el primer barro | `nightwork` |
+| 39 | Si la furgoneta se atasca, ¿se devuelve lo cobrado o baja la reputación? | No: solo se pierde parte del extra. Si nadie la ayuda en unos minutos, vienen a por ella | `nightwork` |
+| 40 | ¿La furgoneta solo tiene tracción trasera? | Sí. Con las cuatro ruedas pasaba también por el barro sin arreglar y no probaba nada | `nightwork` |
+| 41 | ¿Niveles y pagos de los encargos del refugio (420, 650 y 780 €)? | Sí para empezar. Se cambian en `resources/contracts/refuge_*.tres` | `nightwork` |
+| 42 | ¿La furgoneta necesita un modelo propio? | Más adelante. Ahora es el todoterreno de trabajo pintado de blanco y con cajas | `nightwork` |

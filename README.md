@@ -14,7 +14,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase G del MVP: vallas, señales y arreglo del camino](docs/mvp-phase-g-closing.md)
 - [Informe de cierre del MVP](docs/mvp-report.md)
 - [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
-- [Lo que falta del GDD](docs/gdd-pendientes.md) y [propuestas para continuar](docs/propuestas.md)
+- [Lo que falta del GDD](docs/gdd-pendientes.md) y [propuestas, ya desarrolladas](docs/propuestas.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
 - [Audio](docs/audio.md) y [créditos de los sonidos](docs/audio-credits.md)
@@ -33,7 +33,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
 | MVP, fase G, sonido | Motor, suelo, herramientas, bosque, avisos y volúmenes | Terminada. Falta que la escuches |
 | MVP, fase G, cierre | Vallas y señales que se rompen y encargo de arreglar el camino | Terminada. Falta tu evaluación manual |
-| Después del MVP | Regiones, clima, cinco vehículos y sus mejoras, reputación, mapa y opciones | Desarrollado en `nightwork`. Falta tu evaluación manual |
+| Después del MVP | Regiones, clima, cinco vehículos y sus mejoras, reputación, mapa, opciones, camino de troncos y furgoneta de suministros | Desarrollado en `nightwork`. Falta tu evaluación manual |
 
 Al empezar se elige una partida o se crea una nueva. Con la reputación se abren otras cuatro regiones: se viaja desde el mapa (M), con el vehículo aparcado en la zona de un sitio.
 
@@ -62,7 +62,7 @@ Al conducir:
 | W, S | Acelerar, frenar y marcha atrás |
 | A, D | Girar |
 | Ratón | Girar la cámara (vuelve sola detrás al avanzar) |
-| Esc | Menú de pausa: guardar, cargar, controles y salir |
+| Esc | Menú de pausa: guardar, cargar, controles, opciones y salir |
 | Espacio | Freno |
 | E | Bajar (con el vehículo parado) |
 | R | Pedir un rescate: el vehículo vuelve a la cabaña por 80 € |
@@ -88,6 +88,8 @@ A pie:
 | Manos | Coge una piedra pequeña y la deja donde está el círculo |
 | Cabrestante | Engancha el cable del vehículo al árbol, la roca o el tronco señalado |
 | Planchas | Pone una plancha en el suelo o recoge la señalada |
+| Varilla | Se clava en el suelo y dice si aguanta el vehículo cargado, solo vacío o nada |
+| E, arrastrando un tronco | Repone la valla o la señal rota de al lado. Sobre el barro, asienta el trozo atravesado para hacer un camino de troncos |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también se empuja andando contra él: va hacia donde andas y gira si le das por un extremo |
 | I | Inspeccionar el suelo |

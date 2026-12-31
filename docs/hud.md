@@ -45,7 +45,7 @@ Un cuadro de mandos abajo a la derecha (`scripts/ui/dashboard.gd`). Los estados 
 
 ## Mapa de expedición
 
-Tecla M (`expedition_map.gd`). Enseña la región entera, los sitios y una marca que pone el jugador. A la derecha, el tiempo, el encargo en curso y las demás regiones. Para viajar hay que estar al volante y aparcado en la zona de un sitio; si falta algo, lo dice debajo.
+Tecla M (`expedition_map.gd`). Es de papel: solo se dibuja lo que se ha visto de cerca, y del resto se conoce el camino, a trazos (`region_map.gd`). Debajo se elige qué apuntar: «Ir aquí», que sale en la brújula, o barro, peligro y material. También se abre desde el portafolios. A la derecha, el tiempo, el encargo en curso y las demás regiones. Para viajar hay que estar al volante y aparcado en la zona de un sitio; si falta algo, lo dice debajo.
 
 ## Inspección del suelo
 
@@ -53,7 +53,7 @@ Tecla I, a pie (`ground_panel.gd`): de qué es el suelo señalado, cuánto aguan
 
 ## Consejos
 
-En las primeras partidas sale un consejo cuando hace falta: patinar, suelo blando, poco combustible, de noche (`tips.gd`). Cada uno sale una vez.
+En las primeras partidas sale un consejo cuando hace falta: patinar, suelo blando, poco combustible, de noche (`tips.gd`). Hasta terminar el primer encargo también explican lo básico: andar, conducir, el tronco, el barro y la entrega. Cada uno sale una vez.
 
 ## A pie
 
@@ -72,6 +72,7 @@ Todo va al 80 % del tamaño de los menús (`PLAY_SCALE` en `scripts/ui/hud_style
 - **Arriba a la izquierda**, solo el nombre del destino con su distancia y la tecla que abre el portafolios. Lo que falta por entregar se ve en el portafolios. Si no queda nada pendiente, no se ve.
 - **Marca en el borde** hacia el destino: arriba si está delante, a los lados si está a los lados y abajo si está detrás. Desaparece a menos de 40 m si se tiene a la vista.
 - **Tablón:** una hoja clavada por encargo (`contract_board.gd`). Al elegirla se amplía como lista de comprobación, y al aceptarla se arranca. Sigue abierto para aceptar o entregar varios seguidos. Se abre a pie con la tecla de interactuar y detiene el juego. Si el vehículo está más cerca que el tablón, la tecla sirve para subir.
+- **Previsión del tiempo**, arriba a la derecha del tablón: el cielo de ahora y los dos siguientes, con su hora.
 - **Portafolios** (`portfolio.gd`): se abre y se cierra con Tab, a pie o al volante, y detiene el juego. Enseña las hojas aceptadas; al elegir una, su lista y su progreso. Los puntos de la lista salen de `contract_step.gd`, que mira el estado del juego y no guarda nada.
 - **El dinero** se ve siempre, arriba a la derecha: conduciendo, a pie, en el tablón y en el menú de pausa.
 
@@ -82,6 +83,8 @@ Todo va al 80 % del tamaño de los menús (`PLAY_SCALE` en `scripts/ui/hud_style
 Esc detiene el juego y lo abre. Cargar y salir piden confirmación. F5 y F9 siguen funcionando sin abrirlo.
 
 Guardar no detiene el juego: el aviso sale al terminar, en menos de medio segundo. Cargar una partida y empezar a jugar enseñan una pantalla con el avance.
+
+En **Opciones > Imagen**, «Medir y recomendar» prueba las tres calidades con lo que se ve en ese momento y ofrece la mejor que va a 60 imágenes por segundo (`performance_test.gd`).
 
 ## Pendiente
 
