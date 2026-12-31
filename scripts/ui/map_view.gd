@@ -4,7 +4,13 @@ extends Control
 ## para el mapa grande y para el minimapa.
 
 const PLACE_PX: float = 6.0
+const TREE: Texture2D = preload("res://resources/ui/icons/map_tree.svg")
+const ROCK: Texture2D = preload("res://resources/ui/icons/map_rock.svg")
+## Ancho en metros de un árbol de tamaño 1, y de una roca respecto a su radio.
+const TREE_M: float = 2.1
+const ROCK_SHARE: float = 2.6
 const LABEL_PX: int = 15
+const SHADER: Shader = preload("res://resources/materials/map_paper.gdshader")
 
 @export var map: RegionMap
 
@@ -14,6 +20,30 @@ var zoom: float = 3.0
 ## Radianes que se gira el mapa. En el minimapa, lo que haga falta para mirar hacia arriba.
 var turn: float = 0.0
 var show_names: bool = true
+
+## El terreno, y dentro de él los árboles. Van aparte para no repetir miles de dibujos en cada
+## fotograma: al mover el mapa solo cambia dónde está.
+var _ground := Node2D.new()
+var _woods := Node2D.new()
+var _version: int = -1
+
+
+func _ready() -> void:
+	if not show_names:
+		var paper := ColorRect.new()
+		paper.color = Paper.SHEET.darkened(0.15)
+		paper.show_behind_parent = true
+		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paper.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(paper)
+	_ground.show_behind_parent = true
+	_ground.draw.connect(_draw_ground)
+	add_child(_ground)
+	_ground.material = ShaderMaterial.new()
+	(_ground.material as ShaderMaterial).shader = SHADER
+	_woods.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_woods.draw.connect(_draw_woods)
+	_ground.add_child(_woods)
 
 
 func to_screen(point: Vector2) -> Vector2:
@@ -34,11 +64,11 @@ func fit() -> void:
 func _draw() -> void:
 	if map == null or map.texture == null:
 		return
-	if not show_names:
-		draw_rect(Rect2(Vector2.ZERO, size), Paper.SHEET.darkened(0.15))
-	draw_set_transform(size * 0.5, turn, Vector2.ONE * zoom)
-	draw_texture_rect(map.texture, Rect2(map.area.position - center, map.area.size), false)
-	draw_set_transform(Vector2.ZERO)
+	_ground.transform = Transform2D(turn, Vector2.ONE * zoom, 0.0, to_screen(Vector2.ZERO))
+	if _version != map.version:
+		_version = map.version
+		_ground.queue_redraw()
+		_woods.queue_redraw()
 	var session: SpikeSession = map.session
 	for contract: ContractDefinition in session.contracts.active:
 		if contract.is_road_work() and not session.is_road_ready(contract):
@@ -66,6 +96,27 @@ func _draw() -> void:
 		_draw_arrow(session.player, HudStyle.LIGHT, 7.0, session.player.get_view_yaw())
 
 
+## En metros del mundo.
+func _draw_ground() -> void:
+	if map == null or map.texture == null:
+		return
+	var paint := _ground.material as ShaderMaterial
+	paint.set_shader_parameter("ground", map.texture)
+	paint.set_shader_parameter("paper", map.paper)
+	paint.set_shader_parameter("seen", map.seen_texture)
+	_ground.draw_texture_rect(map.texture, map.area, false)
+
+
+func _draw_woods() -> void:
+	if map == null or map.texture == null:
+		return
+	for obstacle: Obstacle in map.session.terrain.obstacles.obstacles:
+		if obstacle.state == Obstacle.State.INTACT and map.is_seen(obstacle.position):
+			var side: float = TREE_M * obstacle.scale if obstacle.is_tree() else obstacle.radius * ROCK_SHARE
+			_woods.draw_texture_rect(TREE if obstacle.is_tree() else ROCK,
+					Rect2(obstacle.position - Vector2.ONE * side * 0.5, Vector2.ONE * side), false)
+
+
 func _draw_dot(at: Vector2, color: Color, text: String) -> void:
 	if not Rect2(Vector2.ZERO, size).grow(-4.0).has_point(at):
 		return
@@ -74,6 +125,9 @@ func _draw_dot(at: Vector2, color: Color, text: String) -> void:
 	if show_names and not text.is_empty():
 		var font: Font = get_theme_default_font()
 		var from: Vector2 = at + Vector2(PLACE_PX + 6.0, 5.0)
+		var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_PX).x
+		if from.x + wide > size.x - 4.0:
+			from.x = at.x - PLACE_PX - 6.0 - wide
 		draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_PX, 6, HudStyle.DARK)
 		draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_PX, HudStyle.LIGHT)
 
