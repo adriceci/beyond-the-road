@@ -21,6 +21,7 @@ static var observing_actions: Array[PackedStringArray] = [
 ## A esta distancia del tramo por arreglar se ve cuánto falta.
 const WORK_NEAR_M: float = 12.0
 
+var _inspecting: bool = false
 var _message_left: float = 0.0
 var _hint_left: float = HINT_SECONDS
 var _rows: Array[LoadRow] = []
@@ -35,6 +36,7 @@ var _rows: Array[LoadRow] = []
 @onready var _tool_bar: ToolBar = %ToolBar
 @onready var _actions: ActionList = %Actions
 @onready var _drive: Dashboard = %Drive
+@onready var _ground: GroundPanel = %Ground
 @onready var _repair: PanelContainer = %Repair
 @onready var _repair_view: ConditionView = %RepairCondition
 @onready var _ring: WorkRing = %WorkRing
@@ -42,6 +44,9 @@ var _rows: Array[LoadRow] = []
 @onready var _contract: VBoxContainer = %Contract
 @onready var _objective: Label = %Objective
 @onready var _mark: DestinationMark = %DestinationMark
+@onready var _compass: Compass = %Compass
+@onready var _minimap: Minimap = %Minimap
+@onready var _tips: Tips = %Tips
 
 
 func _ready() -> void:
@@ -56,11 +61,18 @@ func _ready() -> void:
 	%PortfolioKey.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
 	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
 	session.ready.connect(_create_rows)
+	session.ready.connect(func() -> void: _minimap.view.map = session.region_map)
+	session.ready.connect(func() -> void: _tips.setup(session))
 
 
 func show_message(text: String) -> void:
 	_message.text = text
 	_message_left = MESSAGE_SECONDS if not text.is_empty() else 0.0
+
+
+## Enseña o esconde los datos del suelo señalado.
+func toggle_ground() -> void:
+	_inspecting = not _inspecting
 
 
 ## El último aviso, aunque ya no se vea.
@@ -78,6 +90,12 @@ func _create_rows() -> void:
 		_load_rows.add_child(row)
 
 
+## Los dibujos de los botones son los de lo que se está usando.
+func _input(event: InputEvent) -> void:
+	if InputSetup.notice(event):
+		_actions.refresh()
+
+
 func _process(delta: float) -> void:
 	var walking: bool = session.mode == SpikeSession.Mode.WALKING
 	var driving: bool = session.mode == SpikeSession.Mode.DRIVING
@@ -88,8 +106,16 @@ func _process(delta: float) -> void:
 	_update_contract(walking or driving)
 	_update_loads(walking, driving)
 	_actions.show_actions(_get_actions())
+	_compass.visible = (walking or driving) and GameSettings.is_on("compass")
+	if _compass.visible:
+		_compass.show_view(session, session.region_map.marker)
+	_minimap.visible = driving and GameSettings.is_on("minimap") and session.region_map.is_complete
+	if _minimap.visible:
+		_minimap.show_around(session.vehicle)
+	_tips.update(delta)
 	_drive.visible = driving
 	if driving:
+		_drive.lights_on = session.lights.is_on
 		_drive.update_from(session.vehicle, delta)
 	# A pie, junto al vehículo, que es donde se repara.
 	_repair.visible = walking and session.is_near_vehicle()
@@ -98,6 +124,9 @@ func _process(delta: float) -> void:
 	_tool.visible = walking
 	_ring.visible = walking
 	_detail.visible = false
+	_ground.visible = walking and _inspecting
+	if _ground.visible:
+		_ground.show_point(session.terrain, session.tools)
 	if walking:
 		_update_tool()
 
@@ -119,7 +148,10 @@ func _update_contract(playing: bool) -> void:
 		var spot: Vector3 = session.get_road_place(work)
 		var away: float = body.global_position.distance_to(spot)
 		# Manda lo que esté más cerca: el tramo o el destino.
-		if away < body.global_position.distance_to(target):
+		if work.is_rescue() and not session.is_car_out(work):
+			target = spot + Vector3.UP
+			_objective.text = "Coche atascado · %s" % _format_distance(body.global_position, spot)
+		elif away < body.global_position.distance_to(target):
 			target = spot
 			_objective.text = "Tramo firme · %d de %d %%" % [roundi(session.get_road_share(work) * 100.0),
 				roundi(work.required_share * 100.0)] if away < WORK_NEAR_M else "Barro · %s" % _format_distance(body.global_position, spot)
@@ -147,6 +179,8 @@ func _update_tool() -> void:
 	var tools: ToolController = session.tools
 	_tool_bar.show_tools(tools)
 	_tool_name.text = tools.current.display_name
+	if tools.is_loosening(tools.current):
+		_tool_name.text = "Pico: aflojar el suelo"
 	if tools.hands.is_holding():
 		_tool_name.text = "Dejar la piedra"
 	elif tools.current.action == ToolDefinition.Action.HANDS and is_instance_valid(tools.aimed_stone):
@@ -241,8 +275,9 @@ func _get_actions() -> Array[PackedStringArray]:
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
 		var fault: int = session.repairs.find_fault()
 		if fault >= 0 and session.can_repair():
-			rows.append(PackedStringArray(["Reparar: %s" % session.vehicle.condition.describe(
-					fault as VehicleCondition.Part).to_lower(), "repair"]))
+			rows.append(PackedStringArray([session.repairs.describe_fault(), "repair"]))
+		if session.vehicle.jack.is_up():
+			rows.append(PackedStringArray(["Bajar el gato", "jack"]))
 		if session.get_near_board() == null and session.get_near_bench() == null:
 			rows.append(PackedStringArray(["Subir", "interact"]))
 	if session.get_near_board() != null:

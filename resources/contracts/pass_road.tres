@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "pass_road"
+title = "Abrir el paso"
+description = "El primer ventisquero corta el camino. Quítalo a paladas o písalo hasta que aguante un vehículo."
+destination = "lookout"
+reward = 1150
+level = 3
+reputation = 4
+reward_upgrade = "tires_snow"
+required_share = 0.75
+road_stretch = Vector2(-47.5, -56.5)

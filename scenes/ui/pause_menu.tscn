@@ -1,6 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/ui/options_panel.gd" id="3_options"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
 
 [node name="PauseMenu" type="CanvasLayer"]
@@ -87,6 +88,12 @@ layout_mode = 2
 text = "Sonido"
 alignment = 0
 
+[node name="ShowOptions" type="Button" parent="Screen/Side/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Opciones"
+alignment = 0
+
 [node name="Quit" type="Button" parent="Screen/Side/Options"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -165,6 +172,16 @@ theme_override_constants/margin_bottom = 20
 [node name="Volumes" type="VBoxContainer" parent="Screen/Sound/Margin"]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="Settings" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_left = 580.0
+offset_top = 90.0
+offset_right = 1200.0
+offset_bottom = 90.0
+script = ExtResource("3_options")
 
 [node name="Confirm" type="PanelContainer" parent="Screen"]
 unique_name_in_owner = true

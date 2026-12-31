@@ -1,6 +1,10 @@
 [gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/condition_view.gd" id="90_condition"]
+[ext_resource type="Script" path="res://scripts/ui/ground_panel.gd" id="91_ground"]
+[ext_resource type="Script" path="res://scripts/ui/compass.gd" id="92_compass"]
+[ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="93_minimap"]
+[ext_resource type="Script" path="res://scripts/ui/tips.gd" id="94_tips"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
 [ext_resource type="Theme" path="res://resources/ui/hud_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/tool_bar.gd" id="3_bar"]
@@ -74,6 +78,31 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("7_mark")
 
+[node name="Compass" type="Control" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -230.0
+offset_top = 22.0
+offset_right = 230.0
+offset_bottom = 72.0
+mouse_filter = 2
+script = ExtResource("92_compass")
+
+[node name="Tips" type="PanelContainer" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_left = 40.0
+offset_top = 122.0
+offset_right = 420.0
+offset_bottom = 122.0
+mouse_filter = 2
+script = ExtResource("94_tips")
+
 [node name="Contract" type="VBoxContainer" parent="Screen"]
 unique_name_in_owner = true
 layout_mode = 1
@@ -110,9 +139,7 @@ grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="Loads" type="PanelContainer" parent="Screen"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(264, 0)
+[node name="Left" type="VBoxContainer" parent="Screen"]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -123,8 +150,23 @@ offset_right = 292.0
 offset_bottom = -28.0
 grow_vertical = 0
 mouse_filter = 2
+theme_override_constants/separation = 12
 
-[node name="LoadRows" type="VBoxContainer" parent="Screen/Loads"]
+[node name="Loads" type="PanelContainer" parent="Screen/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(264, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Minimap" type="PanelContainer" parent="Screen/Left"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+script = ExtResource("93_minimap")
+
+[node name="LoadRows" type="VBoxContainer" parent="Screen/Left/Loads"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
@@ -213,6 +255,15 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 script = ExtResource("4_actions")
 
+[node name="Ground" type="PanelContainer" parent="Screen/Right"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(264, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
+script = ExtResource("91_ground")
+
 [node name="Repair" type="PanelContainer" parent="Screen/Right"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -229,7 +280,7 @@ show_kits = true
 
 [node name="Drive" type="Control" parent="Screen/Right"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(430, 196)
+custom_minimum_size = Vector2(430, 236)
 layout_mode = 2
 size_flags_horizontal = 8
 mouse_filter = 2
@@ -239,7 +290,7 @@ script = ExtResource("9_dashboard")
 layout_mode = 0
 offset_top = 68.0
 offset_right = 332.0
-offset_bottom = 196.0
+offset_bottom = 236.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("DashBox")
 
@@ -247,9 +298,9 @@ theme_override_styles/panel = SubResource("DashBox")
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 4.0
-offset_top = 76.0
+offset_top = 96.0
 offset_right = 80.0
-offset_bottom = 188.0
+offset_bottom = 208.0
 mouse_filter = 2
 script = ExtResource("5_gauge")
 
@@ -268,9 +319,19 @@ script = ExtResource("90_condition")
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 90.0
-offset_top = 146.0
+offset_top = 137.0
 offset_right = 226.0
-offset_bottom = 174.0
+offset_bottom = 165.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="SystemLamps" type="HBoxContainer" parent="Screen/Right/Drive"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 90.0
+offset_top = 183.0
+offset_right = 226.0
+offset_bottom = 218.0
 mouse_filter = 2
 theme_override_constants/separation = 8
 
@@ -278,7 +339,8 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 234.0
+offset_top = 40.0
 offset_right = 430.0
-offset_bottom = 196.0
+offset_bottom = 236.0
 mouse_filter = 2
 script = ExtResource("10_dial")

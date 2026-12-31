@@ -48,6 +48,8 @@ const PARALLEL_CHUNKS: int = 8
 @export var fences: Array[Vector3] = []
 ## Señales: X, Z y hacia dónde apunta cada flecha, en grados. 0 es -Z.
 @export var signs: Array[Vector4] = []
+## Ramas bajas que invaden el camino: Z y lado del que salen, 1 la derecha y -1 la izquierda.
+@export var branches: Array[Vector2] = []
 
 var service: TerrainService
 var deformation: DeformationService
@@ -61,6 +63,12 @@ var stones: Stones
 var planks: Planks
 ## Vallas y señales.
 var roadside: Roadside
+## Vacía los charcos a los que se les cava una salida.
+var drainage: Drainage
+## Coches atascados, por encargo.
+var cars: Dictionary[String, StrandedCar] = {}
+## Qué partes tienen colisión y detalle.
+var zones: ZoneLoader
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -74,9 +82,12 @@ var _chunks: Dictionary[Vector2i, TerrainChunk] = {}
 var _forest: Forest
 var _forest_map: ObstacleMap
 var _generated: Array[TerrainChunkData] = []
-var _grid_mesh: ArrayMesh
+## La malla con todas las muestras y las que se usan de lejos.
+var _grids: Array[ArrayMesh] = []
 var _clutter: MultiMesh
 var _grass: MultiMesh
+## Con la mitad de matas, para lo que no está al lado.
+var _thin_grass: MultiMesh
 ## Trabajo repartido entre los núcleos que aún no ha terminado, o -1.
 var _group: int = -1
 var _dirty_ids: Array[Vector2i] = []
@@ -105,7 +116,7 @@ func _ready() -> void:
 	roadside = Roadside.new()
 	roadside.name = "Roadside"
 	add_child(roadside)
-	roadside.setup(self, fences, signs)
+	roadside.setup(self, fences, signs, branches)
 	refresh()
 
 
@@ -133,10 +144,16 @@ func _start_build() -> void:
 	deformation = DeformationService.new(service)
 	materials = MaterialService.new(service, deformation)
 	press = GroundPress.new(service, deformation)
-	_grid_mesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
+	drainage = Drainage.new(self)
+	_grids.clear()
+	for step: int in [1, 2, 4, 8]:
+		# Los mundos de prueba pueden ser muy pequeños.
+		_grids.append(TerrainMeshBuilder.build_grid(resolution, sample_spacing, step if (resolution - 1) % 8 == 0 else 1))
+	zones = ZoneLoader.new(self)
 	_clutter = TerrainClutter.build(resolution)
 	if grass_per_cell > 0 and generator.grass_cover > 0.0:
 		_grass = TerrainGrass.build(resolution, grass_per_cell)
+		_thin_grass = TerrainGrass.build(resolution, ceili(grass_per_cell * 0.5))
 	_generated.resize(chunk_ids.size())
 	generator.prepare()
 
@@ -153,8 +170,17 @@ func _exit_tree() -> void:
 	finish_work()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	drainage.advance(delta)
 	refresh()
+	if not zones.followed.is_empty():
+		zones.update()
+
+
+func _process(_delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null and not zones.followed.is_empty():
+		zones.update_detail(camera.global_position)
 
 
 ## Lleva los cambios pendientes a la malla, a la colisión y a la hierba.
@@ -209,12 +235,13 @@ func _wake_timber() -> void:
 	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
 	var bridged: bool = planks != null and not planks.planks.is_empty()
 	var fenced: bool = roadside != null and not roadside.pieces.is_empty()
-	if not (loose or bridged or fenced):
+	if not (loose or bridged or fenced or drainage.has_pools()):
 		return
 	for id: Vector2i in _dirty_ids:
 		for region: Rect2i in _dirty_regions[id]:
 			var from: Vector2 = service.grid_to_world(region.position)
 			var area := Rect2(from, Vector2(region.size) * sample_spacing)
+			drainage.wake(area)
 			if loose:
 				timber.wake(area)
 				stones.settle(area)
@@ -229,11 +256,50 @@ func _wake_timber() -> void:
 func replace_chunk(data: TerrainChunkData) -> void:
 	service.add_chunk(data)
 	_chunks[data.chunk_id].replace_data(data)
+	drainage.reset()
 
 
 ## Devuelve null si el chunk no está cargado.
 func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
 	return _chunks.get(chunk_id)
+
+
+## Pone el coche atascado de un encargo. at es X, Z y hacia dónde mira, en grados.
+func add_car(id: String, at: Vector3, distance: float) -> StrandedCar:
+	remove_car(id)
+	var car: StrandedCar = StrandedCar.create(self, at, distance)
+	cars[id] = car
+	add_child(car)
+	return car
+
+
+func remove_car(id: String) -> void:
+	if cars.has(id):
+		cars[id].queue_free()
+		remove_child(cars[id])
+		cars.erase(id)
+
+
+## Apoyado en el suelo y algo hundido.
+func get_car_place(at: Vector3) -> Transform3D:
+	var turn := Basis(Vector3.UP, deg_to_rad(at.z))
+	var place := Vector3(at.x, 0.0, at.y)
+	var front: Vector3 = place - turn.z * 1.1
+	var back: Vector3 = place + turn.z * 1.1
+	var left: Vector3 = place - turn.x * 0.62
+	var right: Vector3 = place + turn.x * 0.62
+	for point: Vector3 in [front, back, left, right]:
+		if service.get_surface_sample(point) == null:
+			return Transform3D(turn, place)
+	front.y = _get_height(front.x, front.z)
+	back.y = _get_height(back.x, back.z)
+	left.y = _get_height(left.x, left.z)
+	right.y = _get_height(right.x, right.z)
+	place.y = (front.y + back.y) * 0.5
+	var ahead: Vector3 = front.direction_to(back)
+	var side: Vector3 = left.direction_to(right)
+	var up: Vector3 = ahead.cross(side).normalized()
+	return Transform3D(Basis(up.cross(ahead).normalized(), up, ahead), place + up * 0.02)
 
 
 ## Pone los árboles y las rocas de un mapa.
@@ -415,5 +481,6 @@ func _load_chunk(data: TerrainChunkData) -> void:
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, _grid_mesh, _clutter, _grass, palette)
+	chunk.setup(data, _grids, _clutter, _grass, palette, generator.grass_tint)
+	chunk.thin_grass = _thin_grass
 	_chunks[id] = chunk

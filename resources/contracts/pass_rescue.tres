@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "pass_rescue"
+title = "La quitanieves"
+description = "La máquina que abría el paso se ha quedado en el segundo ventisquero. Sácala y avisa en el refugio del paso."
+destination = "refuge"
+reward = 1100
+level = 3
+reputation = 4
+stranded_at = Vector3(-10.0623, -161, -20)
+pull_out_m = "8.0"

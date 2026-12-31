@@ -27,9 +27,15 @@ Esta tabla la escribe el mismo programa. **Si añades un sonido de otra proceden
 | `ground_roll_mud` | Rodar por barro |
 | `ground_roll_gravel` | Rodar por grava |
 | `ground_roll_rock` | Rodar por roca |
+| `ground_roll_snow` | Rodar por nieve |
+| `ground_roll_sand` | Rodar por arena |
+| `ground_roll_asphalt` | Rodar por asfalto |
 | `ground_slip_earth` | Patinar en tierra |
 | `ground_slip_mud` | Patinar en barro |
 | `ground_slip_gravel` | Patinar en grava |
+| `ground_slip_snow` | Patinar en nieve |
+| `ground_slip_sand` | Patinar en arena |
+| `ground_slip_asphalt` | Chirriar en asfalto |
 | `ground_water` | Rodar por un charco |
 | `ground_sink_01 a ground_sink_03` | La rueda se hunde |
 | `ground_pebble_01 a ground_pebble_04` | Piedra contra los bajos |
@@ -38,10 +44,16 @@ Esta tabla la escribe el mismo programa. **Si añades un sonido de otra proceden
 | `player_step_mud_01 a player_step_mud_05` | Paso en barro |
 | `player_step_gravel_01 a player_step_gravel_05` | Paso en grava |
 | `player_step_rock_01 a player_step_rock_05` | Paso en roca |
+| `player_step_snow_01 a player_step_snow_05` | Paso en nieve |
+| `player_step_sand_01 a player_step_sand_05` | Paso en arena |
 | `player_step_water_01 a player_step_water_03` | Paso en un charco |
 | `player_drag` | Arrastrar un tronco |
 | `player_repair` | Reparar con llave de carraca |
 | `tool_dig_earth_01 a tool_dig_earth_04` | Clavar la pala en tierra |
+| `tool_dig_snow_01 a tool_dig_snow_04` | Clavar la pala en nieve |
+| `tool_dig_sand_01 a tool_dig_sand_04` | Clavar la pala en arena |
+| `tool_drop_snow_01 a tool_drop_snow_03` | Soltar nieve |
+| `tool_drop_sand_01 a tool_drop_sand_03` | Soltar arena |
 | `tool_dig_mud_01 a tool_dig_mud_04` | Clavar la pala en barro |
 | `tool_dig_gravel_01 a tool_dig_gravel_04` | Clavar la pala en grava |
 | `tool_drop_earth_01 a tool_drop_earth_03` | Echar tierra |
@@ -70,6 +82,8 @@ Esta tabla la escribe el mismo programa. **Si añades un sonido de otra proceden
 | `ambience_bird_01 a ambience_bird_08` | Pájaro entre los árboles |
 | `ambience_forest` | Fondo de bosque |
 | `ambience_wind` | Viento |
+| `ambience_rain` | Lluvia sobre el bosque |
+| `ambience_thunder_01 a ambience_thunder_02` | Trueno lejano |
 | `ambience_creak_01 a ambience_creak_03` | Un árbol cruje con el viento |
 | `ui_select_01 a ui_select_03` | Cambiar de herramienta |
 | `ui_denied` | No se puede |

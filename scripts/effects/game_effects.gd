@@ -7,7 +7,7 @@ extends Node3D
 const BURST_COPIES: int = 2
 const BURST_KINDS: Array[ParticleKind.Kind] = [ParticleKind.Kind.EARTH, ParticleKind.Kind.MUD,
 	ParticleKind.Kind.GRAVEL, ParticleKind.Kind.WOOD, ParticleKind.Kind.ROCK, ParticleKind.Kind.LEAVES,
-	ParticleKind.Kind.DUST]
+	ParticleKind.Kind.DUST, ParticleKind.Kind.SNOW, ParticleKind.Kind.SAND]
 ## Tras empezar un golpe de herramienta, parte de él en la que toca el suelo.
 const HIT_SHARE: float = 0.5
 const LOG_SPEED: float = 0.4
@@ -121,6 +121,8 @@ func _hit(tool: ToolDefinition, at: Vector3) -> void:
 	var back: Vector3 = _get_way_back(at)
 	var surface: SurfaceSample = _session.terrain.service.get_surface_sample(at)
 	match tool.action:
+		ToolDefinition.Action.BREAK when not _session.tools.is_working_on_object():
+			_throw_ground(surface, at, back + Vector3.UP * 1.4, 2.2, 0.6)
 		ToolDefinition.Action.BREAK:
 			burst(ParticleKind.Kind.ROCK, at, back + Vector3.UP, 4.2, 0.6)
 			burst(ParticleKind.Kind.DUST, at, back + Vector3.UP, 0.8, 0.4)
@@ -158,7 +160,7 @@ func _throw_material(material: MaterialDefinition, moisture: float, at: Vector3,
 
 
 func _raise_dust(surface: SurfaceSample, at: Vector3, speed: float, share: float) -> void:
-	if surface != null and surface.water_depth <= 0.01 and surface.moisture < 0.4:
+	if surface != null and surface.water_depth <= 0.01 and surface.moisture < 0.4 and not surface.material.is_snow:
 		burst(ParticleKind.Kind.DUST, at + Vector3.UP * 0.1, Vector3.UP, speed, share)
 
 
@@ -171,7 +173,7 @@ func _on_use_advanced(result: MutationResult) -> void:
 
 func _on_cargo_dumped(material_id: int) -> void:
 	var vehicle: TestVehicleController = _session.vehicle
-	var at: Vector3 = vehicle.global_position + vehicle.global_basis.z * SpikeSession.DUMP_DISTANCE_M + Vector3.UP * 0.3
+	var at: Vector3 = vehicle.global_position + vehicle.global_basis.z * _session.get_dump_distance() + Vector3.UP * 0.3
 	_throw_material(_session.terrain.palette.find(material_id), 0.2, at, vehicle.global_basis.z + Vector3.UP, 2.4, 1.0)
 	burst(ParticleKind.Kind.DUST, at, Vector3.UP, 1.4)
 

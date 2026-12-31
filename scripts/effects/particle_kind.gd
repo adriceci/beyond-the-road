@@ -2,7 +2,7 @@ class_name ParticleKind
 extends RefCounted
 ## Las clases de partículas del juego y cómo se crea un emisor de cada una.
 
-enum Kind { EARTH, MUD, GRAVEL, WATER, WOOD, SAWDUST, ROCK, LEAVES, DUST }
+enum Kind { EARTH, MUD, GRAVEL, WATER, WOOD, SAWDUST, ROCK, LEAVES, DUST, SNOW, SAND }
 
 ## Tamaño, cuántas como mucho, cuánto duran, caída y apertura en grados.
 const SETUPS: Dictionary[int, Array] = {
@@ -15,6 +15,8 @@ const SETUPS: Dictionary[int, Array] = {
 	Kind.ROCK: [Vector3(0.07, 0.05, 0.06), 20, 0.8, 9.8, 48.0],
 	Kind.LEAVES: [Vector3(0.09, 0.004, 0.045), 26, 2.4, 1.4, 75.0],
 	Kind.DUST: [Vector3(0.7, 0.7, 0.7), 9, 1.3, -0.15, 55.0],
+	Kind.SNOW: [Vector3(0.06, 0.05, 0.06), 56, 1.0, 5.5, 26.0],
+	Kind.SAND: [Vector3(0.026, 0.02, 0.026), 60, 0.75, 9.8, 22.0],
 }
 const COLORS: Dictionary[int, Color] = {
 	Kind.EARTH: Color(0.5, 0.36, 0.23),
@@ -26,6 +28,8 @@ const COLORS: Dictionary[int, Color] = {
 	Kind.ROCK: Color(0.52, 0.48, 0.43),
 	Kind.LEAVES: Color(0.2, 0.33, 0.16),
 	Kind.DUST: Color(0.64, 0.54, 0.42, 0.45),
+	Kind.SNOW: Color(0.9, 0.93, 0.97),
+	Kind.SAND: Color(0.82, 0.7, 0.5),
 }
 ## Hasta dónde pueden llegar respecto al emisor. Fuera de cámara no se dibujan.
 const REACH := AABB(Vector3(-7.0, -2.0, -7.0), Vector3(14.0, 9.0, 14.0))

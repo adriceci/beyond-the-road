@@ -91,7 +91,7 @@ func test_ground_lamps() -> void:
 	check(dashboard.get_lamp(Dashboard.Lamp.BRAKE).is_lit(), "parado, freno puesto")
 	check(not dashboard.get_lamp(Dashboard.Lamp.SLIP).is_lit(), "parado no patina")
 	Input.action_press("move_forward")
-	await _wait(60)
+	await _wait(40)
 	check(not dashboard.get_lamp(Dashboard.Lamp.BRAKE).is_lit(), "en marcha se quita")
 	check(dashboard.dial.speed_kmh > 1.0 and dashboard.dial.gear == "1", "%.1f km/h en %s" % [dashboard.dial.speed_kmh, dashboard.dial.gear])
 	Input.action_release("move_forward")
@@ -123,7 +123,7 @@ func test_every_control_is_listed() -> void:
 			check(line.get_child_count() >= 2, "%s: fila con texto y tecla" % path)
 			if line.get_child_count() > 0:
 				listed.append((line.get_child(0) as Label).text)
-	check(listed.size() == 21, "%d controles" % listed.size())
+	check(listed.size() == 29, "%d controles" % listed.size())
 	check(listed.has("Arrastrar tronco") and listed.has("Freno"), "controles: %s" % listed)
 	_session.set_mode(SpikeSession.Mode.OBSERVING)
 	await _wait(2)

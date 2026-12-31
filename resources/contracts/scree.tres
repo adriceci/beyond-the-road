@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "scree"
+title = "Quitar el derrumbe"
+description = "El derrumbe sigue bajando. Trae a la cabaña 600 kg de su grava; la de otro sitio no sirve. Lo que cobres por ella va aparte."
+destination = "cabin"
+reward = 420
+level = 1
+reputation = 2
+required_kg = 600
+material_id = 2
+origin = "el derrumbe"

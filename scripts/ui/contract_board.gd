@@ -14,12 +14,15 @@ const LAYOUT_FRAMES: int = 3
 const TEAR_SECONDS: float = 0.42
 const SHEET_TOP: float = 128.0
 const MAX_SPACING: float = 380.0
+## Las que caben sin taparse.
+const SHEETS_PER_PAGE: int = 4
 ## Cada hoja cuelga un poco torcida, siempre igual.
 const TILTS: Array[float] = [-0.045, 0.03, -0.02, 0.05]
 
 ## Hoja ampliada, o null.
 var opened: ContractDefinition
 
+var _page: int = 0
 var _place: Place
 var _session: SpikeSession
 ## Una hoja se está arrancando: hasta que acabe no se atiende nada más.
@@ -49,6 +52,7 @@ func open(place: Place, session: SpikeSession) -> void:
 	_session = session
 	_title.text = "Contratos %s" % place.get_name_with_of() if place.gives_contracts \
 			else "Entregas en %s" % place.display_name
+	_page = 0
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -113,8 +117,10 @@ func _show_board(notice: String) -> void:
 	_detail.visible = false
 	HudStyle.clear(_sheets)
 	HudStyle.clear(_answers)
-	var list: Array[ContractDefinition] = _session.contracts.contracts if _place.gives_contracts \
-			else _session.get_active_for(_place)
+	var whole: Array[ContractDefinition] = _get_list()
+	var pages: int = maxi(ceili(whole.size() / float(SHEETS_PER_PAGE)), 1)
+	_page = _page % pages
+	var list: Array[ContractDefinition] = whole.slice(_page * SHEETS_PER_PAGE, (_page + 1) * SHEETS_PER_PAGE)
 	if notice.is_empty():
 		notice = _get_hint(list)
 	_notice.text = notice
@@ -122,6 +128,10 @@ func _show_board(notice: String) -> void:
 		_pin(list[i], i, list.size())
 	if not _place.gives_contracts:
 		_add_complete_all()
+	if pages > 1:
+		_add_answer("Más hojas (%d de %d)" % [_page + 1, pages], func() -> void:
+			_page += 1
+			_show_board.call_deferred(""))
 	_add_answer("Cerrar", close)
 	for item: Node in _sheets.get_children() + _answers.get_children():
 		if item is Button:
@@ -129,9 +139,29 @@ func _show_board(notice: String) -> void:
 			break
 
 
+## Si no caben todas, lo hecho deja sitio a lo nuevo.
+func _get_list() -> Array[ContractDefinition]:
+	if not _place.gives_contracts:
+		return _session.get_active_for(_place)
+	var book: ContractBook = _session.contracts
+	var list: Array[ContractDefinition] = book.get_offered()
+	if list.size() <= SHEETS_PER_PAGE:
+		return list
+	return list.filter(func(contract: ContractDefinition) -> bool:
+		return book.get_state(contract) == ContractBook.State.OPEN or _ends_here(contract))
+
+
+## Está en curso y se entrega en este mismo sitio.
+func _ends_here(contract: ContractDefinition) -> bool:
+	return _session.contracts.active.has(contract) and contract.destination == _place.place_id
+
+
 func _get_hint(list: Array[ContractDefinition]) -> String:
 	if _place.gives_contracts:
-		return "Elige una hoja para verla de cerca."
+		var book: ContractBook = _session.contracts
+		var missing: int = book.get_missing_reputation()
+		return "%s · Reputación %d%s" % [ContractBook.LEVEL_NAMES[book.get_level()], book.reputation,
+				". Con %d más llegarán otros encargos" % missing if missing > 0 else ""]
 	if list.is_empty():
 		return "No llevas ningún contrato para este sitio. Se aceptan en la cabaña."
 	if not _place.is_in_zone(_session.vehicle.global_position):
@@ -142,7 +172,7 @@ func _get_hint(list: Array[ContractDefinition]) -> String:
 ## De las hojas que ya se han arrancado solo queda la tira de arriba.
 func _pin(contract: ContractDefinition, index: int, count: int) -> void:
 	var item: Control
-	if _place.gives_contracts and _session.contracts.get_state(contract) != ContractBook.State.OPEN:
+	if _place.gives_contracts and _session.contracts.get_state(contract) != ContractBook.State.OPEN and not _ends_here(contract):
 		item = TornScrap.new()
 	else:
 		var sheet: OrderSheet = OrderSheet.create_pinned(contract)
@@ -181,7 +211,7 @@ func _add_answer(text: String, action: Callable) -> void:
 
 func _fill_detail() -> void:
 	_detail.fill(opened, _session)
-	if _place.gives_contracts:
+	if _place.gives_contracts and not _session.contracts.active.has(opened):
 		var problem: String = _session.get_accept_problem(opened)
 		if problem.is_empty():
 			_detail.add_action("Aceptar", _accept)
@@ -202,6 +232,8 @@ func _add_delivery(carried: float) -> void:
 	var collect: Callable = _deliver.bind(collect_requested)
 	if not _session.is_road_ready(opened):
 		_detail.add_text("El tramo todavía no aguanta un vehículo.")
+	elif not _session.is_car_out(opened):
+		_detail.add_text("El coche sigue atascado.")
 	elif opened.required_kg <= 0.0:
 		_detail.add_action("Terminar y cobrar %d €" % opened.reward, collect)
 	elif book.get_missing(opened) - carried <= ContractBook.MIN_MISSING_KG:
@@ -212,7 +244,7 @@ func _add_delivery(carried: float) -> void:
 	elif book.get_delivered(opened) > 0.0:
 		_detail.add_action("Cobrar ya %d €" % book.get_payment(opened), collect)
 	else:
-		_detail.add_text("El vehículo no trae nada para este contrato.")
+		_detail.add_text("No hay troncos en la zona marcada." if opened.wood else "El vehículo no trae nada para este contrato.")
 
 
 func _accept() -> void:

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "pass_wood"
+title = "Leña para el puesto"
+description = "En el puesto de nieve ya queman las sillas. Deja 450 kg de troncos en su zona marcada."
+destination = "lookout"
+reward = 840
+repeatable = true
+level = 3
+reputation = 2
+required_kg = "450.0"
+wood = true

@@ -14,6 +14,7 @@ uniform ivec2 grid_origin;
 uniform vec2 height_range = vec2(0.1, 0.24);
 uniform vec3 dark_color : source_color = vec3(0.27, 0.36, 0.17);
 uniform vec3 light_color : source_color = vec3(0.5, 0.52, 0.27);
+uniform vec3 grass_tint : source_color = vec3(1.0);
 uniform float fade_start = 20.0;
 uniform float fade_end = 30.0;
 
@@ -79,8 +80,12 @@ void vertex() {
 	tint = mix(dark_color, light_color, shade * 0.7 + 0.3 * (1.0 - amount));
 }
 
+global uniform float weather_snow;
+global uniform float weather_rain;
+
 void fragment() {
-	ALBEDO = tint * mix(0.5, 1.15, tip);
+	ALBEDO = mix(tint * grass_tint * mix(0.5, 1.15, tip) * mix(1.0, 0.85, weather_rain), vec3(0.72, 0.75, 0.79),
+			smoothstep(0.1, 0.9, weather_snow) * mix(0.55, 0.95, tip));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 	// Se ilumina como el suelo, para que no parpadee según el giro de cada mata.

@@ -1,4 +1,5 @@
-"""Compacto 4x4 con caja de carga. Respeta las medidas de scenes/vehicle/test_vehicle.tscn:
+"""Compacto 4x4 con caja de carga y los vehículos grandes, que salen de estirarlo: la cabina no
+cambia, para que valgan las mismas animaciones. El compacto respeta las medidas de scenes/vehicle/test_vehicle.tscn:
 origen del chasis, anclajes, tamaño de las ruedas y hueco de la carga. En reposo el suelo
 queda a z = -0,52."""
 import math
@@ -23,20 +24,69 @@ TAILGATE_HINGE = (0, -1.52, 0.32)
 DOOR_HANDLE = Vector((-0.665, -0.21, 0.57))
 
 
-def build():
+# Lo que cambia de un vehículo a otro. front y rear alargan el morro y la caja; side saca las
+# aletas. Los mismos números están en resources/vehicles/*.tres, para las colisiones y las ruedas.
+SPECS = {
+    "compact_4x4": dict(front=1.0, rear=1.0, side=1.0, track=0.70, height=0.05, radius=0.36, tire=0.25),
+    "utility_4x4": dict(front=1.05, rear=1.25, side=1.18, track=0.74, height=0.03, radius=0.39, tire=0.27),
+    "offroad_truck": dict(front=1.15, rear=1.60, side=1.53, track=0.80, height=-0.02, radius=0.44, tire=0.31),
+    "expedition_4x4": dict(front=1.12, rear=1.45, side=1.42, track=0.78, height=-0.01, radius=0.43, tire=0.30),
+    "heavy_recovery": dict(front=1.25, rear=1.75, side=1.85, track=0.86, height=-0.06, radius=0.50, tire=0.36),
+}
+FRONT_FROM, REAR_FROM, SIDE_FROM = 0.70, -0.52, 0.60
+spec = SPECS["compact_4x4"]
+
+
+def stretch(point, sides=True):
+    x, y, z = point
+    if y > FRONT_FROM:
+        y = FRONT_FROM + (y - FRONT_FROM) * spec["front"]
+    elif y < REAR_FROM:
+        y = REAR_FROM + (y - REAR_FROM) * spec["rear"]
+    if sides and abs(x) > SIDE_FROM:
+        x = math.copysign(SIDE_FROM + (abs(x) - SIDE_FROM) * spec["side"], x)
+    return Vector((x, y, z))
+
+
+def _stretched(kit, sides=True):
+    kit.verts = [stretch(p, sides) for p in kit.verts]
+    return kit
+
+
+def _add(kit, other):
+    start = len(kit.verts)
+    kit.verts += other.verts
+    kit.weights += other.weights
+    kit.faces += [[start + i for i in face] for face in other.faces]
+    kit.mats += other.mats
+    return kit
+
+
+def build(name="compact_4x4"):
+    """El nodo raíz se llama igual en todos: el juego y las animaciones buscan sus piezas por él."""
+    global spec
+    spec = SPECS[name]
     root = empty("Compact4x4")
-    _body().build("Chassis", parent=root)
-    _glass().build("Glass", parent=root)
+    body = _stretched(_body())
+    if name in EXTRAS:
+        _add(body, EXTRAS[name]())
+    body.build("Chassis", parent=root)
+    _stretched(_glass(), False).build("Glass", parent=root)
     _gear().build("RoofGear", parent=root)
+    _stretched(_snorkel(), False).build("Snorkel", parent=root)
+    _stretched(_bull_bar(), False).build("BullBar", parent=root)
+    _stretched(_skid_plates(), False).build("SkidPlates", parent=root)
+    _stretched(_containers(), False).build("Containers", parent=root)
     for side, s in (("Left", -1), ("Right", 1)):
         hinge = (s * DOOR_HINGE[0], *DOOR_HINGE[1:])
         door = _door(s).build("Door" + side, hinge, root)
         _door_glass(s).build("DoorGlass" + side, hinge, door)
-    _tailgate().build("Tailgate", TAILGATE_HINGE, root)
+    _stretched(_tailgate()).build("Tailgate", tuple(stretch(TAILGATE_HINGE)), root)
     _steering().build("SteeringWheel", WHEEL_CENTER, root)
     wheels = empty("Wheels", parent=root)
     mesh = None
-    for name, anchor in ANCHORS.items():
+    for name, stock in ANCHORS.items():
+        anchor = (math.copysign(spec["track"], stock[0]), stretch(stock)[1], spec["height"])
         hub = empty(name, anchor, wheels)
         visual = empty(name + "Visual", (anchor[0], anchor[1], anchor[2] - TRAVEL + REST), hub)
         wheel = _wheel().build(name + "Mesh", (0, 0, 0))
@@ -52,7 +102,7 @@ def build():
                         "TailgateMark": (0.0, -2.12, GROUND), "BedSideMark": (-1.10, -1.0, GROUND),
                         "HeadlightLeft": (-0.43, 1.49, 0.50), "HeadlightRight": (0.43, 1.49, 0.50),
                         "Exhaust": (0.45, -1.50, -0.02), "TowFront": (0, 1.58, 0.08), "TowRear": (0, -1.56, 0.08)}.items():
-        empty(name, point, marks)
+        empty(name, stretch(point, False), marks)
     return root
 
 
@@ -142,9 +192,45 @@ def _body():
     k.box((0, -0.505, 0.46), (1.08, 0.04, 0.34), "Paint", bevel=0.01)
     # Tubo de protección detrás de la cabina.
     k.tube([(-0.51, -0.56, 0.62), (-0.49, -0.55, 1.16), (0.49, -0.55, 1.16), (0.51, -0.56, 0.62)], 0.025, "Trim", 7)
-    # Toma de aire elevada.
+    return k
+
+
+def _snorkel():
+    """Mejora: toma de aire elevada."""
+    k = MeshKit()
     k.tube([(0.605, 0.80, 0.60), (0.625, 0.70, 0.70), (0.565, 0.47, 1.22), (0.565, 0.47, 1.30)], 0.026, "Trim", 7)
     k.box((0.565, 0.485, 1.33), (0.07, 0.09, 0.08), "Trim", bevel=0.012)
+    return k
+
+
+def _bull_bar():
+    """Mejora: defensa de tubo delante de la parrilla, sin tapar los faros."""
+    k = MeshKit()
+    k.box((0, 1.575, 0.16), (1.26, 0.10, 0.17), "SteelDark", bevel=0.02)
+    for s in (-1, 1):
+        k.tube([(s * 0.30, 1.60, 0.20), (s * 0.30, 1.64, 0.46), (s * 0.26, 1.61, 0.66)], 0.024, "SteelDark", 7)
+        k.box((s * 0.52, 1.61, 0.17), (0.12, 0.04, 0.07), "PaintLight", bevel=0.008)
+    k.rod((-0.26, 1.61, 0.66), (0.26, 1.61, 0.66), 0.024, "SteelDark", sides=7)
+    k.rod((-0.30, 1.64, 0.44), (0.30, 1.64, 0.44), 0.020, "SteelDark", sides=7)
+    return k
+
+
+def _skid_plates():
+    """Mejora: chapas bajo el motor y la transmisión."""
+    k = MeshKit()
+    k.prism([(1.50, 0.10), (1.44, 0.02), (0.75, -0.19), (0.70, -0.17), (1.42, 0.06)], -0.30, 0.30, "Steel", bevel=0.006)
+    k.box((0, 0.05, -0.195), (0.60, 1.20, 0.018), "Steel", bevel=0.004)
+    return k
+
+
+def _containers():
+    """Mejora: cajones a los lados de la caja, por encima de los costados."""
+    k = MeshKit()
+    for s in (-1, 1):
+        k.box((s * 0.44, -1.0, 0.73), (0.24, 0.94, 0.20), "SteelDark", bevel=0.015)
+        k.box((s * 0.44, -1.0, 0.838), (0.25, 0.95, 0.022), "PaintLight", bevel=0.006)
+        for y in (-1.22, -0.78):
+            k.box((s * 0.565, y, 0.75), (0.014, 0.07, 0.05), "ToolOrange", bevel=0.004)
     return k
 
 
@@ -244,4 +330,112 @@ def _wheel():
         k.box(rot @ Vector((w - 0.035, 0, 0.125)), (0.03, 0.075, 0.17), "PaintLight", bevel=0.008, rot=rot)
     k.rod((w - 0.06, 0, 0), (w + 0.012, 0, 0), 0.058, "SteelDark", 0.045, 10)
     k.loft([ring(-w + 0.02, 0.225), ring(-w + 0.05, 0.20)], "SteelDark", 12)
+    wide, tall = spec["tire"] / TIRE_WIDTH, spec["radius"] / WHEEL_RADIUS
+    k.verts = [Vector((p.x * wide, p.y * tall, p.z * tall)) for p in k.verts]
     return k
+
+
+def _rear(y):
+    return stretch((0, y, 0))[1]
+
+
+def _lamps(k, y, z, count):
+    """Barra de focos sobre el parabrisas."""
+    k.rod((-0.46, y, z - 0.07), (0.46, y, z - 0.07), 0.018, "Trim", sides=6)
+    for i in range(count):
+        x = -0.36 + 0.72 * i / (count - 1)
+        k.rod((x, y - 0.03, z), (x, y + 0.035, z), 0.062, "Trim", sides=10)
+        k.rod((x, y + 0.03, z), (x, y + 0.045, z), 0.050, "Headlight", 0.044, 10)
+
+
+def _utility_extras():
+    """Barandillas en la caja y arco para cosas largas."""
+    k = MeshKit()
+    end = _rear(-1.46)
+    for s in (-1, 1):
+        k.tube([(s * 0.53, -0.62, 0.65), (s * 0.53, -0.66, 0.80), (s * 0.53, end + 0.04, 0.80), (s * 0.53, end, 0.65)], 0.018, "Trim", 6)
+        k.rod((s * 0.53, _rear(-1.0), 0.65), (s * 0.53, _rear(-1.0), 0.80), 0.014, "Trim", sides=6)
+        k.box((s * 0.45, -0.62, 1.08), (0.10, 0.10, 0.09), "Headlight", bevel=0.012)
+    return k
+
+
+def _truck_extras():
+    """Cartolas altas de madera y focos."""
+    k = MeshKit()
+    front, end = -0.56, _rear(-1.50)
+    middle, length = (front + end) / 2, front - end
+    for s in (-1, 1):
+        for i in range(3):
+            y = front - 0.05 - (length - 0.10) * i / 2
+            k.box((s * 0.545, y, 0.80), (0.035, 0.055, 0.42), "SteelDark")
+        for z in (0.73, 0.85, 0.97):
+            k.box((s * 0.518, middle, z), (0.024, length, 0.095), "Wood", bevel=0.005)
+    for z in (0.73, 0.85, 0.97):
+        k.box((0, front + 0.01, z), (1.04, 0.024, 0.095), "Wood", bevel=0.005)
+    _lamps(k, 0.36, 1.35, 4)
+    # Escape alto.
+    k.tube([(0.66, -0.56, 0.10), (0.66, -0.56, 1.20), (0.66, -0.62, 1.32)], 0.032, "Steel", 8)
+    return k
+
+
+def _expedition_extras():
+    """Caja cerrada, con ventanas, escalera y bidones. Por detrás se carga."""
+    k = MeshKit()
+    front, end = -0.54, _rear(-1.50)
+    middle, length = (front + end) / 2, front - end
+    for s in (-1, 1):
+        k.box((s * 0.545, middle, 0.73), (0.045, length, 0.16), "PaintLight", bevel=0.01)
+        k.box((s * 0.545, middle, 1.23), (0.045, length, 0.18), "PaintLight", bevel=0.01)
+        for y in (front - 0.11, middle, end + 0.11):
+            k.box((s * 0.545, y, 0.98), (0.045, 0.22 if y != middle else 0.12, 0.34), "PaintLight")
+        k.box((s * 0.540, middle, 0.98), (0.020, length - 0.40, 0.34), "Glass")
+        k.box((s * 0.500, end + 0.02, 0.98), (0.10, 0.04, 0.66), "PaintLight", bevel=0.01)
+    k.box((0, front + 0.01, 0.98), (1.10, 0.035, 0.66), "PaintLight", bevel=0.01)
+    k.box((0, middle, 1.335), (1.14, length + 0.04, 0.045), "Paint", bevel=0.015)
+    k.rod((-0.48, end - 0.01, 1.27), (0.48, end - 0.01, 1.27), 0.045, "Canvas", sides=9)
+    # Baca con la rueda de repuesto y un bidón.
+    k.ring((0, middle - 0.18, 1.45), Z, 0.27, 0.085, "Rubber", 18, 8)
+    k.rod((0, middle - 0.18, 1.39), (0, middle - 0.18, 1.48), 0.19, "PaintLight", sides=14)
+    k.box((-0.34, front - 0.20, 1.47), (0.16, 0.30, 0.24), "ToolOrange", bevel=0.02)
+    k.box((0.22, front - 0.20, 1.45), (0.56, 0.32, 0.18), "Canvas", bevel=0.03)
+    # Escalera lateral.
+    for y in (end + 0.10, end + 0.38):
+        k.rod((0.60, y, 0.42), (0.60, y, 1.40), 0.013, "Trim", sides=6)
+    for i in range(5):
+        k.rod((0.60, end + 0.10, 0.52 + i * 0.19), (0.60, end + 0.38, 0.52 + i * 0.19), 0.011, "Trim", sides=6)
+    _lamps(k, 0.36, 1.35, 3)
+    return k
+
+
+def _recovery_extras():
+    """Grúa, luces de aviso y paragolpes de trabajo."""
+    k = MeshKit()
+    end = _rear(-1.545)
+    k.box((0, -0.74, 0.52), (0.62, 0.32, 0.40), "SteelDark", bevel=0.02)
+    for s in (-1, 1):
+        k.rod((s * 0.24, -0.70, 0.60), (s * 0.07, -0.86, 1.52), 0.045, "ToolOrange", 0.035, 8)
+        k.rod((s * 0.24, -1.15, 0.34), (s * 0.07, -0.90, 1.48), 0.032, "SteelDark", sides=8)
+    k.rod((-0.12, -0.86, 1.50), (0.12, -0.86, 1.50), 0.055, "SteelDark", sides=10)
+    tip = Vector((0, end - 0.10, 1.62))
+    k.rod((0, -0.80, 1.46), tuple(tip), 0.065, "ToolOrange", 0.045, 8)
+    k.rod((0, -0.98, 0.70), (0, _rear(-1.10), 1.52), 0.030, "Steel", sides=8)
+    k.rod((-0.05, tip.y, tip.z), (0.05, tip.y, tip.z), 0.060, "SteelDark", sides=10)
+    k.rod((0, tip.y - 0.05, tip.z), (0, tip.y - 0.05, 1.02), 0.008, "SteelDark", sides=5)
+    k.box((0, tip.y - 0.05, 0.98), (0.07, 0.07, 0.10), "ToolOrange", bevel=0.01)
+    k.ring((0, tip.y - 0.05, 0.89), X, 0.040, 0.012, "Steel", 10, 5)
+    # Tambor del cable y paragolpes trasero.
+    k.rod((-0.22, -0.74, 0.80), (0.22, -0.74, 0.80), 0.10, "Steel", sides=12)
+    k.box((0, end - 0.03, 0.02), (1.50, 0.10, 0.20), "SteelDark", bevel=0.02)
+    for i in range(6):
+        k.box((-0.60 + i * 0.24, end - 0.083, 0.02), (0.12, 0.012, 0.14), "ToolOrange")
+    # Luces de aviso sobre la cabina.
+    k.box((0, 0.10, 1.285), (0.86, 0.10, 0.04), "Trim", bevel=0.01)
+    for x in (-0.32, 0.32):
+        k.rod((x, 0.10, 1.30), (x, 0.10, 1.39), 0.055, "Indicator", 0.045, 10)
+    _lamps(k, 0.36, 1.35, 4)
+    k.tube([(0.67, -0.56, 0.10), (0.67, -0.56, 1.25), (0.67, -0.62, 1.38)], 0.036, "Steel", 8)
+    return k
+
+
+EXTRAS = {"utility_4x4": _utility_extras, "offroad_truck": _truck_extras,
+          "expedition_4x4": _expedition_extras, "heavy_recovery": _recovery_extras}

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "forest_gravel"
+title = "Grava para la caseta"
+description = "La entrada de la caseta es un barrizal. Lleva 500 kg de grava; aquí no hay, tendrás que traerla de otra región."
+destination = "lookout"
+reward = 780
+level = 2
+reputation = 3
+required_kg = "500.0"
+material_id = 2

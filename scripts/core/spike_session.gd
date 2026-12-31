@@ -15,6 +15,11 @@ signal cargo_dumped(material_id: int)
 
 const PACK_CAPACITY_KG: float = 120.0
 const CARGO_CAPACITY_KG: float = 500.0
+## Sitio en la caja del vehículo. Con tierra o grava se llega antes al peso.
+const CARGO_CAPACITY_M3: float = 0.55
+## Dónde van las herramientas guardadas, en los ejes del vehículo: en la caja o en el techo.
+const BED_LUGGAGE := Vector3(0.0, 0.55, 1.0)
+const ROOF_LUGGAGE := Vector3(0.0, 1.4, 0.0)
 ## Material que se pasa de una vez entre la mochila y el vehículo.
 const TRANSFER_KG: float = 40.0
 ## Material que se vuelca de una vez detrás del vehículo, y dónde cae.
@@ -37,17 +42,26 @@ const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8
 ## Lo que cobra la grúa por llevar el vehículo a la cabaña. Nunca más de lo que se tiene.
 const RESCUE_COST: int = 80
+## Combustible que deja la grúa como mínimo, para que nadie se quede sin salida.
+const RESCUE_LITRES: float = 10.0
+## Cada cuánto se guarda solo, y lo que espera después de algo importante.
+const AUTOSAVE_SECONDS: float = 240.0
+const AUTOSAVE_DELAY: float = 1.0
 ## Por encima de esta velocidad el cable enganchado corre libre.
 const CABLE_HOLD_SPEED: float = 2.0
 const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn")
 
 ## Partida guardada de esta escena. Cada mundo tiene la suya.
 @export var save_slot: String = "quick"
+## Cómo se llama la región, para la lista de partidas y el mapa.
+@export var region_name: String = "Valle"
 ## Encargos, en el orden en que se ofrecen, y sitios donde se aceptan y se terminan.
+@export var climate: Climate
 @export var contract_list: Array[ContractDefinition] = []
 @export var places: Array[Place] = []
 
 var mode: Mode = Mode.DRIVING
+var weather: Weather
 var pack: MaterialInventory
 var cargo: MaterialInventory
 ## Lo que el taller compra.
@@ -60,6 +74,10 @@ var shovel: MaterialInventory
 var _tool_button: StringName = &""
 var saves := SaveGameService.new()
 var contracts := ContractBook.new()
+## Las demás regiones en las que se ha estado, comprimidas (ver RegionArchive).
+var other_regions: Dictionary = {}
+## Los vehículos que se tienen.
+var fleet := Fleet.new()
 
 ## Modo al que se vuelve al dejar de observar.
 ## Repuestos y reparaciones en el campo.
@@ -68,6 +86,10 @@ var repairs: Repairs
 var _previous_mode: Mode = Mode.DRIVING
 ## Hilo que escribe la partida, o null.
 var _save_thread: Thread
+## El juego de verdad guarda solo. Las pruebas y la zona de pruebas, no.
+var autosave_enabled: bool = false
+var _autosave_wait: float = 0.0
+var _autosaving: bool = false
 ## Partida que se ha pedido guardar mientras se escribía otra, o vacío.
 var _next_save: String = ""
 ## Hilo que lee una partida, o null.
@@ -89,6 +111,11 @@ var _road_checks: Dictionary[String, RoadCheck] = {}
 @onready var garage: Garage = $Garage
 @onready var winch: Winch = $Winch
 @onready var portfolio: Portfolio = $Portfolio
+@onready var region_map: RegionMap = $RegionMap
+@onready var expedition_map: ExpeditionMap = $ExpeditionMap
+@onready var lights: VehicleLights = $TestVehicle/Lights
+@onready var dirt: VehicleDirt = $TestVehicle/Dirt
+@onready var weather_view: WeatherView = $Weather
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
 @onready var _observer_camera: ObservationCamera = $ObservationCamera
@@ -97,11 +124,16 @@ var _road_checks: Dictionary[String, RoadCheck] = {}
 
 
 func _ready() -> void:
+	weather = Weather.new(climate if climate != null else Climate.new(), terrain.service.get_ground_weather())
+	weather_view.setup(weather)
+	weather.changed_sky.connect(func(sky: Weather.Kind) -> void: hud.show_message(Weather.NAMES[sky]))
 	vehicle.terrain = terrain.service
 	player.terrain = terrain.service
 	pack = terrain.materials.create_inventory("pack", PACK_CAPACITY_KG)
 	cargo = terrain.materials.create_inventory("cargo", CARGO_CAPACITY_KG)
+	cargo.limit_volume(CARGO_CAPACITY_M3, terrain.palette)
 	cargo.changed.connect(_update_cargo)
+	terrain.materials.name_place = terrain.generator.get_place_name
 	shovel = terrain.materials.create_inventory("shovel",
 			tools.find_tool(ToolDefinition.Action.EXTRACT).mass_per_use)
 	delivered = terrain.materials.create_inventory("delivered", INF)
@@ -115,23 +147,41 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	tools.winch = winch
-	repairs = Repairs.new(vehicle.condition)
+	tools.is_near_vehicle = is_near_vehicle
+	repairs = Repairs.new(vehicle.condition, vehicle.drivetrain)
+	vehicle.drivetrain.warned.connect(hud.show_message)
+	vehicle.setup.changed.connect(_update_capacity)
+	vehicle.replaced.connect(_refit_vehicle)
 	vehicle.condition.fault_appeared.connect(hud.show_message)
 	winch.message_changed.connect(hud.show_message)
 	tools.toolbox.changed.connect(_show_winch)
+	tools.toolbox.changed.connect(_update_luggage)
+	_update_luggage()
 	_show_winch()
 	carrier.message_changed.connect(hud.show_message)
 	($LogPusher as LogPusher).message_changed.connect(hud.show_message)
-	for screen: CanvasLayer in [menu, board, portfolio, garage]:
+	for screen: CanvasLayer in [menu, board, portfolio, garage, expedition_map]:
 		screen.visibility_changed.connect(func() -> void:
-			hud.visible = not (menu.visible or board.visible or portfolio.visible or garage.visible))
+			hud.visible = not (menu.visible or board.visible or portfolio.visible or garage.visible or expedition_map.visible))
+	menu.options_changed.connect(apply_options)
+	apply_options()
 	for screen: CanvasLayer in [board, portfolio]:
 		screen.visibility_changed.connect(_update_reading)
 	menu.save_requested.connect(save_in_background.bind(save_slot))
 	menu.load_requested.connect(open_game.bind(save_slot))
+	menu.slot_save_requested.connect(func(slot: String) -> void:
+		save_slot = slot
+		save_in_background(slot))
+	menu.slot_load_requested.connect(func(slot: String) -> void:
+		if slot != SaveSlots.AUTOSAVE:
+			save_slot = slot
+		open_game(slot))
 	menu.reset_requested.connect(rescue_vehicle)
 	menu.quit_requested.connect(quit_game)
 	contracts.contracts = contract_list
+	contracts.changed.connect(_autosave_soon)
+	contracts.changed.connect(_update_cars)
+	_autosave_wait = AUTOSAVE_SECONDS
 	for place: Place in places:
 		place.settle(terrain.generator)
 	board.accept_requested.connect(accept_contract)
@@ -142,11 +192,16 @@ func _ready() -> void:
 	board.complete_all_requested.connect(complete_all)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
+	terrain.zones.followed = [vehicle, player]
+	terrain.zones.update(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_saving() and not _save_thread.is_alive():
 		_finish_save()
+	_autosave_wait -= delta
+	if _autosave_wait <= 0.0 and not is_saving() and not _opening:
+		autosave()
 
 
 ## No se deja una partida a medio escribir ni un hilo que use nodos ya liberados.
@@ -161,13 +216,28 @@ func _exit_tree() -> void:
 		get_tree().paused = false
 
 
+## Lleva al mundo las opciones de imagen.
+func apply_options() -> void:
+	GameSettings.apply_quality($Sun, ($WorldEnvironment as WorldEnvironment).environment)
+
+
+## Lleva el tiempo a lo que lo nota.
+func _update_weather(delta: float) -> void:
+	weather.advance(delta)
+	var falling: float = 0.0 if weather.is_snowing() else weather.rain
+	terrain.drainage.rain = falling
+	vehicle.drivetrain.air_temperature = weather.temperature
+	dirt.rain = falling
+
+
 func _physics_process(delta: float) -> void:
+	_update_weather(delta)
 	winch.reeling = winch.is_attached() and mode != Mode.OBSERVING and Input.is_action_pressed("winch")
 	match mode:
 		Mode.DRIVING:
 			# Hasta que no está sentado no conduce.
 			var ready_to_drive: bool = not is_busy()
-			vehicle.throttle = Input.get_axis("move_back", "move_forward") if ready_to_drive else 0.0
+			vehicle.throttle = InputSetup.get_throttle() if ready_to_drive else 0.0
 			vehicle.steering = Input.get_axis("move_left", "move_right") if ready_to_drive else 0.0
 			vehicle.brake = 1.0 if _is_held_by_cable() or not ready_to_drive else Input.get_action_strength("brake")
 		Mode.WALKING:
@@ -227,6 +297,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_menu()
 	elif event.is_action_pressed("drag_log") and mode != Mode.OBSERVING and winch.release():
 		pass
+	elif event.is_action_pressed("map") and mode != Mode.OBSERVING:
+		expedition_map.open()
 	elif event.is_action_pressed("quick_save"):
 		save_in_background(save_slot)
 	elif event.is_action_pressed("quick_load"):
@@ -247,8 +319,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
 		# Un clic recupera el ratón si se ha soltado al cambiar de ventana.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif mode == Mode.DRIVING:
+		_handle_driving_input(event)
 	elif mode == Mode.WALKING:
 		_handle_walking_input(event)
+
+
+func _handle_driving_input(event: InputEvent) -> void:
+	if event.is_action_pressed("traction"):
+		hud.show_message(vehicle.drivetrain.cycle_drive(vehicle.get_forward_speed()))
+	elif event.is_action_pressed("diff_lock"):
+		hud.show_message(vehicle.drivetrain.toggle_lock())
+	elif event.is_action_pressed("lights"):
+		lights.toggle()
+	elif event.is_action_pressed("tire_pressure"):
+		hud.show_message(vehicle.setup.toggle_air() if can_exit_vehicle() else "Para el vehículo para cambiar la presión")
+	elif event.is_action_pressed("next_tool"):
+		vehicle.gearbox.shift(1)
+	elif event.is_action_pressed("previous_tool"):
+		vehicle.gearbox.shift(-1)
 
 
 func _handle_walking_input(event: InputEvent) -> void:
@@ -256,6 +345,12 @@ func _handle_walking_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("repair"):
 		_start_repair()
+	elif event.is_action_pressed("jack"):
+		toggle_jack()
+	elif event.is_action_pressed("inspect"):
+		hud.toggle_ground()
+	elif event.is_action_pressed("lights"):
+		lights.toggle()
 	elif event.is_action_pressed("jump"):
 		player.jump()
 	elif event.is_action_pressed("load_cargo"):
@@ -290,6 +385,9 @@ func set_mode(value: Mode) -> void:
 	vehicle.throttle = 0.0
 	vehicle.steering = 0.0
 	vehicle.brake = 0.0 if mode == Mode.DRIVING else 1.0
+	vehicle.drivetrain.running = not is_on_foot()
+	if not is_on_foot():
+		vehicle.jack.remove()
 	player.set_active(mode == Mode.WALKING)
 	# Mientras se observa, el personaje sigue en su sitio.
 	player.visible = is_on_foot()
@@ -355,8 +453,155 @@ func is_busy() -> bool:
 	return vehicle.animator.climbing != &"" or (mode == Mode.WALKING and player.animator.is_locked())
 
 
+## Lo que cabe en el vehículo con las mejoras que lleva.
+func _update_capacity() -> void:
+	var extra: Vector2 = vehicle.setup.get_extra_capacity()
+	cargo.capacity_kg = get_base_capacity().x + extra.x
+	_update_luggage()
+	vehicle.drivetrain.tank = (vehicle.definition.tank if vehicle.definition != null else Drivetrain.new().tank) + (VehicleSetup.BIG_TANK_LITRES if vehicle.setup.has("big_tank") else 0.0)
+	vehicle.drivetrain.refuel(0.0)
+
+
+## Las herramientas guardadas pesan y quitan sitio a la carga. Con portaequipajes van arriba.
+func _update_luggage() -> void:
+	var stowed: Vector2 = tools.toolbox.get_stowed()
+	var on_roof: bool = vehicle.setup.has("roof_rack")
+	vehicle.set_load(&"tools", stowed.x, ROOF_LUGGAGE if on_roof else vehicle.adapt(BED_LUGGAGE))
+	cargo.limit_volume(get_base_capacity().y + vehicle.setup.get_extra_capacity().y
+			- (0.0 if on_roof else stowed.y * 0.001), terrain.palette)
+
+
+## Compra una mejora y la pone. Solo en el taller y con el vehículo delante.
+func buy_upgrade(id: String) -> bool:
+	if not is_vehicle_at_garage() or vehicle.setup.owned.has(id) \
+			or VehicleSetup.CATALOG[id]["rep"] > contracts.get_level() or not contracts.spend(VehicleSetup.CATALOG[id]["price"]):
+		return false
+	vehicle.setup.add(id)
+	return true
+
+
+func buy_paint(id: String) -> bool:
+	if not is_vehicle_at_garage() or id == vehicle.setup.color or not contracts.spend(VehicleSetup.PAINT_PRICE):
+		return false
+	return vehicle.setup.paint(id)
+
+
+func sell_upgrade(id: String) -> bool:
+	if not can_remove_upgrade(id) or not vehicle.setup.sell(id):
+		return false
+	contracts.earn(Market.get_resale(VehicleSetup.CATALOG[id]["price"]))
+	return true
+
+
+func unmount_upgrade(id: String) -> bool:
+	return can_remove_upgrade(id) and vehicle.setup.unmount(id)
+
+
+func mount_upgrade(id: String) -> bool:
+	return is_vehicle_at_garage() and vehicle.setup.mount(id)
+
+
+## Hay que poder llevar la carga sin ella.
+func can_remove_upgrade(id: String) -> bool:
+	if not is_vehicle_at_garage():
+		return false
+	var before: Dictionary[String, bool] = vehicle.setup.mounted.duplicate()
+	vehicle.setup.mounted.erase(id)
+	var extra: Vector2 = vehicle.setup.get_extra_capacity()
+	vehicle.setup.mounted = before
+	return cargo.get_total_mass() <= get_base_capacity().x + extra.x and cargo.get_volume() <= get_base_capacity().y + extra.y
+
+
+## Kilos y metros cúbicos que caben en el vehículo sin mejoras.
+func get_base_capacity() -> Vector2:
+	return Vector2(vehicle.definition.cargo_kg, vehicle.definition.cargo_m3) if vehicle.definition != null \
+			else Vector2(CARGO_CAPACITY_KG, CARGO_CAPACITY_M3)
+
+
+## Lo que depende del modelo y de las medidas del vehículo.
+func _refit_vehicle() -> void:
+	var bed: Rect2 = vehicle.definition.get_bed()
+	_cargo_view.position.z = bed.get_center().y
+	_cargo_view.bed_size = bed.size
+	winch.strength = vehicle.definition.winch_strength
+	lights.rebuild()
+	dirt.rebuild()
+	vehicle.animator.set_occupied(not is_on_foot())
+	_update_capacity()
+	_update_cargo()
+
+
+## Lo que impide coger otro de los vehículos que se tienen, o vacío.
+func get_swap_problem(id: String) -> String:
+	if not is_vehicle_at_garage():
+		return "Trae el vehículo a la zona marcada"
+	var extra: Vector2 = vehicle.setup.get_extra_capacity()
+	var next: VehicleDefinition = Fleet.find(id)
+	var stowed: float = 0.0 if vehicle.setup.has("roof_rack") else tools.toolbox.get_stowed().y * 0.001
+	if cargo.get_total_mass() > next.cargo_kg + extra.x or cargo.get_volume() + stowed > next.cargo_m3 + extra.y:
+		return "Descarga antes: no le cabe lo que llevas"
+	if winch.is_attached():
+		return "Suelta antes el cabrestante"
+	return ""
+
+
+func swap_vehicle(id: String) -> bool:
+	if not fleet.parked.has(id) or not get_swap_problem(id).is_empty():
+		return false
+	var place: Transform3D = vehicle.global_transform
+	fleet.swap(id, vehicle)
+	_update_capacity()
+	var ground: SurfaceSample = terrain.service.get_surface_sample(place.origin)
+	vehicle.reset_to(Vector3(place.origin.x, ground.height, place.origin.z), place.basis.get_euler().y)
+	return true
+
+
+func buy_vehicle(id: String) -> bool:
+	var next: VehicleDefinition = Fleet.find(id)
+	if fleet.owns(id) or next.level > contracts.get_level() or not get_swap_problem(id).is_empty() or not contracts.spend(next.price):
+		return false
+	fleet.add(id)
+	return swap_vehicle(id)
+
+
+## Solo los que esperan en el taller, y el compacto no: siempre queda uno.
+func sell_vehicle(id: String) -> bool:
+	if not fleet.parked.has(id) or Fleet.find(id).price == 0:
+		return false
+	fleet.parked.erase(id)
+	contracts.earn(Market.get_resale(Fleet.find(id).price))
+	return true
+
+
+func buy_fuel() -> bool:
+	var price: int = mini(vehicle.drivetrain.get_fill_price(), contracts.money)
+	if not is_vehicle_at_garage() or price <= 0 or not contracts.spend(price):
+		return false
+	vehicle.drivetrain.refuel(price / Drivetrain.PRICE_PER_LITRE + 1.0)
+	return true
+
+
+## Pone el gato junto a la rueda más cercana, o lo quita.
+func toggle_jack() -> void:
+	if vehicle.jack.is_up():
+		vehicle.jack.remove()
+		hud.show_message("Gato recogido")
+		return
+	if not vehicle.setup.has("jack"):
+		hud.show_message("No llevas gato. Se compra en el taller")
+		return
+	if not is_near_vehicle() or not can_exit_vehicle():
+		hud.show_message("Acércate a una rueda del vehículo parado")
+		return
+	var best: VehicleWheel = vehicle.wheels[0]
+	for wheel: VehicleWheel in vehicle.wheels:
+		if wheel.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position):
+			best = wheel
+	hud.show_message("Levantando la rueda" if vehicle.jack.place(best, vehicle) else "Aquí no apoya el gato")
+
+
 func is_near_vehicle() -> bool:
-	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M
+	return player.global_position.distance_to(vehicle.global_position) <= VEHICLE_REACH_M + get_vehicle_half_size().y - 1.5
 
 
 ## Sitio cuyo tablón se puede leer, o null. Si el vehículo está más cerca, tiene preferencia.
@@ -419,6 +664,14 @@ func buy_repair(part: VehicleCondition.Part) -> bool:
 	if not is_vehicle_at_garage() or price <= 0 or not contracts.spend(price):
 		return false
 	vehicle.condition.set_health(part, 1.0)
+	return true
+
+
+func buy_body_repair() -> bool:
+	var price: int = vehicle.dents.get_price()
+	if not is_vehicle_at_garage() or price <= 0 or not contracts.spend(price):
+		return false
+	vehicle.dents.repair()
 	return true
 
 
@@ -487,7 +740,7 @@ func get_accept_problem(contract: ContractDefinition) -> String:
 		return ""
 	if not place.is_in_zone(vehicle.global_position):
 		return "Trae el vehículo a la zona marcada para cargar las cajas."
-	if not cargo.can_add(contract.required_kg):
+	if not cargo.can_fit(contract.material_id, contract.required_kg):
 		return "Haz sitio en el vehículo: hacen falta %.0f kg libres." % contract.required_kg
 	return ""
 
@@ -499,6 +752,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 		return false
 	if contract.provided:
 		cargo.remove(contract.material_id, minf(contract.required_kg, cargo.get_mass(contract.material_id)))
+	_update_cars()
 	hud.show_message("Contrato devuelto: %s" % contract.title)
 	return true
 
@@ -507,7 +761,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 func can_deliver(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
 	return place != null and contracts.active.has(contract) and place.place_id == contract.destination \
-			and is_road_ready(contract) \
+			and is_road_ready(contract) and is_car_out(contract) \
 			and place.is_in_zone(vehicle.global_position)
 
 
@@ -519,6 +773,7 @@ func get_road_share(contract: ContractDefinition) -> float:
 func get_road_check(contract: ContractDefinition) -> RoadCheck:
 	if not _road_checks.has(contract.contract_id):
 		_road_checks[contract.contract_id] = RoadCheck.new(terrain, contract.road_stretch)
+		_road_checks[contract.contract_id].temporary = contract.temporary
 	return _road_checks[contract.contract_id]
 
 
@@ -527,23 +782,64 @@ func is_road_ready(contract: ContractDefinition) -> bool:
 	return not contract.is_road_work() or get_road_share(contract) >= contract.required_share
 
 
-## Encargo en curso cuyo tramo de camino falta por arreglar, o null.
+## Pone los coches de los rescates en curso y quita los demás.
+func _update_cars() -> void:
+	for id: String in terrain.cars.keys():
+		if not contracts.active.any(func(contract: ContractDefinition) -> bool: return contract.contract_id == id):
+			winch.release()
+			terrain.remove_car(id)
+	for contract: ContractDefinition in contracts.active:
+		if contract.is_rescue() and not terrain.cars.has(contract.contract_id):
+			terrain.add_car(contract.contract_id, contract.stranded_at, contract.pull_out_m)
+
+
+## Cierto también si no hay ningún coche que sacar.
+func is_car_out(contract: ContractDefinition) -> bool:
+	return not contract.is_rescue() or (terrain.cars.has(contract.contract_id)
+			and terrain.cars[contract.contract_id].is_out())
+
+
+## Encargo en curso con un tramo por arreglar o un coche por sacar, o null.
 func get_road_work() -> ContractDefinition:
 	for contract: ContractDefinition in contracts.active:
-		if not is_road_ready(contract):
+		if not is_road_ready(contract) or not is_car_out(contract):
 			return contract
 	return null
 
 
-## Centro del tramo que hay que arreglar, a la altura del suelo.
+## Dónde está ese trabajo: el coche o el centro del tramo, a la altura del suelo.
 func get_road_place(contract: ContractDefinition) -> Vector3:
+	if terrain.cars.has(contract.contract_id):
+		return terrain.cars[contract.contract_id].global_position
 	var center: Vector2 = get_road_check(contract).center
 	return Vector3(center.x, terrain.service.get_surface_sample(Vector3(center.x, 0.0, center.y)).height, center.y)
 
 
 ## Lo que el vehículo lleva para ese encargo: como mucho, lo que falta.
 func get_deliverable(contract: ContractDefinition) -> float:
-	return minf(cargo.get_mass(contract.material_id), contracts.get_missing(contract))
+	return minf(_get_stock(contract), contracts.get_missing(contract))
+
+
+## Todo lo que valdría para ese encargo: lo que lleva el vehículo o, si es madera, los troncos
+## que hay en la zona del destino.
+func _get_stock(contract: ContractDefinition) -> float:
+	if contract.wood:
+		var total: float = 0.0
+		for wood: WoodLog in get_logs_for(contract):
+			total += wood.mass
+		return total
+	return cargo.get_mass(contract.material_id) if contract.origin.is_empty() \
+			else cargo.get_mass_from(contract.material_id, contract.origin)
+
+
+func get_logs_for(contract: ContractDefinition) -> Array[WoodLog]:
+	var result: Array[WoodLog] = []
+	var place: Place = find_place(contract.destination)
+	if place != null and terrain.timber != null:
+		for wood: WoodLog in terrain.timber.logs:
+			if not wood.held and not wood.stuck and place.is_in_zone(wood.global_position):
+				result.append(wood)
+	return result
 
 
 ## Encargos que se pueden cumplir enteros ahora mismo, todos con lo que lleva el vehículo.
@@ -553,7 +849,7 @@ func get_completable() -> Array[ContractDefinition]:
 	for contract: ContractDefinition in contracts.active:
 		var missing: float = contracts.get_missing(contract)
 		var spent: float = used.get(contract.material_id, 0.0)
-		if can_deliver(contract) and cargo.get_mass(contract.material_id) - spent \
+		if can_deliver(contract) and _get_stock(contract) - spent \
 				>= missing - ContractBook.MIN_MISSING_KG:
 			used[contract.material_id] = spent + missing
 			result.append(contract)
@@ -563,8 +859,16 @@ func get_completable() -> Array[ContractDefinition]:
 ## Entrega lo que lleve el vehículo y deja el encargo en curso.
 func deliver(contract: ContractDefinition) -> bool:
 	var mass: float = get_deliverable(contract)
-	if not can_deliver(contract) or mass <= 0.0 \
-			or not terrain.materials.transfer(cargo, delivered, contract.material_id, mass):
+	if not can_deliver(contract) or mass <= 0.0:
+		return false
+	if contract.wood:
+		var left: float = mass
+		for wood: WoodLog in get_logs_for(contract):
+			if left > 0.0:
+				left -= wood.mass
+				winch.release()
+				terrain.timber.remove_log(wood)
+	elif not terrain.materials.transfer(cargo, delivered, contract.material_id, mass, contract.origin):
 		return false
 	contracts.deliver(contract, mass)
 	hud.show_message("%s: entregados %.0f kg, faltan %.0f kg" % [
@@ -581,10 +885,18 @@ func collect_payment(contract: ContractDefinition) -> bool:
 		return false
 	if can_deliver(contract):
 		deliver(contract)
+	var before: int = contracts.get_level()
+	var first: bool = not contracts.is_done(contract) and contracts.get_missing(contract) <= 0.0
 	var payment: int = contracts.collect(contract)
 	if payment < 0:
 		return false
-	hud.show_message("%s: cobras %d €" % [contract.title, payment])
+	var text: String = "%s: cobras %d €" % [contract.title, payment]
+	if first and not contract.reward_upgrade.is_empty() and not vehicle.setup.owned.has(contract.reward_upgrade):
+		vehicle.setup.owned[contract.reward_upgrade] = true
+		text += ". Además, %s: móntalo en el taller" % (VehicleSetup.CATALOG[contract.reward_upgrade]["name"] as String).to_lower()
+	if contracts.get_level() > before:
+		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower()
+	hud.show_message(text)
 	return true
 
 
@@ -606,7 +918,7 @@ func move_material(from: MaterialInventory, to: MaterialInventory) -> bool:
 		hud.show_message("Acércate al vehículo para mover la carga")
 		return false
 	var material_id: int = _pick_material(from)
-	var mass: float = minf(TRANSFER_KG, minf(from.get_mass(material_id), to.get_free_capacity()))
+	var mass: float = minf(TRANSFER_KG, minf(from.get_mass(material_id), to.get_room(material_id)))
 	if not terrain.materials.transfer(from, to, material_id, mass):
 		hud.show_message("No hay material o no cabe más")
 		return false
@@ -623,7 +935,7 @@ func load_vehicle() -> bool:
 		return false
 	var material_id: int = _pick_material(pack)
 	var rest: float = minf(TRANSFER_KG - in_hands,
-			minf(pack.get_mass(material_id), cargo.get_free_capacity()))
+			minf(pack.get_mass(material_id), cargo.get_room(material_id)))
 	terrain.materials.transfer(pack, cargo, material_id, rest)
 	return true
 
@@ -642,7 +954,7 @@ func dump_cargo() -> bool:
 		hud.show_message("El vehículo no lleva %s. Pulsa Q para cambiar" % get_material_name(chosen))
 		return false
 	var back: Vector3 = vehicle.global_position \
-			+ Basis(Vector3.UP, vehicle.global_rotation.y) * Vector3(0.0, 0.0, DUMP_DISTANCE_M)
+			+ Basis(Vector3.UP, vehicle.global_rotation.y) * Vector3(0.0, 0.0, get_dump_distance())
 	var mass: float = minf(DUMP_KG, cargo.get_mass(id))
 	var result: MutationResult = terrain.materials.deposit(
 			Vector2(back.x, back.z), DUMP_RADIUS_M, mass, id, cargo)
@@ -739,6 +1051,32 @@ func save_in_background(slot: String) -> void:
 	wheel_deformation.flush()
 	_save_thread = Thread.new()
 	_save_thread.start(saves.save.bind(slot, WorldSnapshot.capture(self)))
+	if slot in SaveSlots.NAMES:
+		SaveSlots.write_summary(saves, slot, get_summary())
+
+
+## Guarda en su propio hueco, sin tocar la partida del jugador. Se llama cada pocos minutos y
+## después de lo que dolería repetir: cobrar, comprar o aceptar un encargo.
+func autosave() -> void:
+	_autosave_wait = AUTOSAVE_SECONDS
+	if autosave_enabled:
+		_autosaving = true
+		save_in_background(get_autosave_slot())
+
+
+## Lo que se lee de esta partida en la lista de huecos.
+func get_summary() -> Dictionary:
+	var now: Dictionary = Time.get_datetime_dict_from_system()
+	return {"place": region_name, "region": terrain.world_id, "money": contracts.money,
+		"date": "%02d/%02d/%d %02d:%02d" % [now["day"], now["month"], now["year"], now["hour"], now["minute"]]}
+
+
+func get_autosave_slot() -> String:
+	return SaveSlots.AUTOSAVE
+
+
+func _autosave_soon() -> void:
+	_autosave_wait = minf(_autosave_wait, AUTOSAVE_DELAY)
 
 
 func is_saving() -> bool:
@@ -757,7 +1095,9 @@ func _finish_save() -> void:
 	if not next.is_empty():
 		save_in_background(next)
 		return
-	hud.show_message("Partida guardada" if result.ok else result.error)
+	if not _autosaving or not result.ok:
+		hud.show_message("Partida guardada" if result.ok else result.error)
+	_autosaving = false
 	background_save_finished.emit(result)
 
 
@@ -770,6 +1110,10 @@ func open_game(slot: String) -> void:
 		_finish_save()
 	if not saves.has_save(slot):
 		hud.show_message(saves.load_slot(slot).error)
+		return
+	var region: String = SaveSlots.get_region(saves, slot)
+	if RegionCatalog.has(terrain.world_id) and not region.is_empty() and region != terrain.world_id:
+		GameStart.replace(self, region, slot, {})
 		return
 	_opening = true
 	get_tree().paused = true
@@ -795,6 +1139,89 @@ func open_game(slot: String) -> void:
 	await screen.close()
 	screen.queue_free()
 	_opening = false
+	var saved: String = result.state.get("world_id", "")
+	if not result.ok and saved != terrain.world_id and RegionCatalog.has(saved):
+		GameStart.replace(self, saved, slot, {})
+
+
+## Lo que impide irse a otra región, o vacío.
+func get_travel_problem(world_id: String) -> String:
+	if not RegionCatalog.has(world_id) or not RegionCatalog.has(terrain.world_id):
+		return "No hay camino"
+	if contracts.get_level() < RegionCatalog.LIST[world_id]["level"]:
+		return "Hace falta la reputación «%s»" % ContractBook.LEVEL_NAMES[RegionCatalog.LIST[world_id]["level"]]
+	if not places.any(func(place: Place) -> bool: return place.is_in_zone(vehicle.global_position)):
+		return "Aparca antes en la zona marcada de un sitio"
+	if mode != Mode.DRIVING:
+		return "Sube antes al vehículo"
+	if terrain.planks.get_left() < Planks.COUNT:
+		return "Recoge antes las planchas que has dejado puestas"
+	if winch.is_attached():
+		return "Suelta antes el cabrestante"
+	return ""
+
+
+## Se va a otra región con el vehículo y todo lo que lleva. Esta queda como está.
+func travel(world_id: String) -> GameStart:
+	if world_id == terrain.world_id or not get_travel_problem(world_id).is_empty() or _opening:
+		return null
+	while is_saving():
+		_finish_save()
+	wheel_deformation.flush()
+	return GameStart.replace(self, world_id, save_slot, WorldSnapshot.capture(self))
+
+
+## Llega de otra región. state es la partida tal como estaba al salir de ella.
+func arrive(state: Dictionary, report: Callable) -> void:
+	_opening = true
+	get_tree().paused = true
+	var fresh: Dictionary = {} if (state["regions"] as Dictionary).has(terrain.world_id) else WorldSnapshot.capture(self)
+	var chunks: Array[TerrainChunkData] = []
+	var result: SaveResult = await _unpack_in_background(state, fresh, chunks)
+	if not result.ok and fresh.is_empty():
+		# Lo guardado de esta región no vale: mejor empezarla de nuevo que perder el resto.
+		push_warning(result.error)
+		fresh = WorldSnapshot.capture(self)
+		chunks.clear()
+		result = await _unpack_in_background(state, fresh, chunks)
+	if result.ok:
+		if fresh.is_empty():
+			WorldSnapshot.place_terrain(self, chunks)
+			await terrain.refresh_gradually(get_tree(), report)
+		WorldSnapshot.place_rest(self, result.state)
+		set_mode(Mode.DRIVING)
+		respawn_vehicle()
+	else:
+		hud.show_message(result.error)
+	get_tree().paused = false
+	_opening = false
+
+
+func _unpack_in_background(state: Dictionary, fresh: Dictionary, chunks: Array[TerrainChunkData]) -> SaveResult:
+	_load_thread = Thread.new()
+	_load_thread.start(_unpack_region.bind(state, fresh, chunks))
+	while _load_thread.is_alive():
+		await get_tree().process_frame
+	var result: SaveResult = _load_thread.wait_to_finish()
+	_load_thread = null
+	return result
+
+
+## Guarda comprimida la región que se deja y monta la partida de esta. Se ejecuta en otro hilo.
+func _unpack_region(state: Dictionary, fresh: Dictionary, chunks: Array[TerrainChunkData]) -> SaveResult:
+	var regions: Dictionary = (state["regions"] as Dictionary).duplicate()
+	var world: Dictionary = fresh
+	if fresh.is_empty():
+		world = RegionArchive.unpack(regions[terrain.world_id])
+		if world.is_empty():
+			return SaveResult.failure("La región guardada no es válida")
+	else:
+		world["book"] = {"active": PackedStringArray(), "done": PackedStringArray(), "delivered": {}}
+	regions.erase(terrain.world_id)
+	regions[state["world_id"]] = RegionArchive.pack(state)
+	var arrival: Dictionary = RegionArchive.arrive(state, world, regions)
+	var error: String = WorldSnapshot.check(self, arrival, chunks)
+	return SaveResult.success(arrival) if error.is_empty() else SaveResult.failure(error)
 
 
 ## Lee y comprueba una partida sin cambiar nada. Se ejecuta en otro hilo.
@@ -803,7 +1230,9 @@ func _read_game(slot: String, chunks: Array[TerrainChunkData]) -> SaveResult:
 	if result.ok:
 		var error: String = WorldSnapshot.check(self, result.state, chunks)
 		if not error.is_empty():
-			return SaveResult.failure(error)
+			var failed: SaveResult = SaveResult.failure(error)
+			failed.state = result.state
+			return failed
 	return result
 
 
@@ -840,13 +1269,16 @@ func quit_game(save_first: bool) -> void:
 
 func _open_menu() -> void:
 	menu.rescue_cost = -1 if contract_list.is_empty() else mini(RESCUE_COST, contracts.money)
-	menu.open(is_saving() or saves.has_save(save_slot))
+	var has_slots: bool = save_slot in SaveSlots.MANUAL
+	menu.saves = saves if has_slots else null
+	menu.open(is_saving() or (not SaveSlots.find_last(saves).is_empty() if has_slots else saves.has_save(save_slot)))
 
 
 ## Devuelve el vehículo a la cabaña, y con él a quien vaya a pie. En la zona de pruebas es
 ## gratis y el personaje se queda donde esté.
 func rescue_vehicle() -> void:
 	respawn_vehicle()
+	vehicle.drivetrain.refuel(maxf(RESCUE_LITRES - vehicle.drivetrain.fuel, 0.0))
 	if contract_list.is_empty():
 		vehicle.condition.repair_all()
 		return
@@ -872,7 +1304,7 @@ func respawn_vehicle() -> void:
 
 
 func _update_cargo() -> void:
-	vehicle.set_cargo_mass(cargo.get_total_mass())
+	vehicle.set_cargo_mass(cargo.get_total_mass(), vehicle.adapt(TestVehicleController.CARGO_CENTER))
 	_cargo_view.show_cargo(cargo, terrain.palette)
 
 
@@ -891,7 +1323,7 @@ func leave_obstacles() -> void:
 	terrain.roadside.clear_around(_flatten(vehicle.global_position), 1.0)
 	var forward: Vector3 = -vehicle.global_basis.z
 	if terrain.obstacles.overlaps_box(_flatten(vehicle.global_position),
-			_flatten(forward).normalized(), Vector2(0.55, 1.4)) \
+			_flatten(forward).normalized(), get_vehicle_half_size() - Vector2(0.275, 0.1)) \
 			or _is_in_building(vehicle.global_position, 1.4):
 		respawn_vehicle()
 	if is_on_foot() and (_is_in_building(player.global_position, 0.3)
@@ -908,6 +1340,15 @@ func _is_in_building(point: Vector3, margin: float) -> bool:
 	return false
 
 
+func get_vehicle_half_size() -> Vector2:
+	return vehicle.definition.get_half_size() if vehicle.definition != null else Vector2(0.825, 1.5)
+
+
+## Desde el centro del vehículo hasta donde cae la carga al volcarla.
+func get_dump_distance() -> float:
+	return DUMP_DISTANCE_M - 1.5 + vehicle.adapt(Vector3(0.0, 0.0, 1.5)).z
+
+
 func _flatten(point: Vector3) -> Vector2:
 	return Vector2(point.x, point.z)
 
@@ -916,7 +1357,8 @@ func _flatten(point: Vector3) -> Vector2:
 func _find_exit_point() -> Vector3:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var frame := Basis(Vector3.UP, vehicle.global_rotation.y)
-	for offset: Vector3 in [DOOR_PLACE, Vector3(-1.6, 0, 0), Vector3(1.6, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
+	var half: Vector2 = get_vehicle_half_size() + Vector2(0.775, 1.0)
+	for offset: Vector3 in [DOOR_PLACE, Vector3(-half.x, 0, 0), Vector3(half.x, 0, 0), Vector3(0, 0, half.y), Vector3(0, 0, -half.y)]:
 		var point: Vector3 = vehicle.global_position + frame * offset
 		var surface: SurfaceSample = terrain.service.get_surface_sample(point)
 		if surface == null:

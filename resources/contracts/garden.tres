@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "garden"
+title = "Tierra para el mirador"
+description = "Quieren plantar un huerto arriba. Lleva 400 kg de tierra al mirador."
+destination = "lookout"
+reward = 260
+level = 2
+required_kg = 400
+material_id = 1

@@ -44,6 +44,8 @@ Estas propuestas deberán ratificarse durante la evolución del GDD.
 
 ### 0.3 Cuestiones pendientes
 
+La rama `nightwork` ya trabaja con una respuesta provisional para cada una, sin confirmar: véanse las preguntas 23 a 28 de [decisiones pendientes](decisiones-pendientes.md).
+
 - Modelo definitivo de conducción: arcade, simulación accesible, simulación exigente o híbrido.
 - Mundo continuo, regiones abiertas, mapas independientes o expediciones instanciadas.
 - Modelos ficticios frente a licencias de vehículos reales.

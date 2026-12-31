@@ -58,7 +58,9 @@ Todas llevan tres marcas: `GripRight`, `GripLeft` y `Tip` (la punta que trabaja)
 - Piezas que se mueven: `DoorLeft`, `DoorRight`, `Tailgate`, `SteeringWheel` y las cuatro ruedas. `RoofGear` (el equipaje) se puede ocultar.
 - Marcas: `DriverSeat`, `DoorMarkLeft`, `TailgateMark` y `BedSideMark` (dónde se coloca el personaje), `CargoBed`, faros, escape y enganches.
 
-Solo hay un vehículo porque el MVP usa solo uno. Las otras cuatro categorías del GDD quedan para cuando se definan sus medidas.
+![Los cinco vehículos](images/models/vehicles.png)
+
+Los otros cuatro (de trabajo, camioneta, expedición y grúa) salen de estirar el morro, la caja y las aletas de este y añadirle piezas: `SPECS` y `EXTRAS` en `art/source/vehicle_model.py`. La cabina es la misma, así que valen todas las animaciones. Sus medidas de juego están en `resources/vehicles/` y tienen que coincidir con las del modelo; `test_vehicles` lo comprueba.
 
 ### Cabaña y refugio
 

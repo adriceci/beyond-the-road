@@ -23,6 +23,13 @@ func show_actions(rows: Array[PackedStringArray]) -> void:
 		add_child(line)
 
 
+## Vuelve a dibujar las teclas, que pueden haber cambiado.
+func refresh() -> void:
+	var rows: Array[PackedStringArray] = _shown
+	_shown = []
+	show_actions(rows)
+
+
 func get_texts() -> PackedStringArray:
 	var texts := PackedStringArray()
 	for row: PackedStringArray in _shown:

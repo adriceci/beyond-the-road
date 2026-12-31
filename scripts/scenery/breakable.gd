@@ -5,7 +5,7 @@ extends StaticBody3D
 
 signal broken(piece: Breakable)
 
-enum Kind { FENCE, SIGN }
+enum Kind { FENCE, SIGN, BRANCH }
 
 const LENGTH_M: float = 2.0
 const HEIGHT_M: float = 1.1
@@ -16,6 +16,10 @@ const BREAK_SPEED: float = 1.6
 const COST_NS: float = 450.0
 ## Se nota lo que llega un poco antes de que toque, para romperla sin choque.
 const NOTICE_M: float = 0.35
+## Una rama cede con nada y casi no frena.
+const BRANCH_SPEED: float = 0.4
+const BRANCH_COST_NS: float = 90.0
+const BRANCH_HEIGHT_M: float = 1.0
 const FALL_SECONDS: float = 0.45
 ## Giro que cada flecha de la señal tiene en el modelo.
 const UPPER_TURN: float = deg_to_rad(14.0)
@@ -30,6 +34,8 @@ var kind: Kind
 ## Centro (X, Z) y giro. La altura sale del suelo.
 var place: Vector2
 var yaw: float
+## Largo de una rama.
+var length: float = LENGTH_M
 var is_broken: bool = false
 ## Hacia dónde cayó, en radianes. Solo cuenta en una señal.
 var fall_yaw: float = 0.0
@@ -41,9 +47,10 @@ var _slope: float = 0.0
 var _tween: Tween
 
 
-static func create(what: Kind, at: Vector2, turn: float) -> Breakable:
+static func create(what: Kind, at: Vector2, turn: float, reach: float = LENGTH_M) -> Breakable:
 	var result := Breakable.new()
 	result.kind = what
+	result.length = reach
 	result.place = at
 	result.yaw = turn
 	result.collision_layer = Forest.OBSTACLE_LAYER
@@ -53,12 +60,18 @@ static func create(what: Kind, at: Vector2, turn: float) -> Breakable:
 	result._shape.shape = box
 	result._shape.position.y = box.size.y * 0.5
 	result.add_child(result._shape)
+	if what == Kind.BRANCH:
+		# A pie se pasa por debajo o se aparta: solo la nota el vehículo.
+		result.collision_layer = 0
+		box.size = Vector3(reach, 0.5, 0.3)
 	var notice := CollisionShape3D.new()
 	var wide := BoxShape3D.new()
 	wide.size = box.size + Vector3(0.0, 0.0, NOTICE_M * 2.0) if what == Kind.FENCE \
 			else box.size + Vector3(NOTICE_M, 0.0, NOTICE_M) * 2.0
 	notice.shape = wide
 	notice.position.y = box.size.y * 0.5
+	if what == Kind.BRANCH:
+		notice.position = Vector3(reach * 0.5, BRANCH_HEIGHT_M, 0.0)
 	result._watch.collision_layer = 0
 	# El vehículo y la madera suelta.
 	result._watch.collision_mask = 2 | TestVehicleController.WOOD_LAYER
@@ -99,6 +112,8 @@ func break_down(way: Vector2, animated: bool = true) -> void:
 	fall_yaw = atan2(way.x, way.y)
 	if kind == Kind.FENCE:
 		_show_model()
+	elif kind == Kind.BRANCH:
+		_drop(FALL_SECONDS if animated else 0.0)
 	else:
 		_lay_down(FALL_SECONDS if animated else 0.0)
 	if animated:
@@ -109,7 +124,7 @@ func mend() -> void:
 	if is_broken:
 		_set_broken(false)
 		_model.transform = Transform3D.IDENTITY
-		if kind == Kind.FENCE:
+		if kind != Kind.SIGN:
 			_show_model()
 
 
@@ -123,8 +138,29 @@ func _set_broken(value: bool) -> void:
 func _show_model() -> void:
 	if _model != null:
 		_model.queue_free()
+	if kind == Kind.BRANCH:
+		var view := MeshInstance3D.new()
+		view.mesh = BranchMesh.build()
+		view.scale = Vector3(length, 1.0 + length * 0.3, length)
+		view.position.y = BRANCH_HEIGHT_M
+		_model = view
+		add_child(_model)
+		return
 	_model = (SIGNPOST if kind == Kind.SIGN else FENCE_BROKEN if is_broken else FENCE).instantiate()
 	add_child(_model)
+
+
+## La rama se parte y queda en el suelo, girada hacia donde iba quien la rompió.
+func _drop(seconds: float) -> void:
+	if _tween != null:
+		_tween.kill()
+	var turn: float = clampf(angle_difference(yaw + PI * 0.5, fall_yaw), -0.7, 0.7)
+	var end := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(length, 0.5, length)), Vector3(0.0, 0.05, 0.0))
+	if seconds <= 0.0:
+		_model.transform = end
+		return
+	_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_model, "transform", end, seconds)
 
 
 ## Gira el poste por su base alrededor de un eje horizontal.
@@ -144,17 +180,20 @@ func _physics_process(_delta: float) -> void:
 	if not _watch.monitoring:
 		return
 	for body: Node3D in _watch.get_overlapping_bodies():
-		if not body is RigidBody3D:
+		# Un coche que se acaba de quitar sigue en la lista un momento.
+		if not body is RigidBody3D or not body.is_inside_tree():
 			continue
 		var velocity: Vector3 = (body as RigidBody3D).linear_velocity
 		var toward: Vector3 = (global_position - body.global_position).slide(Vector3.UP).normalized()
 		if kind == Kind.FENCE:
 			# De frente a la valla, aunque la golpee por un extremo.
 			toward = global_basis.z * signf(global_basis.z.dot(toward))
-		if velocity.dot(toward) < BREAK_SPEED:
+		elif kind == Kind.BRANCH:
+			toward = velocity.normalized()
+		if velocity.dot(toward) < (BRANCH_SPEED if kind == Kind.BRANCH else BREAK_SPEED):
 			continue
 		var push: Vector3 = velocity.slide(Vector3.UP)
 		(body as RigidBody3D).apply_central_impulse(
-				-push.normalized() * minf(COST_NS, push.length() * (body as RigidBody3D).mass * 0.5))
+				-push.normalized() * minf(BRANCH_COST_NS if kind == Kind.BRANCH else COST_NS, push.length() * (body as RigidBody3D).mass * 0.5))
 		break_down(Vector2(push.x, push.z))
 		return

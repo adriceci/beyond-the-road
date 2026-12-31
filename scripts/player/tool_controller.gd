@@ -31,6 +31,8 @@ const STONE_MARK_M: float = 0.08
 ## Altura máxima a la que se engancha el cable en un árbol, y tamaño de su marca.
 const ANCHOR_HEIGHT_M: float = 0.9
 const ANCHOR_MARK_M: float = 0.16
+## A lo que hay que apuntar para elegir un coche, desde su centro.
+const CAR_AIM_M: float = 1.5
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 ## Partes en que avanza cada golpe de pico mientras se mantiene el clic.
@@ -46,6 +48,13 @@ const RUBBLE_ID: int = 2
 const SHORT_LOG_MESSAGE: String = "Este trozo ya es muy corto. Pulsa X para arrastrarlo"
 ## Tiempo de cortar un tronco caído respecto a talar un árbol.
 const LOG_CUT_TIME: float = 0.5
+## Compactación a partir de la que cuesta cavar, y cuánto más se tarda en lo más duro.
+const HARD_COMPACTION: float = 0.8
+const HARD_DIG_TIME: float = 1.5
+## Segundos que tarda el pico en aflojar una zona, y hasta dónde llega.
+const LOOSEN_SECONDS: float = 1.6
+const LOOSEN_DEPTH_M: float = 0.12
+const LOOSEN_RADIUS_M: float = 0.45
 ## Segundos que se tarda en sacar un tocón con la pala, y cada cuánto se nota.
 const STUMP_DIG_SECONDS: float = 4.0
 const STUMP_DIG_STEP: float = 0.05
@@ -57,6 +66,8 @@ const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 @export var tools: Array[ToolDefinition] = []
 ## Todas las que existen, con las que se venden en el taller. Vacío si no se vende ninguna.
 @export var catalog: Array[ToolDefinition] = []
+## Kilos de herramientas que se pueden llevar encima. Lo demás va en el vehículo.
+@export_range(5.0, 200.0, 0.5, "suffix:kg") var carry_limit_kg: float = 200.0
 @export var player: PlayerController
 @export var terrain: TerrainWorld
 
@@ -65,6 +76,8 @@ var inventory: MaterialInventory
 ## Las que tiene el jugador y sus huecos. tools es siempre su lista de huecos.
 var toolbox: Toolbox
 var winch: Winch
+## Dice si el jugador llega al vehículo, para coger herramientas.
+var is_near_vehicle: Callable = func() -> bool: return true
 ## Palada que se lleva en las manos cuando no cabe en la mochila.
 var shovel: MaterialInventory
 var current: ToolDefinition
@@ -77,6 +90,7 @@ var aimed_log: WoodLog
 ## Piedra pequeña elegida con el pico o con las manos.
 var aimed_stone: Stone
 var aimed_plank: Plank
+var aimed_car: StrandedCar
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
 var aimed_normal: Vector3
@@ -117,6 +131,7 @@ var _is_under_vehicle: bool = false
 func _ready() -> void:
 	hands = StoneHands.new(player, terrain)
 	toolbox = Toolbox.new(tools, catalog)
+	toolbox.limit_kg = carry_limit_kg
 	tools = toolbox.slots
 	toolbox.changed.connect(_keep_current)
 	current = tools[0]
@@ -126,10 +141,10 @@ func _ready() -> void:
 
 ## La elegida tiene que seguir en la barra.
 func _keep_current() -> void:
-	if not tools.has(current):
+	if not tools.has(current) or toolbox.is_stowed(current):
 		cancel_use()
 		for tool: ToolDefinition in tools:
-			if tool != null:
+			if tool != null and not toolbox.is_stowed(tool):
 				current = tool
 				return
 
@@ -147,18 +162,32 @@ func select(index: int) -> void:
 		return
 	if hands.is_holding() and tools[index] != current:
 		_set_message("Deja antes la piedra")
+	elif toolbox.is_stowed(tools[index]):
+		_fetch(tools[index])
 	else:
 		current = tools[index]
 		_set_message("")
 
 
+## Coge del vehículo una herramienta. Lo que no se puede llevar además se queda allí.
+func _fetch(tool: ToolDefinition) -> void:
+	if not is_near_vehicle.call():
+		_set_message("%s: está en el vehículo" % tool.get_short_name())
+		return
+	var left: PackedStringArray = []
+	current = tool
+	for other: ToolDefinition in toolbox.take(tool):
+		left.append(other.get_short_name().to_lower())
+	_set_message("" if left.is_empty() else "Dejas en el vehículo: %s" % ", ".join(left))
+
+
 ## Pasa a otra herramienta: 1, la siguiente; -1, la anterior. Se salta los huecos vacíos y
-## al llegar al final da la vuelta.
+## las del vehículo, y al llegar al final da la vuelta.
 func cycle(step: int) -> void:
 	var index: int = tools.find(current)
 	for i: int in SLOT_COUNT:
 		index = posmod(index + step, SLOT_COUNT)
-		if get_tool(index) != null:
+		if get_tool(index) != null and not toolbox.is_stowed(get_tool(index)):
 			select(index)
 			return
 
@@ -248,7 +277,7 @@ func _finish_instant(problem: String) -> void:
 	_done = true
 	if problem.is_empty() and current.action == ToolDefinition.Action.WINCH:
 		winch.release()
-		problem = winch.attach(aimed_obstacle, aimed_log, aimed_point)
+		problem = winch.attach(aimed_obstacle, _get_aimed_body(), aimed_point)
 	last_result = _succeed() if problem.is_empty() else MutationResult.failure(problem)
 	_set_message(problem)
 	use_advanced.emit(last_result)
@@ -262,16 +291,17 @@ func _start(tool: ToolDefinition) -> void:
 				ToolDefinition.Action.HANDS:
 					_use_hands()
 				ToolDefinition.Action.WINCH:
-					_finish_instant(winch.get_attach_problem(aimed_obstacle, aimed_log, aimed_point))
+					_finish_instant(winch.get_attach_problem(aimed_obstacle, _get_aimed_body(), aimed_point))
 				ToolDefinition.Action.PLANKS:
 					_use_planks()
 		return
-	var on_object: bool = tool.needs_object() or _digs_stump(tool)
+	var loosens: bool = is_loosening(tool)
+	var on_object: bool = (tool.needs_object() and not loosens) or _digs_stump(tool)
 	if not _active or _using or not (has_target or on_object):
 		return
 	var problem: String = _get_problem(tool)
 	if problem.is_empty() and not on_object:
-		problem = terrain.deformation.get_place_problem(Vector2(target.x, target.z), tool.radius)
+		problem = terrain.deformation.get_place_problem(_flatten(target), LOOSEN_RADIUS_M if loosens else tool.radius)
 	if not problem.is_empty():
 		last_result = MutationResult.failure(problem)
 		_set_message(problem)
@@ -285,6 +315,10 @@ func _start(tool: ToolDefinition) -> void:
 	_use_stone = aimed_stone
 	_use_duration = tool.duration * (LOG_CUT_TIME if tool.action == ToolDefinition.Action.SAW and (aimed_log != null
 			or aimed_obstacle.state == Obstacle.State.STUMP) else 1.0)
+	if loosens:
+		_use_duration = LOOSEN_SECONDS
+	elif tool.action == ToolDefinition.Action.EXTRACT:
+		_use_duration *= get_dig_factor(target)
 	progress = 0.0
 	if tool.action == ToolDefinition.Action.SAW:
 		progress = get_cut_depth()
@@ -345,8 +379,23 @@ func _get_step() -> float:
 		ToolDefinition.Action.SAW:
 			return SAW_STEP
 		ToolDefinition.Action.BREAK:
-			return PICK_STEP
+			return PICK_STEP if _on_object else 1.0
 	return STUMP_DIG_STEP if _on_object else 1.0
+
+
+## Cuánto más se tarda en cavar ahí: 1 en lo normal, más donde está apretado o helado.
+func get_dig_factor(point: Vector3) -> float:
+	var surface: SurfaceSample = terrain.service.get_surface_sample(point)
+	if surface == null or surface.loose_depth > 0.03:
+		return 1.0
+	var hard: float = maxf(inverse_lerp(HARD_COMPACTION, 1.0, surface.compaction), surface.frost * surface.moisture)
+	return 1.0 + HARD_DIG_TIME * clampf(hard, 0.0, 1.0)
+
+
+## El pico, si no señala una roca, afloja el suelo.
+func is_loosening(tool: ToolDefinition) -> bool:
+	return tool.action == ToolDefinition.Action.BREAK and has_target and (_using and not _on_object
+			or not _using and aimed_obstacle == null and aimed_stone == null)
 
 
 ## Indica si esa herramienta sacaría ahora un tocón en lugar de cavar.
@@ -389,6 +438,8 @@ func _work_ground(center: Vector2, part: float) -> MutationResult:
 			return terrain.materials.deposit(center, _used.radius, mass, id, from)
 		ToolDefinition.Action.COMPACT:
 			return terrain.deformation.compact(center, _used.radius, _get_strength(part))
+		ToolDefinition.Action.BREAK:
+			return terrain.deformation.loosen(center, LOOSEN_RADIUS_M, LOOSEN_DEPTH_M * part)
 		_:
 			return terrain.deformation.level(center, _used.radius, _get_strength(part))
 
@@ -488,7 +539,7 @@ func _get_problem(tool: ToolDefinition) -> String:
 			if not _using and aimed_obstacle == null:
 				return NO_TREE_MESSAGE
 		ToolDefinition.Action.BREAK:
-			if not _using and aimed_obstacle == null and aimed_stone == null:
+			if not _using and aimed_obstacle == null and aimed_stone == null and not is_loosening(tool):
 				return NO_ROCK_MESSAGE
 	return ""
 
@@ -509,7 +560,7 @@ func _has_room(target_inventory: MaterialInventory) -> bool:
 ## excavar otra.
 func _stow_shovel() -> void:
 	for id: int in shovel.get_material_ids():
-		var mass: float = minf(shovel.get_mass(id), inventory.get_free_capacity())
+		var mass: float = minf(shovel.get_mass(id), inventory.get_room(id))
 		terrain.materials.transfer(shovel, inventory, id, mass)
 
 
@@ -542,7 +593,8 @@ func _update_target() -> void:
 	var above := PhysicsRayQueryParameters3D.create(target + Vector3.UP * 3.0,
 			target + Vector3.UP * 0.02, VEHICLE_MASK | Place.BUILDING_LAYER)
 	above.hit_from_inside = true
-	has_target = space.intersect_ray(above).is_empty()
+	# Con la rueda levantada por el gato sí se llega debajo.
+	has_target = space.intersect_ray(above).is_empty() or winch.vehicle.jack.covers(target)
 	_is_under_vehicle = not has_target
 
 
@@ -552,6 +604,7 @@ func _update_object() -> void:
 	aimed_log = null
 	aimed_stone = null
 	aimed_plank = null
+	aimed_car = null
 	if current.action == ToolDefinition.Action.PLANKS:
 		aimed_plank = terrain.planks.find_at(_flatten(target)) if has_target or _is_under_vehicle else null
 		return
@@ -599,8 +652,28 @@ func _aim_at_stump(from: Vector3, forward: Vector3) -> void:
 		aimed_point = terrain.get_obstacle_ground(near)
 
 
-## Con el cabrestante vale un árbol, un tocón, un tronco o una roca.
+## Lo que se puede mover con el cable: un coche o un tronco. Null si no se apunta a ninguno.
+func _get_aimed_body() -> RigidBody3D:
+	return aimed_car if aimed_car != null else aimed_log
+
+
+## Un coche atascado se engancha por el parachoques más cercano.
+func _aim_at_car(from: Vector3, forward: Vector3) -> bool:
+	for car: StrandedCar in terrain.cars.values():
+		var middle: Vector3 = car.to_global(Vector3.UP * 0.8)
+		var near: Vector3 = from + forward * maxf((middle - from).dot(forward), 0.0)
+		if near.distance_to(middle) < CAR_AIM_M and _is_near(_flatten(car.global_position), CAR_AIM_M):
+			aimed_car = car
+			aimed_point = car.get_hook(player.global_position)
+			aimed_normal = (from - aimed_point).normalized()
+			return true
+	return false
+
+
+## Con el cabrestante vale un coche atascado, un árbol, un tocón, un tronco o una roca.
 func _aim_at_anchor(from: Vector3, forward: Vector3) -> void:
+	if _aim_at_car(from, forward):
+		return
 	_aim_at_wood(from, forward)
 	if aimed_log != null:
 		aimed_normal = (from - aimed_point).normalized()
@@ -740,10 +813,10 @@ func _draw_marker() -> void:
 			_draw_hands_marker(eye)
 			return
 		ToolDefinition.Action.WINCH:
-			_marker.visible = aimed_obstacle != null or aimed_log != null
+			_marker.visible = aimed_obstacle != null or _get_aimed_body() != null
 			if _marker.visible:
 				_marker.draw_circle(aimed_point, aimed_normal, ANCHOR_MARK_M, VALID_COLOR if winch.get_attach_problem(
-						aimed_obstacle, aimed_log, aimed_point).is_empty() else BLOCKED_COLOR, eye)
+						aimed_obstacle, _get_aimed_body(), aimed_point).is_empty() else BLOCKED_COLOR, eye)
 			return
 		ToolDefinition.Action.PLANKS:
 			var at: Vector2 = aimed_plank.place if aimed_plank != null else _flatten(target)
@@ -758,10 +831,12 @@ func _draw_marker() -> void:
 			_marker.draw_on_ground(aimed_point, stump.radius + STUMP_MARK_M, terrain.service,
 					VALID_COLOR if _using or stump.can_dig_out() else BLOCKED_COLOR, eye)
 			return
-	if not tool.needs_object():
+	var loosens: bool = is_loosening(tool)
+	if not tool.needs_object() or loosens:
+		var radius: float = LOOSEN_RADIUS_M if loosens else tool.radius
 		var allowed: bool = _using or (has_target and terrain.deformation.get_place_problem(
-				_flatten(center), tool.radius).is_empty())
-		_marker.draw_on_ground(center, tool.radius, terrain.service,
+				_flatten(center), radius).is_empty())
+		_marker.draw_on_ground(center, radius, terrain.service,
 				VALID_COLOR if allowed else BLOCKED_COLOR, eye)
 		return
 	var found: bool = aimed_obstacle != null or is_instance_valid(aimed_log) or is_instance_valid(aimed_stone)

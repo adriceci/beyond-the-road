@@ -1,0 +1,140 @@
+[gd_scene load_steps=30 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="e1"]
+[ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="e2"]
+[ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="e3"]
+[ext_resource type="Script" path="res://scripts/terrain/ground_patch.gd" id="e4"]
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="e5"]
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="e6"]
+[ext_resource type="Resource" path="res://resources/materials/earth.tres" id="e7"]
+[ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="e8"]
+[ext_resource type="Resource" path="res://resources/climates/highlands.tres" id="e9"]
+[ext_resource type="Resource" path="res://resources/tools/shovel.tres" id="e10"]
+[ext_resource type="Resource" path="res://resources/tools/shovel_fill.tres" id="e11"]
+[ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="e12"]
+[ext_resource type="Resource" path="res://resources/tools/rake.tres" id="e13"]
+[ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="e14"]
+[ext_resource type="Resource" path="res://resources/tools/pickaxe.tres" id="e15"]
+[ext_resource type="Resource" path="res://resources/tools/hands.tres" id="e16"]
+[ext_resource type="Resource" path="res://resources/tools/winch.tres" id="e17"]
+[ext_resource type="Resource" path="res://resources/tools/planks.tres" id="e18"]
+[ext_resource type="Resource" path="res://resources/contracts/highlands_supplies.tres" id="e19"]
+[ext_resource type="Resource" path="res://resources/contracts/highlands_gravel.tres" id="e20"]
+[ext_resource type="Resource" path="res://resources/contracts/highlands_rescue.tres" id="e21"]
+[ext_resource type="Resource" path="res://resources/contracts/highlands_scout.tres" id="e22"]
+[ext_resource type="Resource" path="res://resources/contracts/highlands_soil.tres" id="e23"]
+[ext_resource type="PackedScene" path="res://scenes/places/cabin.tscn" id="e24"]
+[ext_resource type="PackedScene" path="res://scenes/places/refuge.tscn" id="e25"]
+[ext_resource type="PackedScene" path="res://scenes/places/lookout.tscn" id="e26"]
+
+[sub_resource type="Resource" id="Patch_1"]
+script = ExtResource("e4")
+material = ExtResource("e8")
+depth = 0.22
+compaction = 0.25
+moisture = 0.08
+stretches = Array[Vector2]([Vector2(-52, 14), Vector2(-150, 16)])
+spots = Array[Vector3]([Vector3(24, -60, 5), Vector3(-22, -105, 5), Vector3(25, -190, 5)])
+
+[sub_resource type="Resource" id="Generator_1"]
+script = ExtResource("e2")
+material = ExtResource("e7")
+road = PackedVector2Array(0, 14, 0, 2, 9, -10, 17, -24, 10, -38, -6, -46, -18, -58, -20, -74, -10, -88, -4, -104, 4, -118, 4, -134, 14, -146, 20, -160, 12, -176, 2, -186, 4, -196, 0, -218)
+profile = PackedVector2Array(-232, 43, -212, 43, -196, 41, -172, 32, -150, 26.5, -134, 24, -104, 21.5, -90, 18, -60, 11, -40, 6.5, -16, 1.5, 0, 0, 24, 0)
+lane_width = 6
+ground_moisture = 0.1
+road_moisture = 0.12
+road_compaction = 0.78
+soil_depth = 0.35
+undulation = 0.35
+hill_height = 4.5
+mud_stretches = Array[Vector2]([Vector2(-300, 1)])
+soft_stretches = Array[Vector2]([Vector2(-190, 14)])
+grass_cover = 0.55
+grass_tint = Color(1, 0.86, 0.6, 1)
+landslide_material = ExtResource("e8")
+landslide_center = Vector2(-15.5,-28)
+landslide_radius = Vector2(7.5,6)
+patches = Array[ExtResource("e4")]([SubResource("Patch_1")])
+outcrops = Array[Vector3]([Vector3(15.4029, -22, 3.4), Vector3(-19.6567, -68, 3.6), Vector3(-8.2016, -93, 2.8), Vector3(17.1659, -152, 3.4), Vector3(12.5909, -174, 3), Vector3(-24, -20, 5), Vector3(24, -42, 6), Vector3(8, -68, 5), Vector3(-24, -88, 4), Vector3(18, -80, 5), Vector3(-14, -140, 6), Vector3(-24, -130, 4), Vector3(-4, -168, 5), Vector3(-22, -178, 5), Vector3(26, -172, 4), Vector3(18, -206, 3)])
+floor_area = Rect2(-31, -223, 62, 238)
+hills = Array[Vector4]([Vector4(-20, -14, 9, 2.4), Vector4(22, -46, 10, 3), Vector4(4, -72, 10, 3.4), Vector4(-22, -132, 11, 3), Vector4(-4, -164, 11, 3.6), Vector4(24, -200, 8, 2)])
+bumps = Array[Vector4]([Vector4(13.0352, -15, 1.2, 0.3), Vector4(10.7, -34, 1.1, -0.28), Vector4(-11, -52, 1.2, 0.32), Vector4(-19.35, -62, 1, -0.3), Vector4(-14.4996, -80, 1.3, 0.35), Vector4(8, -140, 1.2, 0.3), Vector4(18.6806, -164, 1.1, 0.34), Vector4(6, -181, 1.2, -0.3)])
+clearings = Array[Vector3]([Vector3(-8, 6, 7), Vector3(8, -214, 8), Vector3(-5.5, -117.5, 5.5)])
+
+[sub_resource type="Resource" id="Forest_1"]
+script = ExtResource("e3")
+random_seed = 33
+spacing = 3.6
+density = 0.42
+rock_share = 0.55
+margin = 1
+placed_rocks = Array[Vector3]([Vector3(16.6922, -19, 0.8), Vector3(-4.3667, -44, 1), Vector3(-12.5194, -56, 0.9), Vector3(-21.6832, -72, 1.1), Vector3(-6.5086, -91, 0.8), Vector3(7.7944, -142, 1), Vector3(20.9379, -157, 1.1), Vector3(6.1696, -179, 0.9)])
+
+[node name="Highlands" node_paths=PackedStringArray("places") instance=ExtResource("e1")]
+save_slot = "valley"
+region_name = "Altos de roca"
+climate = ExtResource("e9")
+contract_list = Array[ExtResource("e5")]([ExtResource("e19"), ExtResource("e20"), ExtResource("e21"), ExtResource("e22"), ExtResource("e23")])
+places = [NodePath("Cabin"), NodePath("Refuge"), NodePath("Lookout")]
+
+[node name="Terrain" parent="."]
+world_id = "highlands-1"
+generator = SubResource("Generator_1")
+forest_generator = SubResource("Forest_1")
+fallen_trunks = Array[Vector4]([Vector4(-17.3362, -77, 5.4, 0.2)])
+stone_stretches = Array[Vector4]([Vector4(-6, -40, 30, 0.4), Vector4(-40, -86, 34, 0.42), Vector4(-86, -134, 24, 0.4), Vector4(-134, -190, 44, 0.44), Vector4(-190, -210, 14, 0.36)])
+fences = Array[Vector3]([Vector3(-24, -36, 4.3), Vector3(-150, -166, 4.3), Vector3(-196, -208, -4.3)])
+branches = Array[Vector2]([])
+closed_border = true
+chunk_area = Rect2i(-2, -14, 5, 16)
+
+[node name="Tools" parent="."]
+tools = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e14"), ExtResource("e16")])
+catalog = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14"), ExtResource("e15"), ExtResource("e16"), ExtResource("e17"), ExtResource("e18")])
+carry_limit_kg = 12.0
+
+[node name="VehicleSpawn" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
+
+[node name="Cabin" parent="." instance=ExtResource("e24")]
+
+[node name="Building" parent="Cabin" index="0"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -9.5, 0, 6)
+
+[node name="Board" parent="Cabin" index="1"]
+transform = Transform3D(-0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, -0.7071, -4.6, 0, 2.6)
+
+[node name="Zone" parent="Cabin" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
+
+[node name="Workbench" parent="Cabin" index="3"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.6, 0, 10.6)
+
+[node name="Refuge" parent="." instance=ExtResource("e25")]
+display_name = "el refugio alto"
+
+[node name="Building" parent="Refuge" index="0"]
+transform = Transform3D(-0.7431, 0, 0.6691, 0, 1, 0, -0.6691, 0, -0.7431, 9.6, 0, -215.2)
+
+[node name="Board" parent="Refuge" index="1"]
+transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, 5.2, 0, -216.6)
+
+[node name="Zone" parent="Refuge" index="2"]
+transform = Transform3D(0.9839, 0, 0.1788, 0, 1, 0, -0.1788, 0, 0.9839, 0.7, 0, -213.5)
+
+[node name="Lookout" parent="." instance=ExtResource("e26")]
+display_name = "el mirador"
+
+[node name="Building" parent="Lookout" index="0"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.2, 0, -118)
+
+[node name="Board" parent="Lookout" index="1"]
+transform = Transform3D(-0.342, 0, -0.9397, 0, 1, 0, 0.9397, 0, -0.342, -5, 0, -113.6)
+
+[node name="Zone" parent="Lookout" index="2"]
+transform = Transform3D(0.9563, 0, -0.2924, 0, 1, 0, 0.2924, 0, 0.9563, -2.5, 0, -118.5)
+
+[editable path="Cabin"]
+[editable path="Refuge"]
+[editable path="Lookout"]

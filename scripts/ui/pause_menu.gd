@@ -5,13 +5,22 @@ extends CanvasLayer
 
 signal save_requested
 signal load_requested
+## Con varios huecos, lo que se elige es uno de ellos.
+signal slot_save_requested(slot: String)
+signal slot_load_requested(slot: String)
 signal reset_requested
 signal quit_requested(save_first: bool)
+signal options_changed
 
 static var driving_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Acelerar y frenar", "move_forward", "move_back"]),
 	PackedStringArray(["Girar", "move_left", "move_right"]),
 	PackedStringArray(["Freno", "brake"]),
+	PackedStringArray(["Cambiar de marcha", "next_tool"]),
+	PackedStringArray(["Tracción y reductora", "traction"]),
+	PackedStringArray(["Bloquear el diferencial", "diff_lock"]),
+	PackedStringArray(["Presión de las ruedas", "tire_pressure"]),
+	PackedStringArray(["Luces", "lights"]),
 	PackedStringArray(["Bajar, parado", "interact"]),
 	PackedStringArray(["Pedir un rescate", "reset_vehicle"]),
 	PackedStringArray(["Mirar", "Ratón"]),
@@ -31,8 +40,11 @@ static var walking_controls: Array[PackedStringArray] = [
 static var game_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"]),
 	PackedStringArray(["Ver contratos", "portfolio"]),
+	PackedStringArray(["Ver el mapa", "map"]),
 	PackedStringArray(["Recoger y soltar el cable", "winch", "drag_log"]),
 	PackedStringArray(["Reparar el vehículo (mantener)", "repair"]),
+	PackedStringArray(["Poner y quitar el gato", "jack"]),
+	PackedStringArray(["Inspeccionar el suelo", "inspect"]),
 ]
 static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
 const ROW_HEIGHT: float = 42.0
@@ -44,6 +56,9 @@ var rescue_cost: int = -1:
 		rescue_cost = value
 		(%Reset as Button).text = "Vehículo al inicio" if value < 0 else "Pedir un rescate"
 
+## Dónde se guardan las partidas con varios huecos, o null si solo hay uno.
+var saves: SaveGameService
+
 var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 
 @onready var _continue: Button = %Continue
@@ -51,6 +66,7 @@ var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 @onready var _controls: PanelContainer = %Controls
 @onready var _confirm: PanelContainer = %Confirm
 @onready var _sound: PanelContainer = %Sound
+@onready var _settings: OptionsPanel = %Settings
 @onready var _question: Label = %Question
 @onready var _answers: VBoxContainer = %Answers
 
@@ -58,12 +74,14 @@ var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 func _ready() -> void:
 	visible = false
 	_continue.pressed.connect(close)
-	(%Save as Button).pressed.connect(_choose.bind(save_requested.emit))
+	(%Save as Button).pressed.connect(_ask_save)
 	_load.pressed.connect(_ask_load)
 	(%Reset as Button).pressed.connect(ask_rescue)
 	(%ShowControls as Button).pressed.connect(func() -> void: _show_page(_controls))
 	(%ShowSound as Button).pressed.connect(_show_sound)
 	(%Quit as Button).pressed.connect(_ask_quit)
+	(%ShowOptions as Button).pressed.connect(func() -> void: _show_page(_settings))
+	_settings.changed.connect(options_changed.emit)
 	for button: Node in %Options.get_children():
 		_follow_mouse(button as Button)
 	_add_controls(%DrivingControls, "Conducir", driving_controls)
@@ -106,7 +124,24 @@ func _choose(action: Callable) -> void:
 	action.call()
 
 
+func _ask_save() -> void:
+	if saves == null:
+		_choose(save_requested.emit)
+		return
+	var answers: Dictionary[String, Callable] = {}
+	for slot: String in SaveSlots.MANUAL:
+		answers["%s: %s" % [SaveSlots.NAMES[slot], SaveSlots.describe(saves, slot)]] = slot_save_requested.emit.bind(slot)
+	_ask("¿Dónde quieres guardar? Lo que hubiera en ese hueco se sustituye.", answers)
+
+
 func _ask_load() -> void:
+	if saves != null:
+		var slots: Dictionary[String, Callable] = {}
+		for slot: String in SaveSlots.NAMES:
+			if saves.has_save(slot):
+				slots["%s: %s" % [SaveSlots.NAMES[slot], SaveSlots.describe(saves, slot)]] = slot_load_requested.emit.bind(slot)
+		_ask("Se perderá lo que hayas hecho desde la última vez que guardaste.", slots)
+		return
 	_ask("Se perderá lo que hayas hecho desde la última vez que guardaste.", {
 		"Cargar partida": load_requested.emit,
 	})
@@ -161,6 +196,9 @@ func _show_page(page: Control) -> void:
 	_controls.visible = page == _controls
 	_confirm.visible = page == _confirm
 	_sound.visible = page == _sound
+	_settings.visible = page == _settings
+	if page == _settings:
+		_settings.show_tab(0)
 
 
 ## Los volúmenes se vuelven a leer cada vez que se abre la página.

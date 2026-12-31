@@ -9,5 +9,6 @@ title = "Arreglar el barro"
 description = "El primer barro del camino se traga los coches. Déjalo firme, con grava o como sepas. Avisa en el refugio."
 destination = "refuge"
 reward = 500
+reputation = 2
 required_share = 0.7
 road_stretch = Vector2(-38.5, -45.5)

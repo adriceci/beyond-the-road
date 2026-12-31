@@ -19,6 +19,8 @@ var _materials: Dictionary[int, MaterialDefinition] = {}
 var _resolution: int
 var _spacing: float
 var _chunk_size: float
+## El tiempo que hace: moja, seca o hiela el suelo al leerlo.
+var _weather := GroundWeather.new()
 var _query: SurfaceQueryService
 var _next_sequence: int = 0
 ## Muestras globales modificadas desde la última recogida, por chunk. Incluye las
@@ -59,6 +61,10 @@ func get_chunk_size() -> float:
 	return _chunk_size
 
 
+func get_ground_weather() -> GroundWeather:
+	return _weather
+
+
 func get_sample_spacing() -> float:
 	return _spacing
 
@@ -97,7 +103,16 @@ func get_surface_sample(world_position: Vector3) -> SurfaceSample:
 	var data: TerrainChunkData = _find_chunk_at(world_position)
 	if data == null:
 		return null
-	return _query.sample(data, world_to_local(world_position, data.chunk_id))
+	var result: SurfaceSample = _query.sample(data, world_to_local(world_position, data.chunk_id))
+	_weather.apply(result)
+	return result
+
+
+## Como get_surface_sample, sin lo que moja o hiela el tiempo: así se mide el estado del
+## terreno y no el del día.
+func get_dry_sample(world_position: Vector3) -> SurfaceSample:
+	var data: TerrainChunkData = _find_chunk_at(world_position)
+	return _query.sample(data, world_to_local(world_position, data.chunk_id)) if data != null else null
 
 
 ## Altura de una muestra global, o NAN si no está cargada.
@@ -106,6 +121,36 @@ func get_grid_height(grid: Vector2i) -> float:
 	if data == null:
 		return NAN
 	return data.heights[_get_index(data, grid)]
+
+
+## Agua de una muestra global: altura (x) y humedad obligada (y). Con 1 puede haber agua.
+func get_grid_water(grid: Vector2i) -> Vector2:
+	var data: TerrainChunkData = _find_owner(grid)
+	if data == null or data.water_soak.is_empty():
+		return Vector2(TerrainChunkData.NO_WATER, 0.0)
+	var index: int = _get_index(data, grid)
+	return Vector2(data.water_level[index], data.water_soak[index])
+
+
+func get_grid_moisture(grid: Vector2i) -> float:
+	var data: TerrainChunkData = _find_owner(grid)
+	return 0.0 if data == null else data.surface_moisture[_get_index(data, grid)]
+
+
+## Cambia el agua de una muestra en todos los chunks que la tienen. No cambia el suelo.
+func set_grid_water(grid: Vector2i, level: float, soak: float) -> void:
+	for data: TerrainChunkData in _find_holders(grid):
+		data.add_water()
+		var index: int = _get_index(data, grid)
+		data.water_level[index] = level
+		data.water_soak[index] = soak
+
+
+func get_holder_ids(grid: Vector2i) -> Array[Vector2i]:
+	var ids: Array[Vector2i] = []
+	for data: TerrainChunkData in _find_holders(grid):
+		ids.append(data.chunk_id)
+	return ids
 
 
 ## Grosor suelto de un material en la superficie de una muestra global, en metros.
@@ -130,8 +175,16 @@ func is_firm(grid: Vector2i, pressure_kpa: float, max_moisture: float) -> bool:
 	if data == null:
 		return true
 	var index: int = _get_index(data, grid)
-	return data.support[index] >= pressure_kpa and data.loose_depth[index] <= 0.0 \
-			and data.surface_moisture[index] < max_moisture and data.surface_cover[index] >= 1.0
+	var support: float = data.support[index]
+	var moisture: float = data.surface_moisture[index]
+	if not _weather.is_neutral():
+		var material: MaterialDefinition = _materials.get(data.surface_material[index])
+		var soft: float = _weather.get_soft_moisture(moisture)
+		if material != null:
+			support *= material.get_strength_kpa(1.0, soft) / maxf(material.get_strength_kpa(1.0, moisture), 0.001)
+		moisture = soft
+	return support >= pressure_kpa and data.loose_depth[index] <= 0.0 \
+			and moisture < max_moisture and data.surface_cover[index] >= 1.0
 
 
 ## Null si el identificador no está en la paleta.

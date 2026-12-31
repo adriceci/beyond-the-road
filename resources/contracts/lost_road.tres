@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "lost_road"
+title = "Un paso en la arena"
+description = "El segundo banco de arena no deja llegar a la estación. Déjalo firme: grava, tierra o arena mojada y apretada."
+destination = "refuge"
+reward = 1700
+level = 4
+reputation = 4
+required_share = 0.7
+road_stretch = Vector2(-160, -172)

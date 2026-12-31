@@ -18,6 +18,9 @@ void vertex() {
 	tint = COLOR.rgb * mix(0.85, 1.2, shade);
 }
 
+global uniform float weather_snow;
+global uniform float weather_rain;
+
 void fragment() {
 	if (!IN_SHADOW_PASS && clear_distance > 0.0) {
 		float depth = -VERTEX.z;
@@ -30,7 +33,9 @@ void fragment() {
 			discard;
 		}
 	}
-	ALBEDO = tint;
-	ROUGHNESS = 0.95;
+	// La nieve se queda en lo que mira hacia arriba.
+	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	ALBEDO = mix(tint * mix(1.0, 0.82, weather_rain), vec3(0.76, 0.79, 0.83), smoothstep(0.3, 0.6, up.y) * smoothstep(0.1, 0.6, weather_snow));
+	ROUGHNESS = mix(0.95, 0.6, weather_rain);
 	SPECULAR = 0.2;
 }

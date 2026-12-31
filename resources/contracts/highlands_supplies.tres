@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "highlands_supplies"
+title = "Bombonas para el refugio alto"
+description = "El refugio alto se queda sin gas. Son 350 kg en cajas y la cuesta es larga: usa la reductora."
+destination = "refuge"
+reward = 720
+level = 2
+repeatable = true
+reputation = 2
+required_kg = "350.0"
+material_id = 100
+provided = true

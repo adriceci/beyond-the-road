@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://resources/models/compact_4x4.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+vehicle_id = "compact"
+display_name = "Compacto"
+description = "Ligero y maniobrable. Pasa por los sitios estrechos y se hunde poco, pero carga lo justo."
+model = ExtResource("2")

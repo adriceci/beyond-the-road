@@ -50,6 +50,7 @@ static func make_button(text: String, action: Callable) -> Button:
 		style.content_margin_bottom = 9.0
 		button.add_theme_stylebox_override(state, style)
 	button.add_theme_color_override("font_color", HudStyle.DARK)
+	button.add_theme_color_override("font_disabled_color", Color(HudStyle.DARK, 0.6))
 	for color: StringName in [&"font_hover_color", &"font_focus_color", &"font_pressed_color", &"font_hover_pressed_color"]:
 		button.add_theme_color_override(color, SHEET)
 	button.pressed.connect(action)

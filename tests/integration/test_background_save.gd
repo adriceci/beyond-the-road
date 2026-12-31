@@ -119,6 +119,7 @@ func test_world_built_ahead_is_the_same() -> void:
 ## Cerrar el juego a media carga no deja hilos trabajando sobre algo ya liberado.
 func test_closing_while_loading() -> void:
 	var start: GameStart = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	start.asks = false
 	tree.root.add_child(start)
 	for i: int in 8:
 		await tree.process_frame

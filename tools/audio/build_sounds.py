@@ -317,6 +317,27 @@ def ground_roll_rock(rng):
     return out + 0.35 * band(rng, n, 1800, 6000, -3) * drift(rng, n, 14, 0.6, 1.2)
 
 
+@sound(True, text="Rodar por nieve")
+def ground_roll_snow(rng):
+    n = int(4 * RATE)
+    out = band(rng, n, 50, 300, -3) * drift(rng, n, 5, 0.7, 1.2)
+    out += 0.5 * band(rng, n, 500, 2600, -4) * drift(rng, n, 13, 0.3, 1.3)
+    return out + 0.55 * norm(scatter(rng, np.zeros(n), 190, lambda: grain(rng, 600, 2800, rng.uniform(0.006, 0.014), 0.003), 1.6))
+
+
+@sound(True, text="Rodar por arena")
+def ground_roll_sand(rng):
+    n = int(4 * RATE)
+    out = 0.8 * band(rng, n, 60, 320, -3) * drift(rng, n, 4, 0.75, 1.2)
+    return out + 0.6 * band(rng, n, 1800, 7000, -2) * drift(rng, n, 10, 0.4, 1.25)
+
+
+@sound(True, text="Rodar por asfalto")
+def ground_roll_asphalt(rng):
+    n = int(4 * RATE)
+    out = band(rng, n, 140, 700, -5) * drift(rng, n, 4, 0.9, 1.1)
+    return out + 0.4 * band(rng, n, 700, 2400, -4) * tread(n, 34, 0.3)
+
 def tread(n, hertz, depth):
     """Los tacos del neumático pasan a ritmo constante."""
     t = np.arange(n) / RATE
@@ -347,6 +368,26 @@ def ground_slip_gravel(rng):
     out += 1.1 * norm(scatter(rng, np.zeros(n), 900, lambda: grain(rng, 1300, 7500, rng.uniform(0.002, 0.006)), 2.2)) * tread(n, 21, 0.4)
     return out + 0.5 * norm(scatter(rng, np.zeros(n), 26, lambda: modes(rng, [(rng.uniform(300, 900), 0.012, 1), (1900, 0.006, 0.5)], 0.06)))
 
+
+@sound(True, text="Patinar en nieve")
+def ground_slip_snow(rng):
+    n = int(3 * RATE)
+    out = band(rng, n, 120, 1100, -3) * tread(n, 19, 0.6) * drift(rng, n, 6, 0.75, 1.2)
+    return out + 0.6 * norm(scatter(rng, np.zeros(n), 320, lambda: grain(rng, 700, 3600, rng.uniform(0.005, 0.012), 0.002)))
+
+
+@sound(True, text="Patinar en arena")
+def ground_slip_sand(rng):
+    n = int(3 * RATE)
+    out = 0.6 * band(rng, n, 110, 900, -3) * tread(n, 18, 0.6)
+    return out + band(rng, n, 1500, 7500, -2) * tread(n, 18, 0.65) * drift(rng, n, 7, 0.7, 1.2)
+
+
+@sound(True, text="Chirriar en asfalto")
+def ground_slip_asphalt(rng):
+    n = int(3 * RATE)
+    out = band(rng, n, 780, 960, 0) * drift(rng, n, 6, 0.6, 1.3) + 0.5 * band(rng, n, 1580, 1880, 0) * drift(rng, n, 8, 0.4, 1.3)
+    return out + 0.35 * band(rng, n, 200, 3000, -3)
 
 @sound(True, text="Rodar por un charco")
 def ground_water(rng):
@@ -414,6 +455,18 @@ def player_step_rock(rng):
     return step(rng, rng.uniform(110, 135), 1100, 5000, 0.009, 1.0)
 
 
+@sound(variants=5, text="Paso en nieve")
+def player_step_snow(rng):
+    out = step(rng, rng.uniform(62, 76), 400, 1900, 0.05, 0.6)
+    for i in range(34):
+        add(out, grain(rng, 700, 3000, 0.006, 0.002), 0.01 + i * 0.004, rng.uniform(0.2, 0.7))
+    return out
+
+
+@sound(variants=5, text="Paso en arena")
+def player_step_sand(rng):
+    return step(rng, rng.uniform(66, 82), 1500, 6500, 0.045, 0.7)
+
 @sound(variants=3, text="Paso en un charco")
 def player_step_water(rng):
     out = step(rng, 90, 700, 5500, 0.05, 1.0)
@@ -450,6 +503,38 @@ def tool_dig_earth(rng):
     add(out, grain(rng, 250, 1800, 0.045, 0.02), 0.14, 0.7)
     return out
 
+
+@sound(variants=4, text="Clavar la pala en nieve")
+def tool_dig_snow(rng):
+    out = np.zeros(int(0.42 * RATE))
+    add(out, grain(rng, 500, 2600, 0.05, 0.012), 0, 0.9)
+    for _ in range(24):
+        add(out, grain(rng, 700, 3200, 0.007, 0.002), rng.uniform(0, 0.2), rng.uniform(0.2, 0.7))
+    return out
+
+
+@sound(variants=4, text="Clavar la pala en arena")
+def tool_dig_sand(rng):
+    out = np.zeros(int(0.42 * RATE))
+    add(out, grain(rng, 1300, 7000, 0.05, 0.008), 0, 1.0)
+    add(out, grain(rng, 900, 4500, 0.06, 0.03), 0.13, 0.6)
+    return out
+
+
+@sound(variants=3, text="Soltar nieve")
+def tool_drop_snow(rng):
+    out = np.zeros(int(0.5 * RATE))
+    add(out, modes(rng, [(70, 0.05, 1.2)], 0.25), 0.02)
+    add(out, grain(rng, 250, 1600, 0.09, 0.02), 0, 0.9)
+    return out
+
+
+@sound(variants=3, text="Soltar arena")
+def tool_drop_sand(rng):
+    out = np.zeros(int(0.6 * RATE))
+    add(out, grain(rng, 1200, 6500, 0.14, 0.05), 0, 1.0)
+    add(out, modes(rng, [(85, 0.03, 0.7)], 0.2), 0.05)
+    return out
 
 @sound(variants=4, text="Clavar la pala en barro")
 def tool_dig_mud(rng):
@@ -770,6 +855,28 @@ def ambience_wind(rng):
     wind = gusts(rng, n, 6)
     out = band(rng, n, 45, 260, -4) * (0.3 + 0.7 * wind)
     return out + 0.4 * band(rng, n, 260, 1100, -6) * wind ** 2
+
+
+@sound(True, text="Lluvia sobre el bosque")
+def ambience_rain(rng):
+    # Un fondo grave y miles de gotas sueltas sobre hojas y tierra.
+    n = int(16 * RATE)
+    out = band(rng, n, 300, 2600, -4) * (0.8 + 0.2 * gusts(rng, n, 4))
+    drops = np.zeros(n)
+    for _ in range(2600):
+        add(drops, grain(rng, 700, 4200, 0.008, 0.003), rng.uniform(0, 16), rng.uniform(0.1, 1) ** 2, True)
+    return norm(out) + 0.5 * norm(drops)
+
+
+@sound(variants=2, text="Trueno lejano")
+def ambience_thunder(rng):
+    n = int(6.5 * RATE)
+    t = np.arange(n) / RATE
+    shape = np.zeros(n)
+    for _ in range(7):
+        at = rng.uniform(0, 2.6)
+        shape += rng.uniform(0.3, 1) * np.where(t > at, np.exp(-(t - at) / rng.uniform(0.4, 1.4)), 0) * np.clip((t - at) / 0.05, 0, 1)
+    return (band(rng, n, 30, 190, -4) + 0.25 * band(rng, n, 190, 700, -6) * np.exp(-t / 1.2)) * shape
 
 
 @sound(variants=3, text="Un árbol cruje con el viento")

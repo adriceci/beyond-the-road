@@ -247,6 +247,51 @@ def refuge():
     return root
 
 
+def lookout():
+    """Mirador de 4,2 x 3,2 m: tejado sobre postes, barandilla, mesa y un catalejo."""
+    rng = random.Random(21)
+    root = empty("Lookout")
+    base = MeshKit()
+    _masonry(base, 2.1, 1.6, -1.2, 0.16, rng, 0.7)
+    for i in range(11):
+        base.box((-1.9 + i * 0.38, 0, 0.20), (0.36, 3.1, 0.07), "Panel" if i % 2 else "LogB")
+    base.build("Base", parent=root)
+    frame = MeshKit()
+    for x in (-1.9, 1.9):
+        for y in (-1.4, 1.4):
+            frame.box((x, y, 1.45), (0.16, 0.16, 2.5), "Beam", bevel=0.012)
+            frame.rod((x, y, 2.1), (x * 0.68, y, 2.6), 0.045, "Beam", sides=6)
+    for y in (-1.4, 1.4):
+        frame.box((0, y, 2.68), (4.2, 0.16, 0.16), "Beam")
+    for x in (-1.9, 0, 1.9):
+        frame.box((x, 0, 2.68), (0.14, 3.0, 0.14), "Beam")
+    # Barandilla por detrás y a los lados. Delante se entra.
+    for z in (0.62, 1.05):
+        frame.box((0, -1.4, z), (3.7, 0.07, 0.10), "LogA")
+        for x in (-1.9, 1.9):
+            frame.box((x, 0, z), (0.07, 2.7, 0.10), "LogA")
+    frame.build("Frame", parent=root)
+    roof = MeshKit()
+    _shingles(roof, 2.45, 2.0, 2.66, 3.7, ("RoofRed", "RoofRedDark", "RoofRed"), rng, courses=6)
+    roof.box((0, 0, 3.72), (4.95, 0.2, 0.09), "RoofRedDark", taper=(1, 0.5))
+    roof.build("Roof", parent=root)
+    parts = MeshKit()
+    parts.box((-1.0, -0.6, 0.92), (1.3, 0.7, 0.07), "LogB", bevel=0.01)
+    for x in (-1.5, -0.5):
+        parts.box((x, -0.6, 0.56), (0.09, 0.55, 0.66), "Beam")
+    parts.box((-1.0, 0.15, 0.60), (1.3, 0.30, 0.07), "Panel", bevel=0.01)
+    for x in (-1.5, -0.5):
+        parts.box((x, 0.15, 0.40), (0.08, 0.24, 0.34), "Beam")
+    for a in range(3):
+        t = a * math.tau / 3
+        parts.rod((1.0, -0.8, 1.32), (1.0 + 0.32 * math.cos(t), -0.8 + 0.32 * math.sin(t), 0.24), 0.022, "Beam", sides=6)
+    parts.rod((1.0, -0.52, 1.36), (1.0, -1.12, 1.46), 0.045, "ToolOrange", 0.06, sides=10)
+    _lantern(parts, (-1.62, 1.44, 2.12))
+    parts.build("Details", parent=root)
+    empty("Lantern", (-1.62, 1.44, 2.12), root)
+    return root
+
+
 def _board(name, roof_mats, papers, seed):
     """Tablón: postes, panel de 1,4 x 0,95 m y tejadillo. Cada hoja es una pieza suelta."""
     rng = random.Random(seed)
@@ -339,4 +384,4 @@ def workbench():
     return root
 
 
-BUILDERS = {"portfolio": portfolio, "workbench": workbench, "cabin": cabin, "refuge": refuge, "notice_board": notice_board, "notice_board_refuge": notice_board_refuge}
+BUILDERS = {"portfolio": portfolio, "workbench": workbench, "cabin": cabin, "refuge": refuge, "lookout": lookout, "notice_board": notice_board, "notice_board_refuge": notice_board_refuge}

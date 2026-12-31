@@ -5,6 +5,8 @@
 [resource]
 script = ExtResource("1_def")
 material_id = 100
+loose_density = 970.0
+dense_density = 970.0
 display_name = "Suministros"
 surface_color = Color(0.36, 0.45, 0.27, 1)
 ui_color = Color(0.62, 0.74, 0.47, 1)

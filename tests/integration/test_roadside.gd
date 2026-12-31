@@ -64,6 +64,8 @@ func test_g04_nothing_in_the_way() -> void:
 	var paths: Array[PackedVector2Array] = generator.get_detour_paths()
 	check(_session.terrain.roadside.pieces.size() > 25, "%d piezas" % _session.terrain.roadside.pieces.size())
 	for piece: Breakable in _session.terrain.roadside.pieces:
+		if piece.kind == Breakable.Kind.BRANCH:
+			continue  # Las ramas salen de un árbol y se meten en el camino a propósito.
 		var reach: float = 1.0 if piece.kind == Breakable.Kind.FENCE else 0.1
 		check(absf(generator._locate(piece.place).x) > generator.lane_width * 0.5 + 0.2, "fuera del camino: %s" % piece.place)
 		check(SpikeTerrainGenerator._get_path_distance(piece.place, paths, 6.0) > generator.detour_width * 0.5 + reach,

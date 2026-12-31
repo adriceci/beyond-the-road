@@ -3,7 +3,7 @@ extends RefCounted
 ## Cambio propuesto sobre el terreno. TerrainService lo valida y lo aplica entero
 ## o no lo aplica.
 
-enum Operation { EXCAVATE, DEPOSIT, LEVEL, COMPACT, WHEEL, SLUMP }
+enum Operation { EXCAVATE, DEPOSIT, LEVEL, COMPACT, WHEEL, SLUMP, LOOSEN }
 
 var operation: Operation
 ## Estado final propuesto de cada muestra afectada, sin repetir muestras.

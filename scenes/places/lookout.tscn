@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/place.gd" id="1_place"]
+[ext_resource type="PackedScene" path="res://scenes/places/notice_board.tscn" id="2_board"]
+[ext_resource type="Texture2D" path="res://resources/ui/parking_zone.svg" id="3_zone"]
+[ext_resource type="PackedScene" path="res://resources/models/lookout.glb" id="4_model"]
+
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(4.2, 2.72, 3.2)
+
+[sub_resource type="ConvexPolygonShape3D" id="ShapeRoof"]
+points = PackedVector3Array(-2.45, 2.62, -2, 2.45, 2.62, -2, -2.45, 2.62, 2, 2.45, 2.62, 2, -2.45, 3.74, 0, 2.45, 3.74, 0)
+
+[node name="Lookout" type="Node3D"]
+script = ExtResource("1_place")
+place_id = "lookout"
+display_name = "el mirador"
+footprint = Vector2(4.2, 3.2)
+
+[node name="Building" type="Node3D" parent="."]
+
+[node name="Model" parent="Building" instance=ExtResource("4_model")]
+
+[node name="Body" type="StaticBody3D" parent="Building"]
+collision_layer = 40
+collision_mask = 0
+
+[node name="Base" type="CollisionShape3D" parent="Building/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.125, 0)
+shape = SubResource("Shape")
+
+[node name="Roof" type="CollisionShape3D" parent="Building/Body"]
+shape = SubResource("ShapeRoof")
+
+[node name="Board" parent="." instance=ExtResource("2_board")]
+
+[node name="Zone" type="Decal" parent="."]
+size = Vector3(4.5, 3, 8)
+texture_albedo = ExtResource("3_zone")
+upper_fade = 0.1
+lower_fade = 0.1
+cull_mask = 2

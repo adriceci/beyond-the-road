@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "pass_sand"
+title = "Arena para el hielo"
+description = "Quieren echar arena en la entrada del refugio del paso. Lleva 400 kg. La hay en el Territorio perdido."
+destination = "refuge"
+reward = 1300
+level = 4
+reputation = 4
+required_kg = "400.0"
+material_id = 4

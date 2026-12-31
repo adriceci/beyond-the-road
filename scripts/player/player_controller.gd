@@ -155,9 +155,15 @@ func get_shape() -> Shape3D:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var motion: InputEventMouseMotion = event
-		set_view(_yaw.rotation.y - motion.relative.x * MOUSE_SENSITIVITY,
-				_pitch.rotation.x - motion.relative.y * MOUSE_SENSITIVITY)
+		var way: Vector2 = (event as InputEventMouseMotion).relative * MOUSE_SENSITIVITY * float(GameSettings.get_value("mouse_speed"))
+		set_view(_yaw.rotation.y - way.x, _pitch.rotation.x - way.y)
+
+
+## Con el mando se mira con la palanca derecha.
+func _process(delta: float) -> void:
+	var look: Vector2 = InputSetup.get_look(delta) * MOUSE_SENSITIVITY * float(GameSettings.get_value("mouse_speed"))
+	if state != State.INACTIVE and look != Vector2.ZERO:
+		set_view(_yaw.rotation.y - look.x, _pitch.rotation.x - look.y)
 
 
 func _physics_process(delta: float) -> void:

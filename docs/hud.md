@@ -6,14 +6,14 @@
 
 ## Regla general
 
-El suelo es el protagonista. El centro de la pantalla queda libre y cada dato aparece solo cuando sirve para decidir algo. No se dibuja nada que el juego todavía no tenga: combustible, temperatura, luces, brújula y minimapa quedan fuera.
+El suelo es el protagonista. El centro de la pantalla queda libre y cada dato aparece solo cuando sirve para decidir algo. La brújula, el minimapa y los consejos se pueden quitar en Opciones.
 
 ## Conduciendo
 
 Un cuadro de mandos abajo a la derecha (`scripts/ui/dashboard.gd`). Los estados no llevan texto: son testigos como los de un coche, casi invisibles cuando están apagados.
 
 - **Velocímetro** de aguja hasta 80 km/h, con la velocidad en números.
-- **Marcha:** N parado, R marcha atrás y de 1 a 3 hacia delante. Es la misma que se oye en el motor; todavía no cambia cómo empuja el vehículo.
+- **Marcha:** N parado, R marcha atrás y de 1 a 3 hacia delante. Es la misma que se oye en el motor. Al lado, la tracción: 2H, 4H o 4L (reductora).
 - **Ruedas:** el vehículo visto desde arriba. Cada rueda tiene el color del suelo que pisa: claro si es firme, ámbar si es blando y rojo si se hunde o patina. Una rueda pinchada sale tachada. Los límites están en `scripts/vehicle/wheel_grip.gd`.
 - **Piezas** (fila de arriba). La barra de debajo es lo que le queda a cada una; la de los neumáticos tiene un tramo por rueda. Un aviso nuevo parpadea unos segundos.
 
@@ -32,9 +32,28 @@ Un cuadro de mandos abajo a la derecha (`scripts/ui/dashboard.gd`). Los estados 
 | Rueda enterrada, ámbar o rojo | Suelo blando, o alguna rueda se hunde |
 | Rueda sobre olas, azul | Alguna rueda pisa un charco |
 | (P), rojo | Freno puesto, también el automático al parar |
+| Surtidor, con barra | Combustible que queda |
+| Termómetro, con barra | Temperatura del motor |
+| Ejes, encendido | Diferencial bloqueado |
+| Faro, encendido | Luces puestas |
 
 - **Carga del vehículo**, si lleva algo.
 - **Bajar**, solo con el vehículo parado.
+
+- **Arriba, en el centro:** la brújula, con la hora, el cielo y la temperatura.
+- **Minimapa:** el camino cercano y los sitios.
+
+## Mapa de expedición
+
+Tecla M (`expedition_map.gd`). Enseña la región entera, los sitios y una marca que pone el jugador. A la derecha, el tiempo, el encargo en curso y las demás regiones. Para viajar hay que estar al volante y aparcado en la zona de un sitio; si falta algo, lo dice debajo.
+
+## Inspección del suelo
+
+Tecla I, a pie (`ground_panel.gd`): de qué es el suelo señalado, cuánto aguanta y por qué.
+
+## Consejos
+
+En las primeras partidas sale un consejo cuando hace falta: patinar, suelo blando, poco combustible, de noche (`tips.gd`). Cada uno sale una vez.
 
 ## A pie
 

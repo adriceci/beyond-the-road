@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "pass_supplies"
+title = "Medicinas para el paso"
+description = "El refugio del paso está aislado. Llévales 450 kg de cajas antes de que vuelva a nevar."
+destination = "refuge"
+reward = 980
+level = 3
+repeatable = true
+reputation = 2
+required_kg = "450.0"
+material_id = 100
+provided = true

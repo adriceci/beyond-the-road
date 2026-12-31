@@ -17,6 +17,7 @@ func test_physics_backend() -> void:
 func test_main_scene() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
 	var start: GameStart = (load(path) as PackedScene).instantiate()
+	start.asks = false
 	tree.root.add_child(start)
 	var session: SpikeSession = await start.started
 	check(session.terrain.world_id == "valley-1", "empieza en el valle")
@@ -37,3 +38,9 @@ func test_inspector() -> void:
 	inspector.inspect(session.get_viewport().get_visible_rect().size * 0.5)
 	check(inspector.label.text.contains("Tierra compactada al 30 %: 60.0 cm"), "inspector: %s" % inspector.label.text)
 	await TerrainFixture.free_nodes(tree, [session])
+
+
+## Al pasar las escenas a binario, la exportación pierde datos (el camino, los encargos) sin avisar.
+func test_export_keeps_scenes_as_text() -> void:
+	check(ProjectSettings.get_setting("editor/export/convert_text_resources_to_binary", true) == false,
+			"las escenas se exportan como texto")

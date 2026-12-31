@@ -4,7 +4,8 @@ extends Node3D
 ## pisan, y polvo si está seco. Más cuanto más patinan y más deprisa se va.
 
 const KINDS: Array[ParticleKind.Kind] = [ParticleKind.Kind.EARTH, ParticleKind.Kind.MUD,
-	ParticleKind.Kind.GRAVEL, ParticleKind.Kind.WATER, ParticleKind.Kind.DUST]
+	ParticleKind.Kind.GRAVEL, ParticleKind.Kind.WATER, ParticleKind.Kind.DUST,
+	ParticleKind.Kind.SNOW, ParticleKind.Kind.SAND]
 const SLIP_START: float = 0.8
 const SLIP_FULL: float = 4.0
 ## Velocidad desde la que rodar ya levanta algo, y con la que levanta lo que más, en m/s.
@@ -13,6 +14,8 @@ const ROLL_FULL: float = 8.0
 ## Parte que levanta una rueda que rueda sin patinar.
 const ROLL_SHARE: float = 0.7
 const LEAST: float = 0.05
+## Un suelo que aguanta más que esto, como el asfalto, no suelta trozos.
+const HARD_KPA: float = 600.0
 const MIN_SPEED: float = 1.6
 const MAX_SPEED: float = 7.5
 
@@ -79,12 +82,12 @@ static func get_levels(wheel: VehicleWheel, rock: MaterialDefinition) -> Diction
 		result[kind] = strength
 	# El polvo solo sale de lo seco.
 	var dry: float = 1.0 - smoothstep(0.25, 0.55, wheel.surface.moisture)
-	if kind != ParticleKind.Kind.WATER and kind != ParticleKind.Kind.MUD:
+	if kind not in [ParticleKind.Kind.WATER, ParticleKind.Kind.MUD, ParticleKind.Kind.SNOW]:
 		result[ParticleKind.Kind.DUST] = strength * dry
 	return result
 
 
-## Lo que salta de un suelo, o -1 si es roca y solo da polvo.
+## Lo que salta de un suelo, o -1 si es roca o asfalto y solo da polvo.
 static func get_ground_kind(surface: SurfaceSample, rock: MaterialDefinition) -> int:
 	if surface.water_depth > 0.01:
 		return ParticleKind.Kind.WATER
@@ -97,8 +100,12 @@ static func get_ground_kind(surface: SurfaceSample, rock: MaterialDefinition) ->
 
 
 static func get_material_kind(material: MaterialDefinition, moisture: float, rock: MaterialDefinition) -> int:
-	if material == null or material == rock:
+	if material == null or material == rock or material.bearing_strength_kpa > HARD_KPA:
 		return -1
+	if material.is_snow:
+		return ParticleKind.Kind.SNOW
+	if material.moisture_sensitivity < 0.0:
+		return ParticleKind.Kind.SAND
 	# Solo la tierra se vuelve barro.
 	if material.wet_audio == null:
 		return ParticleKind.Kind.GRAVEL

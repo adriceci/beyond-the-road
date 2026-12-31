@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/animation/vehicle_animator.gd" id="5_animator"]
 [ext_resource type="PackedScene" path="res://resources/models/character.glb" id="6_character"]
 [ext_resource type="Script" path="res://scripts/animation/driver_animator.gd" id="7_driver"]
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_lights.gd" id="8_lights"]
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_dirt.gd" id="9_dirt"]
 
 [sub_resource type="ConvexPolygonShape3D" id="ChassisShape_1"]
 points = PackedVector3Array(-0.65, 0.2, -1.5, -0.65, 0.05, -1.5, -0.65, -0.05, -0.8, -0.4, -0.2, -0.6, -0.65, 0.2, 1.5, -0.65, 0.05, 1.5, -0.65, -0.05, 0.8, -0.4, -0.2, 0.6, 0.65, 0.2, -1.5, 0.65, 0.05, -1.5, 0.65, -0.05, -0.8, 0.4, -0.2, -0.6, 0.65, 0.2, 1.5, 0.65, 0.05, 1.5, 0.65, -0.05, 0.8, 0.4, -0.2, 0.6)
@@ -43,6 +45,14 @@ driver = NodePath("../Driver")
 [node name="Cargo" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 1)
 script = ExtResource("3_cargo")
+
+[node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("vehicle")]
+script = ExtResource("8_lights")
+vehicle = NodePath("..")
+
+[node name="Dirt" type="Node" parent="." node_paths=PackedStringArray("vehicle")]
+script = ExtResource("9_dirt")
+vehicle = NodePath("..")
 
 [node name="Wheels" type="Node3D" parent="."]
 

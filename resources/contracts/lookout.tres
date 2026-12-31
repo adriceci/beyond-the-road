@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "lookout"
+title = "Leña y víveres al mirador"
+description = "Lleva 200 kg de cajas al mirador, a mitad de camino del refugio. Te las cargamos aquí."
+destination = "lookout"
+reward = 220
+repeatable = true
+level = 1
+required_kg = 200
+material_id = 100
+provided = true

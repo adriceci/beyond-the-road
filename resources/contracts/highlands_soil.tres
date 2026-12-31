@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "highlands_soil"
+title = "Tierra para un huerto"
+description = "Arriba solo hay piedra. Lleva 600 kg de tierra al refugio alto."
+destination = "refuge"
+reward = 860
+level = 3
+reputation = 3
+required_kg = "600.0"
+material_id = 1

@@ -38,6 +38,8 @@ const POOL_FREEBOARD_M: float = 0.03
 @export_group("Hierba")
 ## Hierba fuera del camino, de 0 a 1. Con 0 no hay.
 @export_range(0.0, 1.0, 0.01) var grass_cover: float = 0.0
+## Multiplica el color de la hierba: más amarilla en lo seco.
+@export var grass_tint: Color = Color.WHITE
 
 @export_group("Desvíos")
 ## Pasos firmes por el bosque para rodear el barro. Cada uno es una lista de puntos (X, Z)
@@ -124,6 +126,21 @@ func add_pools(data: TerrainChunkData) -> void:
 				_dig_pool(data, pool)
 
 
+## Altura del agua de un charco lleno: manda el punto más bajo de su orilla.
+func get_pool_level(pool: Vector4) -> float:
+	var level: float = INF
+	for i: int in 24:
+		var angle: float = i * TAU / 24.0
+		level = minf(level, get_height(Vector2(pool.x, pool.y)
+				+ Vector2.from_angle(angle) * _get_pool_radius(angle, pool)))
+	return level - POOL_FREEBOARD_M
+
+
+## Cómo se llama un punto, para saber de dónde sale el material.
+func get_place_name(point: Vector2) -> String:
+	return "el derrumbe" if _get_landslide_depth(point) > 0.0 else "el monte"
+
+
 ## Pone los charcos en un terreno guardado antes de que existieran. Donde ya se ha echado
 ## otro material no hay charco, para no estropear un camino reparado.
 func add_missing_pools(chunks: Array[TerrainChunkData]) -> void:
@@ -163,13 +180,7 @@ func _is_plain_ground(data: TerrainChunkData, pool: Vector4) -> bool:
 
 ## Hunde el suelo, lo moja y pone el agua. La tierra no se quita: baja la roca.
 func _dig_pool(data: TerrainChunkData, pool: Vector4) -> void:
-	# El agua es horizontal, así que manda el punto más bajo de la orilla.
-	var level: float = INF
-	for i: int in 24:
-		var angle: float = i * TAU / 24.0
-		level = minf(level, get_height(Vector2(pool.x, pool.y)
-				+ Vector2.from_angle(angle) * _get_pool_radius(angle, pool)))
-	level -= POOL_FREEBOARD_M
+	var level: float = get_pool_level(pool)
 	data.add_water()
 	var materials: Dictionary[int, MaterialDefinition] = {material.material_id: material}
 	var area: Rect2i = _get_pool_samples(data, pool)

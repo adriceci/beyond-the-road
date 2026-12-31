@@ -16,6 +16,8 @@ var contact_normal: Vector3 = Vector3.UP
 var forward: Vector3 = Vector3.FORWARD
 ## Carga normal sobre el suelo, en N.
 var load_n: float = 0.0
+## Lo más que puede empujar sin patinar, en N.
+var grip_n: float = 0.0
 ## Velocidad del neumático respecto al suelo, en m/s (x: lateral, y: longitudinal).
 var slip: Vector2 = Vector2.ZERO
 ## Velocidad del centro de la rueda sobre el suelo, en m/s.

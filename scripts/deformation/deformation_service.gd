@@ -222,6 +222,24 @@ func compact(center: Vector2, radius: float, strength: float) -> MutationResult:
 	return result
 
 
+## Rompe lo apretado hasta una profundidad: queda suelto y ocupa más.
+func loosen(center: Vector2, radius: float, depth: float) -> MutationResult:
+	var error: String = _validate(center, radius, depth)
+	if not error.is_empty():
+		return MutationResult.failure(error)
+	var mutation := TerrainMutation.new(TerrainMutation.Operation.LOOSEN)
+	mutation.columns = _terrain.read_columns_in_radius(center, radius)
+	var moved: float = 0.0
+	for column: TerrainColumn in mutation.columns:
+		moved += column.loosen(depth * get_falloff(_terrain.grid_to_world(column.grid), center, radius))
+	if moved <= 0.0:
+		return MutationResult.failure("Aquí ya está suelto")
+	var result: MutationResult = _terrain.apply_mutation(mutation)
+	if result.ok:
+		_wear_grass(mutation.columns, center, radius, GRASS_WEAR_DIGGING)
+	return result
+
+
 ## Paso de una rueda. Comprime el suelo hasta que aguanta la presión y desplaza
 ## parte hacia los lados si está húmedo o si el neumático patina.
 func apply_wheel(contact: WheelContact) -> MutationResult:
@@ -525,7 +543,8 @@ func _compress(column: TerrainColumn, contact: WheelContact, weight: float) -> v
 			continue
 		var layer: TerrainLayer = column.layers[i]
 		var passes: float = contact.passes * weight * ratios[i]
-		var full_strength: float = maxf(layer.material.get_strength_kpa(1.0, layer.moisture), 0.001)
+		var full_strength: float = maxf(layer.material.get_strength_kpa(
+				1.0, _terrain.get_ground_weather().get_soft_moisture(layer.moisture)), 0.001)
 		var balance: float = minf(
 				contact.pressure_kpa * ratios[i] / full_strength, WHEEL_MAX_COMPACTION)
 		var target: float = _get_firm_compaction(column, i)
@@ -574,11 +593,12 @@ func _get_displaced_depth(column: TerrainColumn, contact: WheelContact) -> float
 func _get_layer_flow(layer: TerrainLayer, contact: WheelContact) -> float:
 	var material: MaterialDefinition = layer.material
 	var flow: float = 0.0
-	if layer.moisture >= PLASTIC_LIMIT:
-		flow = material.plastic_flow * contact.passes * layer.moisture * layer.moisture \
+	var moisture: float = _terrain.get_ground_weather().get_soft_moisture(layer.moisture)
+	if moisture >= PLASTIC_LIMIT:
+		flow = material.plastic_flow * contact.passes * moisture * moisture \
 				* contact.pressure_kpa / 50.0
 	var shear: float = material.shear_rate * contact.slip_distance \
-			* lerpf(0.3, 1.0, layer.moisture)
+			* lerpf(0.3, 1.0, moisture)
 	return minf(flow + shear, MAX_DISPLACED_DEPTH_M)
 
 

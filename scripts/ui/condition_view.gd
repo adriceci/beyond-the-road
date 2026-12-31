@@ -13,6 +13,7 @@ const ICONS: Dictionary[int, Texture2D] = {
 const KIT_ICONS: Dictionary[int, Texture2D] = {
 	Repairs.Kit.TIRE: ICONS[VehicleCondition.Part.TIRES],
 	Repairs.Kit.MECHANIC: preload("res://resources/ui/icons/lamp_wrench.svg"),
+	Repairs.Kit.FUEL: preload("res://resources/ui/icons/lamp_fuel.svg"),
 }
 
 ## A pie se ven también los repuestos que se llevan, que es cuando se gastan.

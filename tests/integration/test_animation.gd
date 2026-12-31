@@ -166,7 +166,7 @@ func test_cabin_does_not_change_the_handling() -> void:
 	await _start()
 	var vehicle: TestVehicleController = _session.vehicle
 	for load_mass: float in [0.0, 400.0]:
-		vehicle.set_cargo_mass(load_mass)
+		vehicle.set_cargo_mass(load_mass, vehicle.center_of_mass_offset)
 		await _wait(3)
 		var expected: Vector3 = TestVehicleController.INERTIA_PER_KG * vehicle.mass
 		check(vehicle.inertia.is_equal_approx(expected), "con %.0f kg: %s" % [load_mass, vehicle.inertia])

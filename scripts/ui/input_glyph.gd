@@ -21,7 +21,9 @@ const KEY_NAMES: Dictionary[int, String] = {
 static func create(source: String, factor: float = 1.0) -> Control:
 	if not InputMap.has_action(source):
 		return _create_key(source, factor)
-	var event: InputEvent = InputMap.action_get_events(source)[0]
+	var event: InputEvent = _pick_event(source)
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return _create_key(InputSetup.get_pad_name(event), factor)
 	if event is InputEventMouseButton:
 		var icon := TextureRect.new()
 		icon.texture = MOUSE_ICONS[(event as InputEventMouseButton).button_index]
@@ -32,6 +34,15 @@ static func create(source: String, factor: float = 1.0) -> Control:
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return icon
 	return _create_key(get_key_name(event as InputEventKey), factor)
+
+
+## El del mando si se está jugando con él y esa acción lo tiene.
+static func _pick_event(action: String) -> InputEvent:
+	var events: Array[InputEvent] = InputMap.action_get_events(action)
+	for event: InputEvent in events:
+		if (event is InputEventJoypadButton or event is InputEventJoypadMotion) == InputSetup.using_pad:
+			return event
+	return events[0]
 
 
 ## Nombre de la tecla en el teclado del jugador.

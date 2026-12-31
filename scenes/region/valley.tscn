@@ -1,6 +1,14 @@
 [gd_scene load_steps=16 format=3]
 
 [ext_resource type="Resource" path="res://resources/contracts/road.tres" id="20_road"]
+[ext_resource type="Resource" path="res://resources/climates/valley.tres" id="21_climate"]
+[ext_resource type="Resource" path="res://resources/contracts/firewood.tres" id="22_firewood"]
+[ext_resource type="Resource" path="res://resources/contracts/scree.tres" id="23_scree"]
+[ext_resource type="Resource" path="res://resources/contracts/lookout.tres" id="24_lookout"]
+[ext_resource type="Resource" path="res://resources/contracts/rescue.tres" id="25_rescue"]
+[ext_resource type="Resource" path="res://resources/contracts/crossing.tres" id="26_crossing"]
+[ext_resource type="Resource" path="res://resources/contracts/garden.tres" id="27_garden"]
+[ext_resource type="PackedScene" path="res://scenes/places/lookout.tscn" id="28_lookout"]
 [ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="3_forest"]
@@ -40,11 +48,11 @@ landslide_center = Vector2(-15.5, -88)
 landslide_radius = Vector2(7.5, 6)
 hills = Array[Vector4]([Vector4(29, -180, 11, 1.6), Vector4(-20, -20, 9, 1.5), Vector4(18, -70, 10, 2), Vector4(-20, -150, 12, 2.2), Vector4(18, -230, 9, 1.8)])
 bumps = Array[Vector4]([Vector4(-5.65, -48, 0.7, 0.3), Vector4(-4.35, -49.6, 0.7, -0.32), Vector4(-4.3, -51.2, 0.7, 0.3), Vector4(-5.5, -52.8, 0.7, -0.32), Vector4(-5.3, -54.4, 0.7, 0.3), Vector4(-4, -56, 0.7, -0.32), Vector4(20.4, -174.5, 3, -0.15), Vector4(28, -186.5, 4.6, 1.8)])
-wet_spots = Array[Vector4]([Vector4(20.4, -174.5, 2.8, 0.57)])
+wet_spots = Array[Vector4]([Vector4(20.4, -174.5, 2.8, 0.47)])
 wet_compaction = 0.55
 water = ExtResource("12_water")
 pools = Array[Vector4]([Vector4(6.2, -41, 1.1, 0.13), Vector4(7.9, -174.6, 0.9, 0.12), Vector4(12.1, -179.2, 0.9, 0.12), Vector4(8.2, -15.5, 0.8, 0.12), Vector4(1.8, -111, 0.9, 0.14), Vector4(-10.6, -217.5, 0.9, 0.14)])
-clearings = Array[Vector3]([Vector3(-8, 6, 7), Vector3(8, -278, 8)])
+clearings = Array[Vector3]([Vector3(-8, 6, 7), Vector3(8, -278, 8), Vector3(-5.5, -117.5, 5.5)])
 
 [sub_resource type="Resource" id="Forest_1"]
 script = ExtResource("3_forest")
@@ -54,8 +62,9 @@ barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6,
 
 [node name="Valley" node_paths=PackedStringArray("places") instance=ExtResource("1_base")]
 save_slot = "valley"
-contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road")])
-places = [NodePath("Cabin"), NodePath("Refuge")]
+climate = ExtResource("21_climate")
+contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road"), ExtResource("22_firewood"), ExtResource("23_scree"), ExtResource("24_lookout"), ExtResource("25_rescue"), ExtResource("26_crossing"), ExtResource("27_garden")])
+places = [NodePath("Cabin"), NodePath("Refuge"), NodePath("Lookout")]
 
 [node name="Terrain" parent="."]
 world_id = "valley-1"
@@ -65,12 +74,14 @@ fallen_trunks = Array[Vector4]([Vector4(4, -132.8, 7.6, 0.36), Vector4(-5, -46.8
 stone_stretches = Array[Vector4]([Vector4(-4, -34, 22, 0.28), Vector4(-48, -80, 44, 0.38), Vector4(-97, -130, 50, 0.42), Vector4(-138, -170, 50, 0.44), Vector4(-184, -212, 46, 0.45), Vector4(-212, -266, 100, 0.46)])
 fences = Array[Vector3]([Vector3(4, -11, 4.3), Vector3(-17, -26, 4.3), Vector3(-58, -84, -4.3), Vector3(-112, -130, 4.3), Vector3(-208, -224, -4.3), Vector3(-256, -270, 4.3)])
 signs = Array[Vector4]([Vector4(3.6, -23.5, -25, 75), Vector4(7.7, -144.6, 25, -80), Vector4(-4.2, -262, -37, 180)])
+branches = Array[Vector2]([Vector2(-69, 1), Vector2(-107, -1), Vector2(-125, -1), Vector2(-152, 1), Vector2(-203, 1), Vector2(-252, -1)])
 closed_border = true
 chunk_area = Rect2i(-2, -18, 5, 20)
 
 [node name="Tools" parent="."]
 tools = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_chainsaw"), ExtResource("t_hands")])
 catalog = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_compactor"), ExtResource("t_rake"), ExtResource("t_chainsaw"), ExtResource("t_pickaxe"), ExtResource("t_hands"), ExtResource("t_winch"), ExtResource("t_planks")])
+carry_limit_kg = 12.0
 
 [node name="VehicleSpawn" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
@@ -100,5 +111,17 @@ transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, 5.2, 0, -280.6
 [node name="Zone" parent="Refuge" index="2"]
 transform = Transform3D(0.9839, 0, 0.1788, 0, 1, 0, -0.1788, 0, 0.9839, 0.7, 0, -277.5)
 
+[node name="Lookout" parent="." instance=ExtResource("28_lookout")]
+
+[node name="Building" parent="Lookout" index="0"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.2, 0, -118)
+
+[node name="Board" parent="Lookout" index="1"]
+transform = Transform3D(-0.342, 0, -0.9397, 0, 1, 0, 0.9397, 0, -0.342, -5, 0, -113.6)
+
+[node name="Zone" parent="Lookout" index="2"]
+transform = Transform3D(0.9563, 0, -0.2924, 0, 1, 0, 0.2924, 0, 0.9563, -2.5, 0, -118.5)
+
 [editable path="Cabin"]
 [editable path="Refuge"]
+[editable path="Lookout"]

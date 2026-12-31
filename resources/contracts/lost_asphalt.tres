@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "lost_asphalt"
+title = "Asfalto para el control"
+description = "Quieren tapar los agujeros de la entrada. Arranca asfalto roto de la carretera con el pico y lleva 300 kg al control."
+destination = "lookout"
+reward = 1250
+level = 4
+reputation = 3
+required_kg = "300.0"
+material_id = 5

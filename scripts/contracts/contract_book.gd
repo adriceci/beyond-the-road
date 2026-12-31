@@ -4,7 +4,16 @@ extends RefCounted
 ## uno, cuáles se han hecho y el dinero ganado. Se pueden llevar varios a la vez, en
 ## cualquier orden, pero no el mismo dos veces.
 
+## Se ha aceptado, entregado, cobrado o gastado algo.
+signal changed
+
 enum State { OPEN, ACTIVE, DONE }
+
+## Reputación con la que se llega a cada nivel, y cómo se llama.
+const LEVELS: Array[int] = [0, 3, 7, 12, 18]
+const LEVEL_NAMES: Array[String] = ["Desconocido", "De confianza", "Experto", "Imprescindible", "Leyenda"]
+## Lo que sube al repetir un encargo ya hecho.
+const REPEAT_REPUTATION: int = 1
 
 ## Menos que esto no cuenta como que falte algo: son restos de redondeo.
 const MIN_MISSING_KG: float = 0.01
@@ -13,6 +22,7 @@ var contracts: Array[ContractDefinition] = []
 ## Los que están en curso, en el orden en que se aceptaron.
 var active: Array[ContractDefinition] = []
 var money: int = 0
+var reputation: int = 0
 
 ## Lo entregado ya de cada encargo en curso, en kg.
 var _delivered: Dictionary[String, float] = {}
@@ -30,9 +40,32 @@ func is_done(contract: ContractDefinition) -> bool:
 	return _done.has(contract.contract_id)
 
 
+func get_level() -> int:
+	return get_level_for(reputation)
+
+
+static func get_level_for(points: int) -> int:
+	var level: int = 0
+	while level + 1 < LEVELS.size() and points >= LEVELS[level + 1]:
+		level += 1
+	return level
+
+
+## Lo que falta para el siguiente nivel, o 0 si no hay más.
+func get_missing_reputation() -> int:
+	var level: int = get_level()
+	return LEVELS[level + 1] - reputation if level + 1 < LEVELS.size() else 0
+
+
+## Los que se ofrecen con la reputación que se tiene, y los que ya se aceptaron.
+func get_offered() -> Array[ContractDefinition]:
+	return contracts.filter(func(contract: ContractDefinition) -> bool:
+		return contract.level <= get_level() or active.has(contract) or is_done(contract))
+
+
 ## Queda alguno que se puede aceptar y no se ha hecho nunca.
 func has_new() -> bool:
-	for contract: ContractDefinition in contracts:
+	for contract: ContractDefinition in get_offered():
 		if get_state(contract) == State.OPEN and not is_done(contract):
 			return true
 	return false
@@ -40,9 +73,10 @@ func has_new() -> bool:
 
 ## Devuelve false si ya está en curso o hecho.
 func accept(contract: ContractDefinition) -> bool:
-	if get_state(contract) != State.OPEN:
+	if get_state(contract) != State.OPEN or contract.level > get_level():
 		return false
 	active.append(contract)
+	changed.emit()
 	return true
 
 
@@ -76,6 +110,7 @@ func deliver(contract: ContractDefinition, mass: float) -> bool:
 	if not active.has(contract) or mass <= 0.0 or mass > get_missing(contract):
 		return false
 	_delivered[contract.contract_id] = get_delivered(contract) + mass
+	changed.emit()
 	return true
 
 
@@ -86,9 +121,12 @@ func collect(contract: ContractDefinition) -> int:
 		return -1
 	var payment: int = get_payment(contract)
 	money += payment
+	if get_missing(contract) <= 0.0:
+		reputation += mini(REPEAT_REPUTATION, contract.reputation) if is_done(contract) else contract.reputation
 	_done[contract.contract_id] = true
 	_delivered.erase(contract.contract_id)
 	active.erase(contract)
+	changed.emit()
 	return payment
 
 
@@ -97,11 +135,13 @@ func spend(amount: int) -> bool:
 	if amount < 0 or amount > money:
 		return false
 	money -= amount
+	changed.emit()
 	return true
 
 
 func earn(amount: int) -> void:
 	money += maxi(amount, 0)
+	changed.emit()
 
 
 func to_dictionary() -> Dictionary:
@@ -113,6 +153,7 @@ func to_dictionary() -> Dictionary:
 		"done": PackedStringArray(_done.keys()),
 		"delivered": _delivered.duplicate(),
 		"money": money,
+		"reputation": reputation,
 	}
 
 
@@ -128,6 +169,7 @@ func restore(state: Dictionary) -> void:
 	for id: String in state["done"]:
 		_done[id] = true
 	money = state["money"]
+	reputation = state["reputation"]
 
 
 ## Comprueba también que los encargos en curso existan y no se repitan, y que solo haya
@@ -135,7 +177,8 @@ func restore(state: Dictionary) -> void:
 func is_valid(state: Variant) -> bool:
 	if not (state is Dictionary and state.get("active") is PackedStringArray
 			and state.get("done") is PackedStringArray and state.get("delivered") is Dictionary
-			and state.get("money") is int and state["money"] >= 0):
+			and state.get("money") is int and state["money"] >= 0
+			and state.get("reputation") is int and state["reputation"] >= 0):
 		return false
 	var ids: PackedStringArray = state["active"]
 	for id: String in ids:

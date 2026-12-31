@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://resources/models/offroad_truck.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+vehicle_id = "truck"
+display_name = "Camioneta de carga"
+description = "Caja larga con cartolas para llevar tierra, grava y madera de una vez. Gira mal y gasta más."
+model = ExtResource("2")
+price = 3200
+level = 2
+chassis_mass = 1950.0
+max_drive_force = 13500.0
+max_power_kw = 110.0
+max_speed = 17.0
+brake_torque = 3100.0
+max_steering_degrees = 29.0
+tank = 60.0
+thirst = 1.6
+wheel_radius = 0.44
+tire_width = 0.31
+contact_length = 0.34
+wheel_inertia = 3.4
+spring_stiffness = 53000.0
+damping = 5400.0
+track = 0.8
+axle_height = -0.02
+cargo_kg = 1400.0
+cargo_m3 = 1.6
+winch_strength = 1.5
+front_stretch = 1.15
+rear_stretch = 1.6
+side_stretch = 1.53
+body_box = AABB(-0.56, 0.3, 0.55, 1.12, 0.7, 1.52)

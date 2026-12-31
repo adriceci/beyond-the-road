@@ -62,6 +62,11 @@ var tires: PackedFloat32Array = [1.0, 1.0, 1.0, 1.0]
 var suspension: float = 1.0
 var engine: float = 1.0
 var transmission: float = 1.0
+## Parte del daño que pasa por delante y por debajo con las protecciones, y lo que sufren los
+## neumáticos que lleva. Los pone VehicleSetup.
+var front_guard: float = 1.0
+var under_guard: float = 1.0
+var tire_toughness: float = 1.0
 
 
 func is_flat(wheel: int) -> bool:
@@ -89,9 +94,9 @@ func bump(wheel: int, load_ratio: float, on_stone: bool, delta: float) -> void:
 	var hard: float = (load_ratio - HARD_LOAD) * delta
 	if hard <= 0.0:
 		return
-	_damage(Part.SUSPENSION, hard * SUSPENSION_WEAR)
+	_damage(Part.SUSPENSION, hard * SUSPENSION_WEAR * under_guard)
 	if on_stone:
-		_damage_tire(wheel, hard * TIRE_WEAR)
+		_damage_tire(wheel, hard * TIRE_WEAR * under_guard * tire_toughness)
 
 
 ## change es el cambio de velocidad en el golpe, en los ejes del vehículo (el frente es -Z).
@@ -102,7 +107,18 @@ func crash(change: Vector3) -> void:
 	var part: Part = Part.SUSPENSION
 	if absf(change.z) > absf(change.x):
 		part = Part.ENGINE if change.z > 0.0 else Part.TRANSMISSION
-	_damage(part, over * CRASH_DAMAGE)
+	_damage(part, over * CRASH_DAMAGE * (front_guard if part == Part.ENGINE else 1.0))
+
+
+func flood(amount: float) -> void:
+	_damage(Part.ENGINE, amount)
+
+
+## Rodar deprisa con los neumáticos blandos los gasta todos, pero no los pincha.
+func wear_tires(amount: float) -> void:
+	for i: int in TIRE_COUNT:
+		if tires[i] > 0.1:
+			_damage_tire(i, amount)
 
 
 func spin(slip_speed: float, delta: float) -> void:

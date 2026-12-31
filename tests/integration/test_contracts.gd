@@ -215,6 +215,9 @@ func test_several_contracts_together() -> void:
 	var road: ContractDefinition = _session.contract_list[3]
 	_session.contracts.accept(road)
 	_session.contracts.collect(road)
+	# Con la fama ganada llegan más: se dan por hechos.
+	for contract: ContractDefinition in _session.contract_list.slice(4):
+		_session.contracts._done[contract.contract_id] = true
 	await _tap("interact")
 	check(_session.get_destination() == null and not _shown("%Contract") and not _shown("%DestinationMark"),
 			"con todo hecho, la pantalla queda libre")

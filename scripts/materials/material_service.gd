@@ -3,6 +3,9 @@ extends RefCounted
 ## Coordina el movimiento de material entre el terreno y los inventarios. Cada
 ## operación se completa en ambos lados o no cambia ninguno.
 
+## Dice cómo se llama el sitio de un punto (X, Z). Sin ella no se sabe de dónde sale nada.
+var name_place: Callable
+
 var _terrain: TerrainService
 var _deformation: DeformationService
 var _inventories: Dictionary[String, MaterialInventory] = {}
@@ -31,7 +34,8 @@ func extract(center: Vector2, radius: float, mass: float,
 		return MutationResult.failure("No cabe más material")
 	var result: MutationResult = _deformation.excavate(center, radius, mass)
 	if result.ok:
-		inventory.add(result.material_id, mass, result.moisture)
+		inventory.add(result.material_id, mass, result.moisture,
+				{name_place.call(center): mass} if name_place.is_valid() else {})
 	return result
 
 
@@ -41,7 +45,7 @@ func extract_up_to(center: Vector2, radius: float, max_mass: float,
 	var material: MaterialDefinition = _deformation.find_surface_material(center, radius)
 	if material == null:
 		return MutationResult.failure("Aquí solo queda roca")
-	var mass: float = minf(minf(max_mass, inventory.get_free_capacity()),
+	var mass: float = minf(minf(max_mass, inventory.get_room(material.material_id)),
 			_deformation.get_available_mass(center, radius, material))
 	return extract(center, radius, mass, inventory)
 
@@ -60,12 +64,17 @@ func deposit(center: Vector2, radius: float, mass: float, material_id: int,
 
 ## Inventario a inventario. Devuelve false sin cambios si no se puede completar.
 func transfer(from: MaterialInventory, to: MaterialInventory, material_id: int,
-		mass: float) -> bool:
-	if from == to or not from.can_remove(material_id, mass) or not to.can_add(mass):
+		mass: float, origin: String = "") -> bool:
+	if from == to or (not origin.is_empty() and mass > from.get_mass_from(material_id, origin) + MaterialInventory.MIN_MASS_KG) or not from.can_remove(material_id, mass) or not to.can_fit(material_id, mass):
 		return false
 	var moisture: float = from.get_moisture(material_id)
-	from.remove(material_id, mass)
-	to.add(material_id, mass, moisture)
+	var origins: Dictionary = from.get_origins(material_id).duplicate()
+	for known: String in origins:
+		origins[known] *= mass / from.get_mass(material_id)
+	if not origin.is_empty():
+		origins = {origin: mass}
+	from.remove(material_id, mass, origin)
+	to.add(material_id, mass, moisture, origins)
 	return true
 
 

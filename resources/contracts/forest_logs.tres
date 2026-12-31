@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "forest_logs"
+title = "Troncos para el aserradero"
+description = "Deja 500 kg de troncos en la zona marcada del aserradero. Vale cualquier árbol de este bosque, también los que cruzan el camino."
+destination = "refuge"
+reward = 520
+repeatable = true
+level = 1
+reputation = 2
+required_kg = "500.0"
+wood = true

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Taller de la cabaña: se compran y se venden herramientas, repuestos y material, y se elige
 ## en qué hueco de la barra va cada herramienta. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
 
-const ROW_SIZE := Vector2(430.0, 35.0)
+const ROW_SIZE := Vector2(416.0, 35.0)
 const SLOT_PX: float = 58.0
 
 ## Herramienta que se está viendo, o null si es otra cosa.
@@ -13,6 +13,13 @@ var opened: ToolDefinition
 var _kit: int = -1
 ## Se está viendo la venta de material.
 var _selling: bool = false
+## Se están viendo los colores.
+var _painting: bool = false
+## Mejora que se está viendo, o vacío. Con _customizing la lista es la de las mejoras.
+var _upgrade: String = ""
+var _customizing: bool = false
+## Vehículo que se está mirando, o vacío.
+var _model: String = ""
 
 var _session: SpikeSession
 
@@ -54,9 +61,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_tool(tool: ToolDefinition) -> void:
+	_model = ""
 	opened = tool
 	_kit = -1
 	_selling = false
+	_painting = false
+	_customizing = false
 	_refresh()
 
 
@@ -64,17 +74,45 @@ func show_vehicle() -> void:
 	show_tool(null)
 
 
+## Página de mejoras del vehículo. Sin id enseña los neumáticos puestos.
+func show_upgrade(id: String = "") -> void:
+	opened = null
+	_kit = -1
+	_selling = false
+	_painting = false
+	_customizing = true
+	_upgrade = id if not id.is_empty() else "tires_mixed"
+	_refresh()
+
+
 func show_kit(kit: int) -> void:
+	_model = ""
 	opened = null
 	_kit = kit
 	_selling = false
+	_painting = false
 	_refresh()
 
 
 func show_market() -> void:
+	_model = ""
 	opened = null
 	_kit = -1
 	_selling = true
+	_painting = false
+	_refresh()
+
+
+func show_paint() -> void:
+	show_vehicle()
+	_painting = true
+	_refresh()
+
+
+## Los vehículos que se venden y los que ya se tienen.
+func show_model(id: String = "") -> void:
+	show_vehicle()
+	_model = id if not id.is_empty() else _session.fleet.current
 	_refresh()
 
 
@@ -82,17 +120,28 @@ func _refresh() -> void:
 	var box: Toolbox = _session.tools.toolbox
 	HudStyle.clear(_rows)
 	var chosen: Button = null
+	if _customizing:
+		_refresh_upgrades()
+		return
+	if not _model.is_empty():
+		_refresh_models()
+		return
 	for tool: ToolDefinition in box.catalog:
 		var state: String = "%d €" % tool.price
 		if box.owns(tool):
 			var slot: int = box.slots.find(tool)
 			state = "Hueco %d" % (slot + 1) if slot >= 0 else "Guardada"
+			if box.is_stowed(tool):
+				state += " · coche"
 		var line: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
 		if tool == opened:
 			chosen = line
 	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
 	if opened == null and _kit < 0 and not _selling:
 		chosen = row
+	_add_row("models", "Cambiar de vehículo", Fleet.find(_session.fleet.current).display_name, show_model)
+	_add_row("upgrades", "Mejoras del vehículo", "%d puestas" % (_session.vehicle.setup.mounted.size() - 1), show_upgrade)
+	_add_row("paint", "Pintar el vehículo", VehicleSetup.COLORS[_session.vehicle.setup.color][0], show_paint)
 	for kit: int in Repairs.Kit.values():
 		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
 			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
@@ -103,6 +152,9 @@ func _refresh() -> void:
 	if _selling:
 		chosen = row
 	HudStyle.clear(_detail)
+	if _painting:
+		_show_paint_detail()
+		return
 	_notice.text = "Compra y vende herramientas, repuestos y material, elige los huecos de la barra o repara el vehículo."
 	if opened != null:
 		_show_tool_detail()
@@ -114,6 +166,97 @@ func _refresh() -> void:
 		_show_vehicle_detail()
 	if chosen != null:
 		chosen.grab_focus()
+
+
+func _refresh_models() -> void:
+	var chosen: Button = null
+	_add_row("back", "Volver al taller", "", show_vehicle)
+	for id: String in Fleet.IDS:
+		var each: VehicleDefinition = Fleet.find(id)
+		var state: String = "En uso" if id == _session.fleet.current else "En el taller" if _session.fleet.owns(id) else "%d €" % each.price
+		var row: Button = _add_row(id, each.display_name, state, show_model.bind(id))
+		if id == _model:
+			chosen = row
+	HudStyle.clear(_detail)
+	_notice.text = "Las mejoras y la pintura valen para todos: pasan al vehículo que cojas."
+	_show_model_detail(Fleet.find(_model))
+	chosen.grab_focus()
+
+
+func _show_model_detail(model: VehicleDefinition) -> void:
+	_add_heading(model.display_name, model.description)
+	for line: String in ["Pesa %.0f kg · motor de %.0f kW · hasta %.0f km/h" % [model.chassis_mass, model.max_power_kw, model.max_speed * 3.6],
+			"Carga %.0f kg y %.0f litros · depósito de %.0f litros" % [model.cargo_kg, model.cargo_m3 * 1000.0, model.tank],
+			"Ruedas de %.0f cm · cabrestante ×%.1f · consumo ×%.1f" % [model.wheel_radius * 200.0, model.winch_strength, model.thirst]]:
+		_detail.add_child(Paper.make_label(line, &"Strong"))
+	var id: String = model.vehicle_id
+	if id == _session.fleet.current:
+		_detail.add_child(Paper.make_label("Es el que llevas.", &"", 0.85))
+		return
+	var problem: String = _session.get_swap_problem(id)
+	if not _session.fleet.owns(id):
+		if model.level > _session.contracts.get_level():
+			problem = "Solo se vende a quien es «%s». Cumple más encargos." % ContractBook.LEVEL_NAMES[model.level].to_lower()
+		elif model.price > _session.contracts.money:
+			problem = "Te faltan %d € para comprarlo." % (model.price - _session.contracts.money)
+	if not problem.is_empty():
+		_detail.add_child(Paper.make_label(problem, &"Strong"))
+	elif _session.fleet.owns(id):
+		_detail.add_child(Paper.make_button("Coger este", _act.bind(_session.swap_vehicle.bind(id))))
+	else:
+		_detail.add_child(Paper.make_button("Comprar por %d €" % model.price, _act.bind(_session.buy_vehicle.bind(id))))
+	if _session.fleet.parked.has(id) and model.price > 0:
+		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(model.price),
+				_act.bind(_session.sell_vehicle.bind(id))))
+
+
+func _refresh_upgrades() -> void:
+	var setup: VehicleSetup = _session.vehicle.setup
+	var chosen: Button = null
+	_add_row("back", "Volver al taller", "", show_vehicle)
+	for id: String in VehicleSetup.CATALOG:
+		var entry: Dictionary = VehicleSetup.CATALOG[id]
+		var state: String = "Puesto" if setup.has(id) else "Guardado" if setup.owned.has(id) else "%d €" % entry["price"]
+		var row: Button = _add_row(id, entry["name"], state, show_upgrade.bind(id))
+		if id == _upgrade:
+			chosen = row
+	HudStyle.clear(_detail)
+	_notice.text = "Cada mejora cambia cómo se conduce. Hay que traer el vehículo a la zona marcada para montarlas."
+	_show_upgrade_detail(setup)
+	if chosen != null:
+		chosen.grab_focus()
+
+
+func _show_upgrade_detail(setup: VehicleSetup) -> void:
+	var entry: Dictionary = VehicleSetup.CATALOG[_upgrade]
+	_add_heading(entry["name"], entry["text"])
+	_detail.add_child(Paper.make_label("Va en: %s" % (VehicleSetup.GROUP_NAMES[entry["group"]] as String).to_lower(), &"", 0.85))
+	var here: bool = _session.is_vehicle_at_garage()
+	if not setup.owned.has(_upgrade):
+		var missing: int = entry["price"] - _session.contracts.money
+		if entry["rep"] > _session.contracts.get_level():
+			_detail.add_child(Paper.make_label("Solo se vende a quien es «%s». Cumple más encargos." %
+					ContractBook.LEVEL_NAMES[entry["rep"]].to_lower(), &"Strong"))
+		elif missing > 0:
+			_detail.add_child(Paper.make_label("Te faltan %d € para comprarlo." % missing, &"Strong"))
+		elif here:
+			_detail.add_child(Paper.make_button("Comprar y montar por %d €" % entry["price"], _act.bind(_session.buy_upgrade.bind(_upgrade))))
+		else:
+			_detail.add_child(Paper.make_label("Trae el vehículo a la zona marcada.", &"Strong"))
+		return
+	if not here:
+		_detail.add_child(Paper.make_label("Ya es tuyo. Trae el vehículo para cambiarlo.", &"Strong"))
+		return
+	if not setup.has(_upgrade):
+		_detail.add_child(Paper.make_button("Montar", _act.bind(_session.mount_upgrade.bind(_upgrade))))
+	elif not _session.can_remove_upgrade(_upgrade):
+		_detail.add_child(Paper.make_label("Descarga antes el vehículo: sin esto no cabe lo que lleva.", &"Strong"))
+		return
+	elif entry["group"] != VehicleSetup.Group.TIRES:
+		_detail.add_child(Paper.make_button("Quitar y guardar", _act.bind(_session.unmount_upgrade.bind(_upgrade))))
+	if entry["price"] > 0:
+		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(entry["price"]),
+				_act.bind(_session.sell_upgrade.bind(_upgrade))))
 
 
 ## Fila de la lista: el nombre a la izquierda y cómo está a la derecha.
@@ -169,6 +312,18 @@ func _show_vehicle_detail() -> void:
 		elif price > 0 and here:
 			_detail.add_child(Paper.make_label("Cuesta %d €. Te faltan %d €." % [
 				price, price - _session.contracts.money], &"", 0.85))
+	var motor: Drivetrain = _session.vehicle.drivetrain
+	_detail.add_child(Paper.make_label("Combustible: %.0f de %.0f litros" % [motor.fuel, motor.tank], &"Strong"))
+	if here and motor.get_fill_price() > 0 and _session.contracts.money > 0:
+		_detail.add_child(Paper.make_button("Repostar por %d €" % mini(motor.get_fill_price(), _session.contracts.money),
+				_act.bind(_session.buy_fuel)))
+	if here and _session.vehicle.setup.target_air < 1.0:
+		_detail.add_child(Paper.make_button("Inflar los neumáticos, gratis", _act.bind(_session.vehicle.setup.toggle_air.bind(true))))
+	var dents: BodyDents = _session.vehicle.dents
+	_detail.add_child(Paper.make_label("Chapa: %s" % ("sin golpes" if dents.places.is_empty()
+			else "1 golpe" if dents.places.size() == 1 else "%d golpes" % dents.places.size()), &"Strong"))
+	if here and dents.get_price() > 0 and dents.get_price() <= _session.contracts.money:
+		_detail.add_child(Paper.make_button("Enderezar por %d €" % dents.get_price(), _act.bind(_session.buy_body_repair)))
 
 
 func _show_kit_detail() -> void:
@@ -185,12 +340,27 @@ func _show_kit_detail() -> void:
 				_act.bind(_session.market.sell_kit.bind(_kit))))
 
 
+func _show_paint_detail() -> void:
+	var here: bool = _session.is_vehicle_at_garage()
+	_add_heading("Pintar el vehículo", "Cada mano de pintura cuesta %d €." % VehicleSetup.PAINT_PRICE if here
+			else "Trae el vehículo a la zona marcada para pintarlo.")
+	for id: String in VehicleSetup.COLORS:
+		var title: String = VehicleSetup.COLORS[id][0]
+		var button: Button = Paper.make_button("%s · puesto" % title if id == _session.vehicle.setup.color else title,
+				_act.bind(_session.buy_paint.bind(id)))
+		button.disabled = not here or id == _session.vehicle.setup.color or _session.contracts.money < VehicleSetup.PAINT_PRICE
+		var swatch := Image.create_empty(26, 26, false, Image.FORMAT_RGB8)
+		swatch.fill(VehicleSetup.COLORS[id][1])
+		button.icon = ImageTexture.create_from_image(swatch)
+		_detail.add_child(button)
+
+
 func _show_market_detail() -> void:
 	var market: Market = _session.market
 	_add_heading("Vender material", "Se compra lo que llevas encima y, con el vehículo en la zona marcada, su carga. "
 			+ "También los troncos cortados que dejes en esa zona. Las cajas de los encargos no se venden.")
 	for id: int in market.get_materials():
-		_add_sale("%s: %.0f kg" % [_session.terrain.palette.find(id).display_name, market.get_stock(id)],
+		_add_sale("%s: %.0f kg%s" % [_session.terrain.palette.find(id).display_name, market.get_stock(id), market.get_origin_text(id)],
 				Market.EURO_PER_100_KG[id], market.get_material_price(id), market.sell_material.bind(id))
 	var count: int = market.get_logs().size()
 	_add_sale("Madera: %.0f kg en %d tronco%s" % [market.get_wood_mass(), count, "" if count == 1 else "s"],
@@ -213,6 +383,12 @@ func _show_tool_detail() -> void:
 		else:
 			_detail.add_child(Paper.make_button("Comprar por %d €" % opened.price, _buy))
 		return
+	if opened.weight_kg > 0.0:
+		_detail.add_child(Paper.make_label("Pesa %.1f kg y ocupa %.0f l. Llevas encima %.1f de %.0f kg." % [opened.weight_kg,
+				opened.volume_l, box.get_carried_kg(), box.limit_kg], &"", 0.85))
+	if box.can_stow(opened):
+		_detail.add_child(Paper.make_button("Llevarla encima", _act.bind(_take_tool)) if box.is_stowed(opened)
+				else Paper.make_button("Dejarla en el vehículo", _act.bind(box.stow.bind(opened))))
 	_detail.add_child(Paper.make_label("Hueco de la barra", &"Strong"))
 	var line := HBoxContainer.new()
 	line.name = "Slots"
@@ -230,6 +406,10 @@ func _show_tool_detail() -> void:
 				_act.bind(_session.market.sell_tool.bind(opened))))
 	else:
 		_detail.add_child(Paper.make_label(problem, &"", 0.85))
+
+
+func _take_tool() -> void:
+	_session.tools.toolbox.take(opened)
 
 
 func _make_slot(index: int, tool: ToolDefinition) -> Button:

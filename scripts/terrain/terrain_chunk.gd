@@ -17,6 +17,15 @@ var _resolution: int
 var _collision: TerrainCollisionBuilder
 
 var _collision_changed: bool = false
+## El suelo ya usa la textura de la nieve, la arena y el asfalto.
+var _has_extra: bool = false
+
+## Mallas planas, de más a menos detalle.
+var _grids: Array[ArrayMesh] = []
+## Hierba de lejos. Null si no se dibuja hierba.
+var thin_grass: MultiMesh
+var _full_grass: MultiMesh
+var _detail: int = 0
 
 var _mesh_instance: MeshInstance3D
 var _clutter: MultiMeshInstance3D
@@ -24,27 +33,31 @@ var _grass: MultiMeshInstance3D
 var _water: MeshInstance3D
 
 
-## grid_mesh, clutter y grass son la malla plana, las piedras y la hierba comunes a todos
+## grids, clutter y grass son las mallas planas, las piedras y la hierba comunes a todos
 ## los chunks. Sin grass no se dibuja hierba. El nodo puede estar fuera del árbol.
-func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, grass: MultiMesh,
-		palette: MaterialPalette) -> void:
+func setup(data: TerrainChunkData, grids: Array[ArrayMesh], clutter: MultiMesh, grass: MultiMesh,
+		palette: MaterialPalette, grass_tint: Color = Color.WHITE) -> void:
 	_mesh_instance = $Mesh
 	_clutter = $Clutter
 	_grass = $Grass
+	_grass.add_to_group(GameSettings.GRASS_GROUP)
 	_water = $Water
 	_surface = TerrainSurfaceTexture.new(data.resolution, palette)
 	_collision = TerrainCollisionBuilder.new($Body/Collision as CollisionShape3D, data.resolution, data.sample_spacing)
-	_mesh_instance.mesh = grid_mesh
-	_water.mesh = grid_mesh
+	_grids = grids
+	_mesh_instance.mesh = grids[0]
+	_water.mesh = grids[0]
 
 	_clutter.multimesh = clutter
 	_grass.multimesh = grass
+	_full_grass = grass
 	_resolution = data.resolution
 	_grass_map = ImageTexture.create_from_image(_create_grass_image(data))
 
 	var colors := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
 	for material: MaterialDefinition in palette.materials + [palette.rock]:
-		colors[palette.get_channel(material.material_id)] = material.surface_color
+		if palette.get_channel(material.material_id) < colors.size():
+			colors[palette.get_channel(material.material_id)] = material.surface_color
 	for shader_material: ShaderMaterial in [_mesh_instance.material_override,
 			_clutter.material_override, _grass.material_override, _water.material_override]:
 		shader_material.set_shader_parameter("surface_state", _surface.texture)
@@ -54,6 +67,7 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 		shader_material.set_shader_parameter("resolution", data.resolution)
 		shader_material.set_shader_parameter("spacing", data.sample_spacing)
 		shader_material.set_shader_parameter("grid_origin", data.chunk_id * (data.resolution - 1))
+		shader_material.set_shader_parameter("grass_tint", grass_tint)
 
 	if palette.water != null:
 		(_water.material_override as ShaderMaterial).set_shader_parameter("water_color", palette.water.surface_color)
@@ -71,6 +85,24 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 	_clutter.custom_aabb = _mesh_instance.custom_aabb
 	_grass.custom_aabb = _mesh_instance.custom_aabb
 	_water.custom_aabb = _mesh_instance.custom_aabb
+
+
+## Con level 0 se dibujan todas las muestras.
+func set_detail(level: int) -> void:
+	if level == _detail:
+		return
+	_detail = level
+	_mesh_instance.mesh = _grids[level]
+	_water.mesh = _grids[level]
+	_grass.multimesh = _full_grass if level == 0 or thin_grass == null else thin_grass
+
+
+func has_collision() -> bool:
+	return _collision.is_loaded()
+
+
+func set_collision(value: bool) -> void:
+	_collision.set_loaded(value)
 
 
 ## Los datos del chunk son otros, por ejemplo al cargar una partida.
@@ -109,6 +141,12 @@ func prepare(terrain: TerrainService, data: TerrainChunkData, regions: Array) ->
 func upload() -> void:
 	var start: int = Time.get_ticks_usec()
 	_surface.upload()
+	_clutter.visible = _surface.has_clutter
+	if _surface.extra_texture != null and not _has_extra:
+		_has_extra = true
+		var ground: ShaderMaterial = _mesh_instance.material_override
+		ground.set_shader_parameter("extra_materials", _surface.extra_texture)
+		ground.set_shader_parameter("has_extra", true)
 	last_mesh_ms += (Time.get_ticks_usec() - start) / 1000.0
 	if _collision_changed:
 		start = Time.get_ticks_usec()
@@ -143,6 +181,7 @@ func get_visual_grass(coords: Vector2i) -> float:
 
 func _create_grass_image(data: TerrainChunkData) -> Image:
 	_drawn_grass = data.grass.duplicate()
+	_grass.visible = _full_grass != null and _drawn_grass.count(0) < _drawn_grass.size()
 	return Image.create_from_data(
 			data.resolution, data.resolution, false, Image.FORMAT_R8, data.grass)
 

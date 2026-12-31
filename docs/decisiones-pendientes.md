@@ -26,3 +26,15 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 20 | La música y el ambiente nuevos también están generados por cálculo y no los he podido escuchar. ¿Valen? | Sí hasta que los oigas. Si no convencen, busco grabaciones libres; necesito tu permiso para descargarlas | `nightwork-fase-h` |
 | 21 | ¿Las marcas de los encargos se ven siempre? | Sí mientras el encargo está en curso. Si molestan al trabajar, se pueden enseñar solo de cerca | `nightwork-fase-h` |
 | 22 | ¿Qué animaciones bloquean al jugador? | Subir, bajar, cargar, descargar, volcar y agarrar un tronco. Reparar y soltar un tronco, no: conviene poder dejarlos | `nightwork-fase-h` |
+| 23 | ¿La conducción es una simulación accesible? | Sí: el suelo, el peso y los neumáticos importan de verdad, pero el cambio es automático y siempre se puede pedir un rescate | `nightwork` |
+| 24 | ¿El mundo son regiones separadas o un mapa continuo? | Regiones separadas, con su clima y sus encargos. Se viaja desde el mapa con el vehículo aparcado. Un mapa continuo obligaría a leer del disco al conducir | `nightwork` |
+| 25 | ¿Los vehículos son ficticios? | Sí, los cinco. No hace falta ninguna licencia | `nightwork` |
+| 26 | ¿Se queda Godot 4.8 para el juego completo (DEC-008)? | Sí. El terreno, cinco regiones y el guardado caben con margen | `nightwork` |
+| 27 | ¿Cuál es el PC mínimo? | Sin respuesta todavía: hay que medir en uno modesto. La calidad Baja es la que menos exige | `nightwork` |
+| 28 | ¿El dinero compra y la reputación abre? | Sí. Hay cinco niveles; el valle es el primero y el territorio perdido pide el último | `nightwork` |
+| 29 | ¿Las mejoras y la pintura valen para todos los vehículos? | Sí: se compran una vez y pasan al que cojas. Las averías, los golpes y el combustible son de cada uno | `nightwork` |
+| 30 | ¿Son buenos los precios de los vehículos (1.600, 3.200, 4.800 y 6.500 €)? | Sí para empezar. Se cambian en `resources/vehicles/` | `nightwork` |
+| 31 | Los vehículos grandes comparten cabina con el compacto. ¿Vale? | Sí: así sirven todas las animaciones. Al subir a los más altos, el personaje da un pequeño salto. Cabinas propias serían trabajo de modelado aparte | `nightwork` |
+| 32 | ¿Quedarse sin combustible debe dejarte parado? | Sí, con aviso antes y el rescate de siempre. Es lo contrario de lo decidido en la 13, porque el documento de pendientes lo pedía | `nightwork` |
+| 33 | ¿Un día dura unos 33 minutos? | Sí: 26 de día y 7 de noche | `nightwork` |
+| 34 | ¿Descargo las plantillas de exportación de Godot para generar el `.exe`? | Sí, el 31-12-2026. El paquete completo pesa 1.351 MB; se bajaron solo las de Windows de 64 bits | `nightwork` |

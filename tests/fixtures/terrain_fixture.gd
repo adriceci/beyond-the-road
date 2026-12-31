@@ -146,6 +146,10 @@ static func get_visual_mesh(chunk: TerrainChunk, resolution: int) -> TriangleMes
 ## Compara malla, consulta y colisión en puntos al azar. Devuelve los desacuerdos.
 static func find_mismatches(world: TerrainWorld, points: int, tolerance: float) -> PackedStringArray:
 	var problems := PackedStringArray()
+	# De lejos no hay colisión y la malla salta muestras: aquí se compara todo cargado.
+	for id: Vector2i in world.chunk_ids:
+		world.get_chunk(id).set_collision(true)
+		world.get_chunk(id).set_detail(0)
 	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42

@@ -24,6 +24,15 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"roadside": session.terrain.roadside.to_dictionary(),
 		"condition": session.vehicle.condition.to_dictionary(),
 		"kits": session.repairs.kits.duplicate(),
+		"body": session.vehicle.dents.to_dictionary(),
+		"drivetrain": session.vehicle.drivetrain.to_dictionary(),
+		"setup": session.vehicle.setup.to_dictionary(),
+		"cars": _capture_cars(session.terrain),
+		"lights": session.lights.is_on,
+		"dirt": session.dirt.amount,
+		"weather": session.weather.to_dictionary(),
+		"regions": session.other_regions.duplicate(),
+		"fleet": session.fleet.to_dictionary(),
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -36,6 +45,13 @@ static func capture(session: SpikeSession) -> Dictionary:
 			"yaw": session.player.get_view_yaw(),
 		},
 	}
+
+
+static func _capture_cars(terrain: TerrainWorld) -> Dictionary:
+	var result: Dictionary = {}
+	for id: String in terrain.cars:
+		result[id] = terrain.cars[id].transform
+	return result
 
 
 ## Devuelve el motivo si no se puede restaurar, o una cadena vacía. En caso de error
@@ -106,6 +122,21 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		return "Las herramientas guardadas no son válidas"
 	if not VehicleCondition.is_valid(state.get("condition")) or not Repairs.is_valid(state.get("kits")):
 		return "Las averías guardadas no son válidas"
+	if not BodyDents.is_valid(state.get("body")):
+		return "La carrocería guardada no es válida"
+	if not Drivetrain.is_valid(state.get("drivetrain")) or not VehicleSetup.is_valid(state.get("setup")) \
+			or not state.get("lights") is bool:
+		return "La preparación del vehículo no es válida"
+	var cars: Variant = state.get("cars")
+	if not cars is Dictionary or not cars.values().all(func(place: Variant) -> bool:
+			return place is Transform3D and place.is_finite()):
+		return "Los coches atascados no son válidos"
+	if not Weather.is_valid(state.get("weather")) or not state.get("dirt") is float:
+		return "El tiempo guardado no es válido"
+	if not Fleet.is_valid(state.get("fleet")):
+		return "Los vehículos guardados no son válidos"
+	if not RegionArchive.is_valid(state.get("regions")):
+		return "Las otras regiones guardadas no son válidas"
 	if not Roadside.is_valid(state.get("roadside")):
 		return "Las vallas guardadas no son válidas"
 
@@ -133,15 +164,29 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
 	session.contracts.restore(state["contracts"])
+	for id: String in terrain.cars.keys():
+		terrain.remove_car(id)
+	session.contracts.changed.emit()
+	for id: String in state["cars"]:
+		if terrain.cars.has(id):
+			terrain.cars[id].transform = state["cars"][id]
 	session.tools.toolbox.restore(state["tools"])
 	terrain.planks.restore(state["planks"])
 	terrain.roadside.restore(state["roadside"])
 	session.repairs.cancel()
 	session.repairs.kits = state["kits"].duplicate()
+	session.fleet.restore(state["fleet"], session.vehicle)
 	session.vehicle.condition.restore(state["condition"])
+	session.vehicle.dents.restore(state["body"])
+	session.vehicle.setup.restore(state["setup"])
+	session.vehicle.drivetrain.restore(state["drivetrain"])
+	session.lights.is_on = state["lights"]
+	session.dirt.amount = state["dirt"]
+	session.weather.restore(state["weather"])
+	session.other_regions = state["regions"].duplicate()
 	var body: TestVehicleController = session.vehicle
 	body.chassis_mass = vehicle["chassis_mass"]
-	body.set_cargo_mass(session.cargo.get_total_mass())
+	body.set_cargo_mass(session.cargo.get_total_mass(), body.adapt(TestVehicleController.CARGO_CENTER))
 	body.move_to(vehicle["transform"], vehicle["linear_velocity"], vehicle["angular_velocity"])
 	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
 	session.player.place(player["position"], player["yaw"])
@@ -159,6 +204,6 @@ static func get_digest(state: Dictionary) -> String:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	context.update(var_to_bytes(state["forest"]))
-	for key: String in ["contracts", "tools", "planks", "kits", "roadside"]:
+	for key: String in ["contracts", "tools", "planks", "kits", "roadside", "body", "setup"]:
 		context.update(var_to_bytes(state[key]))
 	return context.finish().hex_encode()

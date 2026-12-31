@@ -6,7 +6,8 @@ extends RefCounted
 ## La 11 añade las piedras pequeñas. Si faltan, se ponen las del principio. La 12, los charcos.
 ## La 13, las herramientas del jugador, sus huecos y las planchas puestas.
 ## La 14, las averías y los repuestos. La 15, las vallas y señales rotas.
-const CURRENT: int = 15
+## La 16, todo lo que faltaba del GDD: abolladuras, clima, mejoras, reputación y regiones.
+const CURRENT: int = 16
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
 ## Las que tenía todo el mundo antes de que se compraran, en sus huecos.
@@ -51,7 +52,33 @@ static func migrate(state: Dictionary, version: int) -> String:
 		state["kits"] = Repairs.new(vehicle).kits
 	if version < 15:
 		state["roadside"] = {}
+	if version < 16:
+		_add_expansion(state)
 	return ""
+
+
+## Versión 16: cada sistema nuevo empieza como en una partida recién creada.
+static func _add_expansion(state: Dictionary) -> void:
+	var kits: Variant = state.get("kits")
+	if kits is PackedInt32Array and kits.size() < Repairs.Kit.size():
+		var more: PackedInt32Array = kits
+		more.resize(Repairs.Kit.size())
+		state["kits"] = more
+	var drivetrain := Drivetrain.new()
+	state["drivetrain"] = drivetrain.to_dictionary()
+	state["setup"] = VehicleSetup.new().to_dictionary()
+	var contracts: Variant = state.get("contracts")
+	if contracts is Dictionary and contracts.get("done") is PackedStringArray:
+		contracts["reputation"] = contracts["done"].size()
+	state["cars"] = {}
+	state["regions"] = {}
+	state["fleet"] = Fleet.new().to_dictionary()
+	state["lights"] = false
+	state["dirt"] = 0.0
+	var weather := Weather.new(Climate.new(), GroundWeather.new())
+	weather.running = true
+	state["weather"] = weather.to_dictionary()
+	state["body"] = {"places": PackedVector3Array(), "pushes": PackedVector3Array()}
 
 
 ## Versión 12: los charcos. Aquí solo se marca que faltan; WorldSnapshot los pone, porque

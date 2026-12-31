@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Climate" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weather/climate.gd" id="1_climate"]
+
+[resource]
+script = ExtResource("1_climate")
+temperature = 12
+daily_swing = 4
+chances = PackedFloat32Array(0.22, 0.28, 0.3, 0.08, 0.12)
+dryness = 0.1

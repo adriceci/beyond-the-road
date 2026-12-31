@@ -1,6 +1,7 @@
 class_name Winch
 extends Node3D
-## Cabrestante del vehículo: un cable que se engancha a un árbol, una roca o un tronco y tira.
+## Cabrestante del vehículo: un cable que se engancha a un árbol, una roca, un tronco o un coche
+## atascado y tira.
 ## Contra algo fijo se mueve el vehículo; contra un tronco suelto se mueve el que pese menos.
 ## Mientras no recoge, el cable corre libre.
 
@@ -20,6 +21,8 @@ const SLOW_GAIN: float = 40.0
 const MIN_ROCK_SCALE: float = 0.7
 ## Lo que puede estorbar cerca del punto de enganche sin contar como obstáculo.
 const CLEAR_M: float = 0.7
+## Medida de un coche, para lo mismo.
+const CAR_M: float = 1.2
 ## Obstáculos, madera suelta y construcciones.
 const BLOCKING_MASK: int = 8 | 16 | 32
 const POINTS: int = 16
@@ -31,6 +34,8 @@ const COLOR := Color(0.13, 0.13, 0.14)
 
 ## Recoger cable. Lo fija la sesión en cada paso.
 var reeling: bool = false
+## Lo que tira de más con el cabrestante de un vehículo pesado.
+var strength: float = 1.0
 ## Tensión del cable, en N. Cero si no está recogiendo.
 var tension: float = 0.0
 ## Metros por segundo que se están recogiendo.
@@ -38,22 +43,25 @@ var reel_speed: float = 0.0
 
 var _obstacle: Obstacle
 var _state: Obstacle.State
-var _log: WoodLog
+## Tronco o coche al que está enganchado.
+var _log: RigidBody3D
 ## Punto de enganche: en el mundo o, si es un tronco, en sus ejes.
 var _point: Vector3
 var _hook: Node3D
 var _mesh := ImmediateMesh.new()
 
-@onready var _front: Node3D = vehicle.get_node("Model/Compact4x4/Markers/TowFront")
-@onready var _rear: Node3D = vehicle.get_node("Model/Compact4x4/Markers/TowRear")
+var _front: Node3D
+var _rear: Node3D
 @onready var _model: Node3D = preload("res://resources/models/winch.glb").instantiate()
 
 
 func _ready() -> void:
 	# Antes que el vehículo, para que sepa en este mismo paso si tiran de él.
 	process_physics_priority = -10
-	_front.add_child(_model)
 	_model.visible = false
+	_hang()
+	vehicle.replacing.connect(_unhang)
+	vehicle.replaced.connect(_hang)
 	var view := MeshInstance3D.new()
 	view.mesh = _mesh
 	view.top_level = true
@@ -64,6 +72,18 @@ func _ready() -> void:
 	material.roughness = 0.6
 	view.material_override = material
 	add_child(view)
+
+
+## Los enganches son del modelo, que cambia con el vehículo.
+func _hang() -> void:
+	_front = vehicle.animator.find_child("TowFront", true, false)
+	_rear = vehicle.animator.find_child("TowRear", true, false)
+	_front.add_child(_model)
+
+
+func _unhang() -> void:
+	release()
+	_front.remove_child(_model)
 
 
 ## Se ve en el morro del vehículo cuando ya es del jugador.
@@ -77,11 +97,11 @@ func is_attached() -> bool:
 
 ## El otro extremo es un tronco suelto, y no algo fijo.
 func is_pulling_log() -> bool:
-	return is_attached() and _has_log() and not _log.stuck
+	return is_attached() and _has_log() and not (_log is WoodLog and (_log as WoodLog).stuck)
 
 
 ## Engancha el cable a un punto. Devuelve el motivo si no se puede.
-func attach(obstacle: Obstacle, wood: WoodLog, point: Vector3) -> String:
+func attach(obstacle: Obstacle, wood: RigidBody3D, point: Vector3) -> String:
 	var problem: String = get_attach_problem(obstacle, wood, point)
 	if not problem.is_empty():
 		return problem
@@ -97,7 +117,7 @@ func attach(obstacle: Obstacle, wood: WoodLog, point: Vector3) -> String:
 	return ""
 
 
-func get_attach_problem(obstacle: Obstacle, wood: WoodLog, point: Vector3) -> String:
+func get_attach_problem(obstacle: Obstacle, wood: RigidBody3D, point: Vector3) -> String:
 	if obstacle == null and wood == null:
 		return "Apunta a un árbol, a una roca o a un tronco"
 	if obstacle != null and not obstacle.is_tree() and obstacle.scale < MIN_ROCK_SCALE:
@@ -107,7 +127,8 @@ func get_attach_problem(obstacle: Obstacle, wood: WoodLog, point: Vector3) -> St
 		return "El cable solo llega a %.0f m del vehículo" % MAX_LENGTH_M
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(
 			PhysicsRayQueryParameters3D.create(hook, point, BLOCKING_MASK))
-	var clear: float = CLEAR_M + (obstacle.radius if obstacle != null else wood.radius) * 2.0
+	var size: float = obstacle.radius if obstacle != null else (wood as WoodLog).radius if wood is WoodLog else CAR_M
+	var clear: float = CLEAR_M + size * 2.0
 	if not hit.is_empty() and point.distance_to(hit["position"]) > clear:
 		return "Algo se interpone entre el vehículo y este punto"
 	return ""
@@ -182,11 +203,12 @@ func _pull(delta: float) -> void:
 		speed -= _log.linear_velocity + _log.angular_velocity.cross(to - _log.global_position)
 	reel_speed = speed.dot(way)
 	var missing: float = SPEED - reel_speed
-	tension = clampf(tension + missing * SLOW_GAIN * moved * delta, 0.0, MAX_FORCE_N)
-	var force: float = clampf(tension + missing * QUICK_GAIN * moved, 0.0, MAX_FORCE_N)
+	var limit: float = MAX_FORCE_N * strength
+	tension = clampf(tension + missing * SLOW_GAIN * moved * delta, 0.0, limit)
+	var force: float = clampf(tension + missing * QUICK_GAIN * moved, 0.0, limit)
 	vehicle.apply_force(way * force, arm)
 	if is_pulling_log():
-		_log.wake()
+		_log.call(&"wake")
 		_log.apply_force(-way * force, to - _log.global_position)
 
 

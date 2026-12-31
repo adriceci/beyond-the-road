@@ -18,6 +18,9 @@ const WAIT_TICKS: int = 30
 
 var center: Vector2
 
+## Cuentan también las planchas y los troncos puestos.
+var temporary: bool = false
+
 var _terrain: TerrainWorld
 ## Una fila por cada paso del camino, de izquierda a derecha.
 var rows: Array[PackedVector2Array] = []
@@ -52,7 +55,7 @@ func _init(terrain: TerrainWorld, stretch: Vector2) -> void:
 ## medir si el terreno ha cambiado.
 func get_share() -> float:
 	var tick: int = Engine.get_physics_frames()
-	if _measured != _terrain.refresh_count and tick - _measured_tick >= WAIT_TICKS:
+	if (temporary or _measured != _terrain.refresh_count) and tick - _measured_tick >= WAIT_TICKS:
 		_measured_tick = tick
 		_measured = _terrain.refresh_count
 		version += 1
@@ -68,14 +71,19 @@ func _measure(row: PackedVector2Array) -> void:
 	var firm: Array[bool] = []
 	var levels := PackedFloat32Array()
 	for point: Vector2 in row:
-		var surface: SurfaceSample = _terrain.service.get_surface_sample(Vector3(point.x, 0.0, point.y))
-		firm.append(is_firm(surface))
+		var surface: SurfaceSample = _terrain.service.get_dry_sample(Vector3(point.x, 0.0, point.y))
+		firm.append(is_firm(surface) or (temporary and _is_covered(point)))
 		levels.append(surface.height + surface.water_depth if surface != null else 0.0)
 	heights.append(levels)
 	var passes: bool = false
 	for i: int in firm.size() - TRACK_POINTS:
 		passes = passes or (firm[i] and firm[i + TRACK_POINTS])
 	passable.append(passes)
+
+
+func _is_covered(point: Vector2) -> bool:
+	return _terrain.planks.find_at(point, 0.15) != null \
+			or (_terrain.timber != null and _terrain.timber.find_nearest(point, 0.15) != null)
 
 
 static func is_firm(surface: SurfaceSample) -> bool:
