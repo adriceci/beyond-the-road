@@ -47,9 +47,9 @@ func _draw() -> void:
 				stretch.append(to_screen(row[row.size() >> 1]))
 			draw_polyline(stretch, HudStyle.DARK, 8.0, true)
 			draw_polyline(stretch, HudStyle.WARNING, 5.0, true)
-		elif contract.is_rescue() and not session.is_car_out(contract):
+		elif not contract.is_road_work() and not SiteWork.is_ready(contract, session):
 			var spot: Vector3 = session.get_road_place(contract)
-			_draw_dot(to_screen(Vector2(spot.x, spot.z)), HudStyle.WARNING, "Coche atascado")
+			_draw_dot(to_screen(Vector2(spot.x, spot.z)), HudStyle.WARNING, SiteWork.get_spot_name(contract, session))
 	var destination: Place = session.get_destination()
 	for place: Place in session.places:
 		var at := Vector2(place.zone.global_position.x, place.zone.global_position.z)

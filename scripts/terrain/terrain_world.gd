@@ -344,17 +344,23 @@ func _scatter_stones() -> void:
 
 func _drop_trunks() -> void:
 	for trunk: Vector4 in fallen_trunks:
-		# Sigue la pendiente entre sus dos extremos y apoya en el punto más alto.
-		var left: float = _get_height(trunk.x - trunk.z * 0.4, trunk.y)
-		var slope: float = (_get_height(trunk.x + trunk.z * 0.4, trunk.y) - left) / (trunk.z * 0.8)
-		var top: float = -INF
-		for i: int in 17:
-			var along: float = trunk.z * (i / 16.0 - 0.5)
-			top = maxf(top, _get_height(trunk.x + along, trunk.y) - slope * along)
-		var wood: WoodLog = timber.add_log(Obstacle.Kind.WIDE_FIR, trunk.w / ForestGenerator.TRUNK_RADIUS_M, trunk.z,
-				false, Transform3D(Basis(Vector3.BACK, atan(slope) - PI * 0.5),
-				Vector3(trunk.x, top + trunk.w - TRUNK_SINK_M, trunk.y)))
-		wood.stuck = true
+		drop_trunk(trunk)
+
+
+## Deja un tronco atravesado y encajado en el suelo: X, Z, largo y radio.
+func drop_trunk(trunk: Vector4) -> WoodLog:
+	# Sigue la pendiente entre sus dos extremos y apoya en el punto más alto.
+	var left: float = _get_height(trunk.x - trunk.z * 0.4, trunk.y)
+	var slope: float = (_get_height(trunk.x + trunk.z * 0.4, trunk.y) - left) / (trunk.z * 0.8)
+	var top: float = -INF
+	for i: int in 17:
+		var along: float = trunk.z * (i / 16.0 - 0.5)
+		top = maxf(top, _get_height(trunk.x + along, trunk.y) - slope * along)
+	var wood: WoodLog = timber.add_log(Obstacle.Kind.WIDE_FIR, trunk.w / ForestGenerator.TRUNK_RADIUS_M, trunk.z,
+			false, Transform3D(Basis(Vector3.BACK, atan(slope) - PI * 0.5),
+			Vector3(trunk.x, top + trunk.w - TRUNK_SINK_M, trunk.y)))
+	wood.stuck = true
+	return wood
 
 
 func _close_border() -> void:

@@ -44,6 +44,14 @@ static func list(contract: ContractDefinition, session: SpikeSession) -> Array[C
 		var car: StrandedCar = session.terrain.cars.get(contract.contract_id)
 		steps.append(ContractStep.new("Sacar el coche a suelo firme con el cabrestante", session.is_car_out(contract) and accepted,
 				"%.0f / %.0f m" % [minf(car.get_moved(), contract.pull_out_m) if car != null else 0.0, contract.pull_out_m]))
+	if contract.is_clearing():
+		var logs: int = SiteWork.get_logs_in_way(contract, session.terrain).size()
+		steps.append(ContractStep.new("Dejar el camino sin troncos", accepted and logs == 0,
+				"quedan %d" % logs if accepted and logs > 0 else ""))
+	if contract.is_fencing():
+		var broken: int = SiteWork.get_broken_fences(contract, session.terrain).size()
+		steps.append(ContractStep.new("Reponer la valla. Cada %.0f kg de tronco dan para un tramo" % SiteWork.FENCE_KG,
+				accepted and broken == 0, "quedan %d" % broken if accepted and broken > 0 else ""))
 	if target == null:
 		return steps
 	steps.append(ContractStep.new("Llevar el vehículo hasta %s" % target.display_name,
@@ -66,6 +74,11 @@ static func get_progress(contract: ContractDefinition, session: SpikeSession) ->
 		return clampf(car.get_moved() / contract.pull_out_m, 0.0, 1.0) if car != null else 0.0
 	if contract.is_road_work():
 		return minf(session.get_road_share(contract) / contract.required_share, 1.0)
+	if contract.is_clearing():
+		return 1.0 / (1.0 + SiteWork.get_logs_in_way(contract, session.terrain).size())
+	if contract.is_fencing():
+		var broken: int = SiteWork.get_broken_fences(contract, session.terrain).size()
+		return clampf(1.0 - float(broken) / contract.fences_to_mend, 0.0, 1.0)
 	var target: Place = session.find_place(contract.destination)
 	if target == null or target.is_in_zone(session.vehicle.global_position):
 		return 1.0

@@ -314,6 +314,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				board.open(place, self)
 			elif get_near_bench() != null:
 				garage.open(self)
+			elif get_mendable() != null:
+				mend_fence()
 			else:
 				enter_vehicle()
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
@@ -625,6 +627,28 @@ func get_near_bench() -> Place:
 	return null
 
 
+## La valla o la señal rota que se puede reponer con el tronco que se lleva, o null.
+func get_mendable() -> Breakable:
+	if mode != Mode.WALKING or not carrier.is_holding() or carrier.held.mass < SiteWork.FENCE_KG:
+		return null
+	return SiteWork.find_broken(_flatten(player.global_position), SiteWork.FENCE_REACH_M, terrain)
+
+
+func mend_fence() -> bool:
+	var piece: Breakable = get_mendable()
+	if piece == null:
+		return false
+	if _flatten(vehicle.global_position).distance_to(piece.place) < get_vehicle_half_size().y + 1.0:
+		hud.show_message("Aparta antes el vehículo")
+		return false
+	var wood: WoodLog = carrier.held
+	carrier.release()
+	var count: int = SiteWork.mend_with(wood, _flatten(player.global_position), terrain)
+	player.animator.gesture(&"cargo_load", Vector3(piece.place.x, player.global_position.y, piece.place.y))
+	hud.show_message("Repuesta" if count == 1 else "Has repuesto %d tramos" % count)
+	return true
+
+
 func can_repair() -> bool:
 	return mode == Mode.WALKING and is_near_vehicle() and can_exit_vehicle() and not tools.is_using() \
 			and not carrier.is_holding() and not tools.hands.is_holding()
@@ -729,6 +753,7 @@ func accept_contract(contract: ContractDefinition) -> bool:
 		return false
 	if contract.provided:
 		cargo.add(contract.material_id, contract.required_kg, 0.0)
+	SiteWork.begin(contract, terrain)
 	hud.show_message("Contrato aceptado: %s" % contract.title)
 	return true
 
@@ -761,7 +786,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 func can_deliver(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
 	return place != null and contracts.active.has(contract) and place.place_id == contract.destination \
-			and is_road_ready(contract) and is_car_out(contract) \
+			and SiteWork.is_ready(contract, self) \
 			and place.is_in_zone(vehicle.global_position)
 
 
@@ -799,19 +824,23 @@ func is_car_out(contract: ContractDefinition) -> bool:
 			and terrain.cars[contract.contract_id].is_out())
 
 
-## Encargo en curso con un tramo por arreglar o un coche por sacar, o null.
+## Encargo en curso con algo por arreglar en el camino, o null.
 func get_road_work() -> ContractDefinition:
 	for contract: ContractDefinition in contracts.active:
-		if not is_road_ready(contract) or not is_car_out(contract):
+		if not SiteWork.is_ready(contract, self):
 			return contract
 	return null
 
 
-## Dónde está ese trabajo: el coche o el centro del tramo, a la altura del suelo.
+## Dónde está ese trabajo: el coche, lo que estorba o el centro del tramo, a la altura del suelo.
 func get_road_place(contract: ContractDefinition) -> Vector3:
 	if terrain.cars.has(contract.contract_id):
 		return terrain.cars[contract.contract_id].global_position
-	var center: Vector2 = get_road_check(contract).center
+	var body: Node3D = player if is_on_foot() else vehicle
+	var center: Vector2 = get_road_check(contract).center if contract.is_road_work() \
+			else SiteWork.get_spot(contract, terrain, _flatten(body.global_position))
+	if not center.is_finite():
+		return find_place(contract.destination).zone.global_position
 	return Vector3(center.x, terrain.service.get_surface_sample(Vector3(center.x, 0.0, center.y)).height, center.y)
 
 

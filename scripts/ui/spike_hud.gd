@@ -148,9 +148,9 @@ func _update_contract(playing: bool) -> void:
 		var spot: Vector3 = session.get_road_place(work)
 		var away: float = body.global_position.distance_to(spot)
 		# Manda lo que esté más cerca: el tramo o el destino.
-		if work.is_rescue() and not session.is_car_out(work):
+		if not work.is_road_work():
 			target = spot + Vector3.UP
-			_objective.text = "Coche atascado · %s" % _format_distance(body.global_position, spot)
+			_objective.text = "%s · %s" % [SiteWork.get_spot_name(work, session), _format_distance(body.global_position, spot)]
 		elif away < body.global_position.distance_to(target):
 			target = spot
 			_objective.text = "Tramo firme · %d de %d %%" % [roundi(session.get_road_share(work) * 100.0),
@@ -203,6 +203,9 @@ func _get_detail() -> String:
 				if session.winch.is_attached() else ""
 	if tools.current.action == ToolDefinition.Action.PLANKS:
 		return "Llevas %d de %d" % [session.terrain.planks.get_left(), Planks.COUNT]
+	if not session.carrier.is_holding() and session.is_on_foot() and SiteWork.find_broken(Vector2(session.player.global_position.x,
+			session.player.global_position.z), SiteWork.FENCE_REACH_M, session.terrain) != null:
+		return "Está roto. Arrastra hasta aquí un tronco de %.0f kg o más para reponerlo" % SiteWork.FENCE_KG
 	if session.carrier.is_holding():
 		return "Arrastras un tronco de %.0f kg" % session.carrier.held.mass
 	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
@@ -262,6 +265,8 @@ func _get_actions() -> Array[PackedStringArray]:
 	if session.get_carried_materials().size() > 1:
 		rows.append(PackedStringArray(["Cambiar a %s" % session.get_material_name(session.get_next_material()), "next_material"]))
 	_add_cable_actions(rows)
+	if session.get_mendable() != null:
+		rows.append(PackedStringArray(["Reponer lo roto con este tronco", "interact"]))
 	if holding:
 		rows.append(PackedStringArray(["Soltar el tronco", "drag_log"]))
 	elif not stone and not session.winch.is_attached() and session.carrier.can_grab(session.carrier.find_log()):

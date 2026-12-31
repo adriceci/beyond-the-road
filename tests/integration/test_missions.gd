@@ -16,7 +16,7 @@ func test_reputation_opens_contracts_and_upgrades() -> void:
 		book.accept(_find(id))
 		check(book.collect(_find(id)) > 0, "cobra %s" % id)
 	check(book.reputation == 3 and book.get_level() == 1, "sube: %d" % book.reputation)
-	check(book.get_offered().size() == 8 and book.has_new(), "llegan más: %d" % book.get_offered().size())
+	check(book.get_offered().size() == 11 and book.has_new(), "llegan más: %d" % book.get_offered().size())
 	check(ContractBook.get_level_for(100) == 4, "hay un tope")
 	book.money = 2000
 	_session.vehicle.reset_to(_session.vehicle_spawn.global_position, 0.0)
@@ -107,6 +107,53 @@ func test_origin_and_firewood() -> void:
 	var before: float = _session.get_deliverable(wood)
 	check(before > 100.0, "hay leña: %.0f kg" % before)
 	check(_session.collect_payment(wood) and _session.get_logs_for(wood).is_empty(), "se entrega")
+	await _close()
+
+
+func test_fallen_trees_are_cleared() -> void:
+	await _open(3)
+	var trunks: ContractDefinition = _find("trunks")
+	await _stand_at(_session.find_place("cabin").board.global_position)
+	var before: int = _session.terrain.timber.logs.size()
+	check(_session.accept_contract(trunks), "se acepta")
+	check(_session.terrain.timber.logs.size() == before + 2, "caen dos árboles")
+	check(SiteWork.get_logs_in_way(trunks, _session.terrain).size() == 3, "y sigue el de siempre")
+	check(_session.get_road_work() == trunks and _session.get_road_place(trunks).z < -98.0, "se señala")
+	_session.abandon_contract(trunks)
+	_session.accept_contract(trunks)
+	check(_session.terrain.timber.logs.size() == before + 2, "al volver a aceptarlo no caen más")
+	await _park(_session.find_place("lookout"))
+	check(not _session.can_deliver(trunks), "sin quitarlos no se cobra")
+	for wood: WoodLog in SiteWork.get_logs_in_way(trunks, _session.terrain):
+		wood.global_position.x += 9.0
+	check(_session.can_deliver(trunks) and ContractStep.get_progress(trunks, _session) == 1.0, "apartados, sí")
+	check(_session.collect_payment(trunks), "se cobra")
+	await _close()
+
+
+func test_fences_are_mended_with_wood() -> void:
+	await _open(3)
+	var fences: ContractDefinition = _find("fences")
+	check(SiteWork.get_broken_fences(fences, _session.terrain).is_empty(), "al principio está entera")
+	await _stand_at(_session.find_place("cabin").board.global_position)
+	check(_session.accept_contract(fences), "se acepta")
+	var broken: Array[Breakable] = SiteWork.get_broken_fences(fences, _session.terrain)
+	check(broken.size() == 5, "rotas: %d" % broken.size())
+	while not broken.is_empty():
+		var at := Vector3(broken[0].place.x + 1.0, 0.0, broken[0].place.y)
+		at.y = _session.terrain.service.get_surface_sample(at).height
+		_session.player.place(at, 0.0)
+		var wood: WoodLog = _session.terrain.timber.add_log(Obstacle.Kind.WIDE_FIR, 0.6, 1.6, false,
+				Transform3D(Basis(Vector3.BACK, PI * 0.5), at + Vector3(0.0, 0.3, 0.8)))
+		var worth: int = floori(wood.mass / SiteWork.FENCE_KG)
+		check(_session.carrier.grab() and _session.get_mendable() != null, "con el tronco se puede")
+		check(_session.mend_fence() and wood.is_queued_for_deletion(), "gasta el tronco de %.0f kg" % wood.mass)
+		var now: Array[Breakable] = SiteWork.get_broken_fences(fences, _session.terrain)
+		check(now.size() < broken.size() and now.size() >= broken.size() - worth, "quedan %d" % now.size())
+		broken = now
+		await TerrainFixture.wait_free(tree, _session)
+	await _park(_session.find_place("lookout"))
+	check(_session.collect_payment(fences), "se cobra")
 	await _close()
 
 

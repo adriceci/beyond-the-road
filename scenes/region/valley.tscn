@@ -8,6 +8,10 @@
 [ext_resource type="Resource" path="res://resources/contracts/rescue.tres" id="25_rescue"]
 [ext_resource type="Resource" path="res://resources/contracts/crossing.tres" id="26_crossing"]
 [ext_resource type="Resource" path="res://resources/contracts/garden.tres" id="27_garden"]
+[ext_resource type="Resource" path="res://resources/contracts/second_mud.tres" id="29_second_mud"]
+[ext_resource type="Resource" path="res://resources/contracts/trunks.tres" id="30_trunks"]
+[ext_resource type="Resource" path="res://resources/contracts/fences.tres" id="31_fences"]
+[ext_resource type="Resource" path="res://resources/contracts/refuge_wood.tres" id="32_refuge_wood"]
 [ext_resource type="PackedScene" path="res://scenes/places/lookout.tscn" id="28_lookout"]
 [ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
@@ -63,7 +67,7 @@ barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6,
 [node name="Valley" node_paths=PackedStringArray("places") instance=ExtResource("1_base")]
 save_slot = "valley"
 climate = ExtResource("21_climate")
-contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road"), ExtResource("22_firewood"), ExtResource("23_scree"), ExtResource("24_lookout"), ExtResource("25_rescue"), ExtResource("26_crossing"), ExtResource("27_garden")])
+contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road"), ExtResource("22_firewood"), ExtResource("23_scree"), ExtResource("24_lookout"), ExtResource("25_rescue"), ExtResource("26_crossing"), ExtResource("27_garden"), ExtResource("29_second_mud"), ExtResource("30_trunks"), ExtResource("31_fences"), ExtResource("32_refuge_wood")])
 places = [NodePath("Cabin"), NodePath("Refuge"), NodePath("Lookout")]
 
 [node name="Terrain" parent="."]

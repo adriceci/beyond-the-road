@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "second_mud"
+title = "El barro largo"
+description = "Pasado el mirador, el camino se hunde nueve metros seguidos. Déjalo firme para todo el año: aquí no valen planchas. Avisa en el refugio."
+destination = "refuge"
+reward = 700
+level = 1
+reputation = 3
+road_stretch = Vector2(-173.5, -180.5)
+required_share = 0.7

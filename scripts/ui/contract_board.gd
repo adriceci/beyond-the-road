@@ -230,10 +230,9 @@ func _fill_detail() -> void:
 func _add_delivery(carried: float) -> void:
 	var book: ContractBook = _session.contracts
 	var collect: Callable = _deliver.bind(collect_requested)
-	if not _session.is_road_ready(opened):
-		_detail.add_text("El tramo todavía no aguanta un vehículo.")
-	elif not _session.is_car_out(opened):
-		_detail.add_text("El coche sigue atascado.")
+	var problem: String = SiteWork.get_problem(opened, _session)
+	if not problem.is_empty():
+		_detail.add_text(problem)
 	elif opened.required_kg <= 0.0:
 		_detail.add_action("Terminar y cobrar %d €" % opened.reward, collect)
 	elif book.get_missing(opened) - carried <= ContractBook.MIN_MISSING_KG:

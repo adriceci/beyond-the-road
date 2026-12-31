@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "trunks"
+title = "Árboles caídos"
+description = "El último temporal ha dejado árboles cruzados entre el mirador y la curva de arriba. Córtalos y apártalos: tiene que pasar un coche."
+destination = "lookout"
+reward = 320
+level = 1
+reputation = 2
+clear_stretch = Vector2(-98, -150)
+fallen_trunks = Array[Vector4]([Vector4(-3.6, -103, 6.4, 0.2), Vector4(4.4, -147, 6, 0.17)])
