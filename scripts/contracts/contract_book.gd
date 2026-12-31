@@ -67,10 +67,10 @@ func get_offered() -> Array[ContractDefinition]:
 		return contract.level <= get_level() or active.has(contract) or is_done(contract))
 
 
-## Queda alguno que se puede aceptar y no se ha hecho nunca.
-func has_new() -> bool:
+## Queda alguno que se puede aceptar en ese sitio y no se ha hecho nunca.
+func has_new(place_id: String) -> bool:
 	for contract: ContractDefinition in get_offered():
-		if get_state(contract) == State.OPEN and not is_done(contract):
+		if contract.giver == place_id and get_state(contract) == State.OPEN and not is_done(contract):
 			return true
 	return false
 

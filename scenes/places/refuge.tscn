@@ -16,6 +16,8 @@ script = ExtResource("1_place")
 place_id = "refuge"
 display_name = "el refugio"
 footprint = Vector2(5.6, 6)
+bench_level = 2
+offers_level = 3
 
 [node name="Building" type="Node3D" parent="."]
 

@@ -5,6 +5,8 @@ extends Resource
 @export var contract_id: String = ""
 @export var title: String = ""
 @export_multiline var description: String = ""
+## place_id del sitio cuyo tablón lo ofrece.
+@export var giver: String = "cabin"
 ## place_id del sitio donde se termina.
 @export var destination: String = ""
 ## Lo que se cobra al cumplirlo entero.

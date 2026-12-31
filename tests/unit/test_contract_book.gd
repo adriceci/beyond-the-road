@@ -16,7 +16,7 @@ func test_several_at_the_same_time() -> void:
 	check(book.abandon(b) and book.get_state(b) == ContractBook.State.OPEN, "abandonar uno no toca al otro")
 	check(book.collect(c) == 100 and book.money == 200, "en cualquier orden")
 	check(book.get_state(a) == ContractBook.State.DONE and not book.accept(a), "lo hecho no se repite")
-	check(book.has_new() and book.accept(b) and not book.has_new(), "solo queda el abandonado")
+	check(book.has_new("cabin") and book.accept(b) and not book.has_new("cabin"), "solo queda el abandonado")
 
 
 func test_repeatable_contract() -> void:
@@ -25,7 +25,7 @@ func test_repeatable_contract() -> void:
 	contract.repeatable = true
 	for i: int in 3:
 		check(book.accept(contract) and book.collect(contract) == 100, "se repite")
-	check(book.money == 300 and not book.has_new(), "cada vez se cobra, pero ya no es nuevo")
+	check(book.money == 300 and not book.has_new("cabin"), "cada vez se cobra, pero ya no es nuevo")
 
 
 ## D-07: se cobra la parte exacta, y entregar por partes no da ni más ni menos.

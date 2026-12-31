@@ -148,7 +148,7 @@ func _show_board(notice: String) -> void:
 	_notice.text = notice
 	for i: int in list.size():
 		_pin(list[i], i, list.size())
-	if not _place.gives_contracts:
+	if _place.place_id != "cabin":
 		_add_complete_all()
 	if pages > 1:
 		_add_answer("Más hojas (%d de %d)" % [_page + 1, pages], func() -> void:
@@ -166,7 +166,8 @@ func _get_list() -> Array[ContractDefinition]:
 	if not _place.gives_contracts:
 		return _session.get_active_for(_place)
 	var book: ContractBook = _session.contracts
-	var list: Array[ContractDefinition] = book.get_offered()
+	var list: Array[ContractDefinition] = book.get_offered().filter(func(contract: ContractDefinition) -> bool:
+		return contract.giver == _place.place_id or _ends_here(contract))
 	if list.size() <= SHEETS_PER_PAGE:
 		return list
 	return list.filter(func(contract: ContractDefinition) -> bool:
@@ -194,7 +195,7 @@ func _get_hint(list: Array[ContractDefinition]) -> String:
 ## De las hojas que ya se han arrancado solo queda la tira de arriba.
 func _pin(contract: ContractDefinition, index: int, count: int) -> void:
 	var item: Control
-	if _place.gives_contracts and _session.contracts.get_state(contract) != ContractBook.State.OPEN and not _ends_here(contract):
+	if _place.gives_contracts and contract.giver == _place.place_id and _session.contracts.get_state(contract) != ContractBook.State.OPEN and not _ends_here(contract):
 		item = TornScrap.new()
 	else:
 		var sheet: OrderSheet = OrderSheet.create_pinned(contract)

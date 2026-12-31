@@ -87,8 +87,8 @@ func open_sheet(contract: ContractDefinition) -> void:
 	_detail.torn = true
 	_detail.fill(contract, session)
 	var place: Place = session.get_near_board()
-	if place == null or not place.gives_contracts:
-		_detail.add_text("Para dejarlo, abre el portafolios junto al tablón de la cabaña.")
+	if place == null or not place.gives_contracts or contract.giver != place.place_id:
+		_detail.add_text("Para dejarlo, abre el portafolios junto al tablón %s." % session.find_place(contract.giver).get_name_with_of())
 	elif session.contracts.get_delivered(contract) > 0.0:
 		_detail.add_action("Dejarlo aquí y cobrar %d €" % session.contracts.get_payment(contract),
 				_act.bind(collect_requested))

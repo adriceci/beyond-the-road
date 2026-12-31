@@ -12,6 +12,9 @@
 [ext_resource type="Resource" path="res://resources/contracts/trunks.tres" id="30_trunks"]
 [ext_resource type="Resource" path="res://resources/contracts/fences.tres" id="31_fences"]
 [ext_resource type="Resource" path="res://resources/contracts/refuge_wood.tres" id="32_refuge_wood"]
+[ext_resource type="Resource" path="res://resources/contracts/refuge_climb.tres" id="40_refuge_climb"]
+[ext_resource type="Resource" path="res://resources/contracts/refuge_relay.tres" id="41_refuge_relay"]
+[ext_resource type="Resource" path="res://resources/contracts/refuge_down.tres" id="42_refuge_down"]
 [ext_resource type="PackedScene" path="res://scenes/places/lookout.tscn" id="28_lookout"]
 [ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
@@ -68,7 +71,7 @@ barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6,
 [node name="Valley" node_paths=PackedStringArray("places") instance=ExtResource("1_base")]
 save_slot = "valley"
 climate = ExtResource("21_climate")
-contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road"), ExtResource("22_firewood"), ExtResource("23_scree"), ExtResource("24_lookout"), ExtResource("25_rescue"), ExtResource("26_crossing"), ExtResource("27_garden"), ExtResource("29_second_mud"), ExtResource("30_trunks"), ExtResource("31_fences"), ExtResource("32_refuge_wood")])
+contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road"), ExtResource("22_firewood"), ExtResource("23_scree"), ExtResource("24_lookout"), ExtResource("25_rescue"), ExtResource("26_crossing"), ExtResource("27_garden"), ExtResource("29_second_mud"), ExtResource("30_trunks"), ExtResource("31_fences"), ExtResource("32_refuge_wood"), ExtResource("40_refuge_climb"), ExtResource("41_refuge_relay"), ExtResource("42_refuge_down")])
 places = [NodePath("Cabin"), NodePath("Refuge"), NodePath("Lookout")]
 
 [node name="Terrain" parent="."]

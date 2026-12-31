@@ -97,7 +97,7 @@ func _play_music(piece: StringName) -> void:
 func _get_arrivals() -> Array[ContractDefinition]:
 	return session.contracts.active.filter(func(contract: ContractDefinition) -> bool:
 		var place: Place = session.find_place(contract.destination)
-		return place != null and not place.gives_contracts and place.is_in_zone(session.vehicle.global_position))
+		return place != null and contract.giver != contract.destination and place.is_in_zone(session.vehicle.global_position))
 
 
 func _deny() -> void:

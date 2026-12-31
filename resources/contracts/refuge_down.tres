@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "refuge_down"
+giver = "refuge"
+title = "Bajar trastos"
+description = "Cada temporada sobran cosas aquí arriba. Lleva 400 kg de cajas a la cabaña."
+destination = "cabin"
+reward = 420
+repeatable = true
+level = 3
+required_kg = 400.0
+material_id = 100
+provided = true

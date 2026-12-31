@@ -16,7 +16,7 @@ func test_reputation_opens_contracts_and_upgrades() -> void:
 		book.accept(_find(id))
 		check(book.collect(_find(id)) > 0, "cobra %s" % id)
 	check(book.reputation == 3 and book.get_level() == 1, "sube: %d" % book.reputation)
-	check(book.get_offered().size() == 11 and book.has_new(), "llegan más: %d" % book.get_offered().size())
+	check(book.get_offered().size() == 11 and book.has_new("cabin"), "llegan más: %d" % book.get_offered().size())
 	check(ContractBook.get_level_for(100) == 4, "hay un tope")
 	book.money = 2000
 	_session.vehicle.reset_to(_session.vehicle_spawn.global_position, 0.0)
@@ -151,6 +151,51 @@ func test_log_road_makes_mud_firm() -> void:
 	var count: int = LogRoad.get_near(check_road.center, 30.0, _session.terrain).size()
 	check(_session.carrier.find_bed() is Transform3D, "hay sitio: %s" % _session.carrier.find_bed())
 	check(_session.lay_log() and LogRoad.get_near(check_road.center, 30.0, _session.terrain).size() == count + 1, "y se asienta a mano")
+	await _close()
+
+
+## Con la reputación el refugio enciende luces, abre taller y ofrece encargos más difíciles.
+func test_places_grow_with_reputation() -> void:
+	await _open(0)
+	var refuge: Place = _session.find_place("refuge")
+	var cabin: Place = _session.find_place("cabin")
+	_session.weather.hour = 23.0
+	_session._update_places()
+	check(cabin.is_lit and not refuge.is_lit and refuge.bench == null and not refuge.gives_contracts, "al principio, solo la cabaña")
+	_session.contracts.reputation = 3
+	_session._update_places()
+	check(refuge.is_lit and refuge._glass != null and refuge.bench == null, "de confianza: luces")
+	_session.weather.hour = 12.0
+	_session._update_places()
+	check(not refuge.is_lit, "de día, apagadas")
+	_session.contracts.reputation = 7
+	_session._update_places()
+	check(refuge.bench != null, "experto: taller")
+	await _stand_at(refuge.bench.global_position)
+	check(_session.get_near_bench() == refuge, "se usa")
+	check(refuge.get_board_distance(refuge.bench.global_position) > 2.0 and not refuge.is_in_zone(refuge.bench.global_position), "no estorba")
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	_session.contracts.reputation = 12
+	_session._update_places()
+	var climb: ContractDefinition = _find("refuge_climb")
+	check(refuge.gives_contracts and _session.contracts.get_offered().has(climb), "imprescindible: encargos propios")
+	await _stand_at(cabin.board.global_position)
+	check(not _session.accept_contract(climb), "no se aceptan en la cabaña")
+	_session.board.open(cabin, _session)
+	check(not _session.board._get_list().has(climb), "ni salen allí")
+	_session.board.close()
+	await _stand_at(refuge.board.global_position)
+	_session.board.open(refuge, _session)
+	check(_session.board._get_list().size() == 3, "tres en el refugio: %d" % _session.board._get_list().size())
+	_session.board.close()
+	check(_session.accept_contract(climb) and SiteWork.get_logs_in_way(climb, _session.terrain).size() == 3, "tres troncos en la subida")
+	await _park(refuge)
+	check(_session.accept_contract(_find("refuge_relay")) and _session.cargo.get_mass(100) >= 450.0, "cargan las cajas")
+	check(_session.abandon_contract(_find("refuge_relay")) and _session.cargo.get_mass(100) == 0.0, "y se devuelven allí")
+	check(WorldSnapshot.restore(_session, state).is_empty() and refuge.bench != null and not refuge.gives_contracts, "vuelve a lo guardado")
+	_session.contracts.reputation = 0
+	_session._update_places()
+	check(refuge.bench == null, "sin reputación, sin taller")
 	await _close()
 
 

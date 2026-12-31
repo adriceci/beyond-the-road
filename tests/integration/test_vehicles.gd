@@ -105,6 +105,6 @@ func _park(session: SpikeSession) -> void:
 
 func _walk_to_bench(session: SpikeSession) -> void:
 	for place: Place in session.places:
-		if place.bench != null:
+		if place.place_id == "cabin":
 			session.set_mode(SpikeSession.Mode.WALKING)
 			session.player.place(place.bench.global_position + place.bench.global_basis.z * 0.9 + Vector3.UP * 0.3, 0.0)

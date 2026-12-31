@@ -9,6 +9,9 @@ enum Mode { DRIVING, WALKING, OBSERVING }
 signal background_save_finished(result: SaveResult)
 ## El vehículo o el mundo entero se han recolocado de golpe.
 signal world_restored
+
+## Altura del sol, de -1 a 1, por debajo de la que se encienden las luces.
+const LIGHTS_SUN: float = 0.08
 ## Ha pasado material entre el vehículo y la mochila o la pala.
 signal cargo_moved
 signal cargo_dumped(material_id: int)
@@ -183,9 +186,12 @@ func _ready() -> void:
 	contracts.contracts = contract_list
 	contracts.changed.connect(_autosave_soon)
 	contracts.changed.connect(_update_cars)
+	contracts.changed.connect(_update_places)
+	world_restored.connect(_update_places)
 	_autosave_wait = AUTOSAVE_SECONDS
 	for place: Place in places:
 		place.settle(terrain.generator)
+	_update_places()
 	board.accept_requested.connect(accept_contract)
 	portfolio.abandon_requested.connect(abandon_contract)
 	portfolio.collect_requested.connect(collect_payment)
@@ -252,6 +258,8 @@ func _update_weather(delta: float) -> void:
 	terrain.drainage.rain = falling
 	vehicle.drivetrain.air_temperature = weather.temperature
 	dirt.rain = falling
+	if Engine.get_physics_frames() % 60 == 0:
+		_update_places()
 
 
 func _physics_process(delta: float) -> void:
@@ -757,7 +765,7 @@ func get_destination() -> Place:
 	var best: Place = null
 	for place: Place in places:
 		var wanted: bool = not get_active_for(place).is_empty() if not contracts.active.is_empty() \
-				else place.gives_contracts and contracts.has_new()
+				else place.gives_contracts and contracts.has_new(place.place_id)
 		if wanted and (best == null or _get_zone_distance(place) < _get_zone_distance(best)):
 			best = place
 	return best
@@ -782,7 +790,7 @@ func _get_zone_distance(place: Place) -> float:
 
 func accept_contract(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	if place == null or not place.gives_contracts or not get_accept_problem(contract).is_empty() \
+	if place == null or not place.gives_contracts or contract.giver != place.place_id or not get_accept_problem(contract).is_empty() \
 			or not contracts.accept(contract):
 		return false
 	if contract.provided:
@@ -807,7 +815,7 @@ func get_accept_problem(contract: ContractDefinition) -> String:
 ## Lo que se recibió al aceptar se devuelve.
 func abandon_contract(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	if place == null or not place.gives_contracts or not contracts.abandon(contract):
+	if place == null or not place.gives_contracts or contract.giver != place.place_id or not contracts.abandon(contract):
 		return false
 	if contract.provided:
 		cargo.remove(contract.material_id, minf(contract.required_kg, cargo.get_mass(contract.material_id)))
@@ -850,6 +858,37 @@ func _update_cars() -> void:
 	for contract: ContractDefinition in contracts.active:
 		if contract.is_rescue() and not terrain.cars.has(contract.contract_id):
 			terrain.add_car(contract.contract_id, contract.stranded_at, contract.pull_out_m)
+
+
+## Los sitios mejoran con la reputación, y de noche encienden las luces.
+func _update_places() -> void:
+	var level: int = contracts.get_level()
+	for place: Place in places:
+		place.grow(level, contract_list.any(func(contract: ContractDefinition) -> bool: return contract.giver == place.place_id),
+				terrain.service, _is_free_for_bench)
+	_update_place_lights()
+
+
+func _update_place_lights() -> void:
+	for place: Place in places:
+		place.set_lights(place.lights_level >= 0 and contracts.get_level() >= place.lights_level
+				and weather.get_sun_height() < LIGHTS_SUN)
+
+
+func _is_free_for_bench(at: Vector2) -> bool:
+	return minf(_flatten(vehicle.global_position).distance_to(at), _flatten(player.global_position).distance_to(at)) > 3.5
+
+
+## Lo que cambia en los sitios de la región al llegar a un nivel de reputación.
+func _describe_growth(level: int) -> String:
+	for place: Place in places:
+		if place.lights_level == level:
+			return ". %s ya enciende las luces de noche" % place.display_name.capitalize()
+		if place.bench_level == level:
+			return ". Hay taller nuevo en %s" % place.display_name
+		if place.offers_level == level and place.gives_contracts:
+			return ". %s tiene ahora sus propios encargos" % place.display_name.capitalize()
+	return ""
 
 
 ## Cierto también si no hay ningún coche que sacar.
@@ -958,7 +997,7 @@ func collect_payment(contract: ContractDefinition) -> bool:
 		vehicle.setup.owned[contract.reward_upgrade] = true
 		text += ". Además, %s: móntalo en el taller" % (VehicleSetup.CATALOG[contract.reward_upgrade]["name"] as String).to_lower()
 	if contracts.get_level() > before:
-		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower()
+		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower() + _describe_growth(contracts.get_level())
 	hud.show_message(text)
 	return true
 
