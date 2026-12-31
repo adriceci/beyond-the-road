@@ -18,6 +18,9 @@ static var observing_actions: Array[PackedStringArray] = [
 
 @export var session: SpikeSession
 
+## A esta distancia del tramo por arreglar se ve cuánto falta.
+const WORK_NEAR_M: float = 12.0
+
 var _message_left: float = 0.0
 var _hint_left: float = HINT_SECONDS
 var _rows: Array[LoadRow] = []
@@ -31,10 +34,9 @@ var _rows: Array[LoadRow] = []
 @onready var _tool_name: Label = %ToolName
 @onready var _tool_bar: ToolBar = %ToolBar
 @onready var _actions: ActionList = %Actions
-@onready var _drive: PanelContainer = %Drive
-@onready var _speed: Label = %Speed
-@onready var _grip: Label = %Grip
-@onready var _gauge: WheelGauge = %WheelGauge
+@onready var _drive: Dashboard = %Drive
+@onready var _repair: PanelContainer = %Repair
+@onready var _repair_view: ConditionView = %RepairCondition
 @onready var _ring: WorkRing = %WorkRing
 @onready var _hint: HBoxContainer = %Hint
 @onready var _contract: VBoxContainer = %Contract
@@ -43,12 +45,14 @@ var _rows: Array[LoadRow] = []
 
 
 func _ready() -> void:
-	var glyph: Control = InputGlyph.create("use_tool")
+	var screen: Control = $Screen
+	screen.theme = HudStyle.shrink(screen.theme, HudStyle.PLAY_SCALE)
+	var glyph: Control = InputGlyph.create("use_tool", HudStyle.PLAY_SCALE)
 	_tool_glyph.add_child(glyph)
 	_tool_glyph.move_child(glyph, 0)
 	_hint.add_child(HudStyle.make_label("Menú y controles", &"Outlined"))
-	_hint.add_child(InputGlyph.create("pause_menu"))
-	%PortfolioKey.add_child(InputGlyph.create("portfolio"))
+	_hint.add_child(InputGlyph.create("pause_menu", HudStyle.PLAY_SCALE))
+	%PortfolioKey.add_child(InputGlyph.create("portfolio", HudStyle.PLAY_SCALE))
 	%PortfolioKey.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
 	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
 	session.ready.connect(_create_rows)
@@ -65,6 +69,8 @@ func get_message() -> String:
 
 
 func _create_rows() -> void:
+	_drive.condition.setup(session)
+	_repair_view.setup(session)
 	var palette: MaterialPalette = session.terrain.palette
 	_rows = [LoadRow.new("Mochila", session.pack, palette), LoadRow.new("Pala", session.shovel, palette),
 			LoadRow.new("Vehículo", session.cargo, palette)]
@@ -84,7 +90,11 @@ func _process(delta: float) -> void:
 	_actions.show_actions(_get_actions())
 	_drive.visible = driving
 	if driving:
-		_update_drive(delta)
+		_drive.update_from(session.vehicle, delta)
+	# A pie, junto al vehículo, que es donde se repara.
+	_repair.visible = walking and session.is_near_vehicle()
+	if _repair.visible:
+		_repair_view.update()
 	_tool.visible = walking
 	_ring.visible = walking
 	_detail.visible = false
@@ -104,6 +114,15 @@ func _update_contract(playing: bool) -> void:
 	var to_board: bool = session.contracts.active.is_empty() or place.is_in_zone(session.vehicle.global_position)
 	var target: Vector3 = place.board.global_position if to_board else place.zone.global_position
 	_objective.text = "%s · %s" % [place.get_short_name(), _format_distance(body.global_position, target)]
+	var work: ContractDefinition = session.get_road_work()
+	if work != null:
+		var spot: Vector3 = session.get_road_place(work)
+		var away: float = body.global_position.distance_to(spot)
+		# Manda lo que esté más cerca: el tramo o el destino.
+		if away < body.global_position.distance_to(target):
+			target = spot
+			_objective.text = "Tramo firme · %d de %d %%" % [roundi(session.get_road_share(work) * 100.0),
+				roundi(work.required_share * 100.0)] if away < WORK_NEAR_M else "Barro · %s" % _format_distance(body.global_position, spot)
 	_mark.point_to(target, get_viewport().get_camera_3d())
 
 
@@ -124,17 +143,6 @@ func _update_loads(walking: bool, driving: bool) -> void:
 	_loads.visible = any
 
 
-func _update_drive(delta: float) -> void:
-	_gauge.update_from(session.vehicle, delta)
-	_speed.text = "%.0f" % absf(session.vehicle.get_forward_speed() * 3.6)
-	var worst: WheelGauge.Grip = _gauge.get_worst()
-	_grip.text = WheelGauge.NAMES[worst]
-	if session.vehicle.wheels.any(func(wheel: VehicleWheel) -> bool: return wheel.is_in_water()):
-		_grip.text = "En agua · " + _grip.text
-	# Algo más claro que el de las ruedas, para que se lea sobre el panel.
-	_grip.add_theme_color_override("font_color", WheelGauge.get_color(worst).lightened(0.15))
-
-
 func _update_tool() -> void:
 	var tools: ToolController = session.tools
 	_tool_bar.show_tools(tools)
@@ -143,7 +151,12 @@ func _update_tool() -> void:
 		_tool_name.text = "Dejar la piedra"
 	elif tools.current.action == ToolDefinition.Action.HANDS and is_instance_valid(tools.aimed_stone):
 		_tool_name.text = "Coger la piedra"
-	_ring.progress = tools.progress if tools.is_using() else -1.0
+	elif tools.current.action == ToolDefinition.Action.WINCH:
+		_tool_name.text = "Enganchar el cable"
+	elif tools.current.action == ToolDefinition.Action.PLANKS:
+		_tool_name.text = "Poner una plancha" if tools.aimed_plank == null else "Recoger la plancha"
+	_ring.progress = session.repairs.progress if session.repairs.is_working() \
+			else tools.progress if tools.is_using() else -1.0
 	_detail.text = _get_detail()
 	_detail.visible = not _detail.text.is_empty()
 
@@ -151,6 +164,11 @@ func _update_tool() -> void:
 ## Lo que hace falta saber de lo que se está señalando, o una cadena vacía.
 func _get_detail() -> String:
 	var tools: ToolController = session.tools
+	if tools.current.action == ToolDefinition.Action.WINCH:
+		return "Cable: %.0f de %.0f m" % [session.winch.get_length(), Winch.MAX_LENGTH_M] \
+				if session.winch.is_attached() else ""
+	if tools.current.action == ToolDefinition.Action.PLANKS:
+		return "Llevas %d de %d" % [session.terrain.planks.get_left(), Planks.COUNT]
 	if session.carrier.is_holding():
 		return "Arrastras un tronco de %.0f kg" % session.carrier.held.mass
 	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
@@ -198,6 +216,7 @@ func _get_actions() -> Array[PackedStringArray]:
 		SpikeSession.Mode.OBSERVING:
 			return observing_actions
 		SpikeSession.Mode.DRIVING:
+			_add_cable_actions(rows)
 			if session.can_exit_vehicle():
 				rows.append(PackedStringArray(["Bajar", "interact"]))
 			return rows
@@ -208,9 +227,10 @@ func _get_actions() -> Array[PackedStringArray]:
 		rows.append(PackedStringArray(["Depositar %s" % session.get_material_name(deposit_id), "deposit"]))
 	if session.get_carried_materials().size() > 1:
 		rows.append(PackedStringArray(["Cambiar a %s" % session.get_material_name(session.get_next_material()), "next_material"]))
+	_add_cable_actions(rows)
 	if holding:
 		rows.append(PackedStringArray(["Soltar el tronco", "drag_log"]))
-	elif not stone and session.carrier.can_grab(session.carrier.find_log()):
+	elif not stone and not session.winch.is_attached() and session.carrier.can_grab(session.carrier.find_log()):
 		rows.append(PackedStringArray(["Arrastrar el tronco", "drag_log"]))
 	if session.is_near_vehicle():
 		if session.cargo.get_free_capacity() > 0.0 and not (session.shovel.is_empty() and session.pack.is_empty()):
@@ -219,8 +239,20 @@ func _get_actions() -> Array[PackedStringArray]:
 			if session.pack.get_free_capacity() > 0.0:
 				rows.append(PackedStringArray(["Coger del vehículo", "unload_cargo"]))
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
-		if session.get_near_board() == null:
+		var fault: int = session.repairs.find_fault()
+		if fault >= 0 and session.can_repair():
+			rows.append(PackedStringArray(["Reparar: %s" % session.vehicle.condition.describe(
+					fault as VehicleCondition.Part).to_lower(), "repair"]))
+		if session.get_near_board() == null and session.get_near_bench() == null:
 			rows.append(PackedStringArray(["Subir", "interact"]))
 	if session.get_near_board() != null:
 		rows.append(PackedStringArray(["Mirar el tablón", "interact"]))
+	elif session.get_near_bench() != null:
+		rows.append(PackedStringArray(["Abrir el taller", "interact"]))
 	return rows
+
+
+func _add_cable_actions(rows: Array[PackedStringArray]) -> void:
+	if session.winch.is_attached():
+		rows.append(PackedStringArray(["Recoger cable", "winch"]))
+		rows.append(PackedStringArray(["Soltar el cable", "drag_log"]))

@@ -2,13 +2,18 @@ class_name ToolDefinition
 extends Resource
 ## Herramienta que usa el personaje. Los valores son de prueba.
 
-enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS }
+enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS, WINCH, PLANKS }
 
 @export var tool_id: String = ""
 @export var display_name: String = ""
 ## Dibujo blanco; la interfaz le da color.
 @export var icon: Texture2D
 @export var action: Action = Action.EXTRACT
+## Lo que cuesta en el taller, y para qué sirve.
+@export_range(0, 10000, 10, "suffix:€") var price: int = 0
+@export_multiline var description: String = ""
+
+@export_group("Uso")
 ## Radio de la zona afectada.
 @export_range(0.1, 3.0, 0.05, "suffix:m") var radius: float = 0.5
 ## Tiempo que tarda cada uso.
@@ -22,3 +27,8 @@ enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS }
 ## Indica si actúa sobre un árbol, un tronco o una roca en vez de sobre el suelo.
 func needs_object() -> bool:
 	return action == Action.SAW or action == Action.BREAK
+
+
+## Actúa de golpe, una vez por clic, en lugar de trabajar mientras se mantiene.
+func is_instant() -> bool:
+	return action == Action.HANDS or action == Action.WINCH or action == Action.PLANKS

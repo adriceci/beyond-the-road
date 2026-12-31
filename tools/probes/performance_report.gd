@@ -36,8 +36,9 @@ func _run() -> void:
 	_print_row("Malla, por actualización", _mesh_ms)
 	_print_row("Colisión, por actualización", _collision_ms)
 	await _measure_tool()
-	_measure_saves()
+	# Antes de cargar partidas enteras: lo que eso deja en memoria falsearía el tirón.
 	await _measure_background_save()
+	_measure_saves()
 
 	var terrain: TerrainWorld = _session.terrain
 	var data: TerrainChunkData = terrain.service.get_chunk_data(Vector2i.ZERO)

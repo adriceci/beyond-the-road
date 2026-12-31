@@ -352,6 +352,7 @@ func _wait(ticks: int) -> void:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	for pressed: bool in [true, false]:
 		var event := InputEventAction.new()
 		event.action = action
@@ -359,6 +360,7 @@ func _tap(action: String) -> void:
 		Input.parse_input_event(event)
 		await tree.process_frame
 	await _wait(2)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 ## Mira hacia abajo, en la dirección en que ya mira el personaje.

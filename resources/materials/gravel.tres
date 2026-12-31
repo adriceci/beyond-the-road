@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="1_def"]
+[ext_resource type="Resource" path="res://resources/audio/surface_gravel.tres" id="a_gravel"]
 
 [resource]
 script = ExtResource("1_def")
@@ -14,3 +15,4 @@ bearing_strength_kpa = 250.0
 moisture_sensitivity = 0.1
 plastic_flow = 0.0
 friction = 0.7
+audio = ExtResource("a_gravel")

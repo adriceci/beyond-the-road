@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "road"
+title = "Arreglar el barro"
+description = "El primer barro del camino se traga los coches. Déjalo firme, con grava o como sepas. Avisa en el refugio."
+destination = "refuge"
+reward = 500
+required_share = 0.7
+road_stretch = Vector2(-38.5, -45.5)

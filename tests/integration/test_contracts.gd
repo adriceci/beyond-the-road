@@ -21,14 +21,14 @@ func test_d06_first_contract() -> void:
 	check(_texts().has("Mirar el tablón"), "acción a la vista: %s" % _texts())
 	await _tap("interact")
 	check(_session.board.visible and tree.paused, "se abre y detiene el juego")
-	check(_sheets() == PackedStringArray(["scout", "supplies", "gravel"]), "tres hojas: %s" % _sheets())
+	check(_sheets() == PackedStringArray(["scout", "supplies", "gravel", "road"]), "cuatro hojas: %s" % _sheets())
 	await _look(_scout)
 	check(_buttons() == PackedStringArray(["Aceptar", "Volver al tablón"]), "%s" % _buttons())
 	await _tap("interact")
 	check(_session.board.visible and _session.board.opened == null, "la tecla vuelve primero al tablón")
 	await _look(_scout)
 	await _press(0)
-	check(_session.board.visible and _sheets() == PackedStringArray(["supplies", "gravel"]), "arrancada: %s" % _sheets())
+	check(_session.board.visible and _sheets() == PackedStringArray(["supplies", "gravel", "road"]), "arrancada: %s" % _sheets())
 	check(_session.contracts.active == ([_scout] as Array[ContractDefinition]), "aceptado")
 	await _tap("interact")
 	check(_objective().begins_with("Refugio · 2"), _objective())
@@ -192,7 +192,7 @@ func test_several_contracts_together() -> void:
 		check(_get_marked().text == "Aceptar", "marcado el %d" % i)
 		_get_marked().pressed.emit()
 		await _wait(45)
-	check(_sheets().is_empty() and _get_marked().text == "Cerrar", "tablón vacío")
+	check(_sheets() == PackedStringArray(["road"]), "queda el del camino")
 	check(_session.contracts.active.size() == 3, "tres en curso")
 	await _tap("interact")
 	_session.cargo.add(2, 200.0, 0.1)
@@ -212,6 +212,9 @@ func test_several_contracts_together() -> void:
 	await _look(_gravel)
 	await _press(1)
 	check(_session.contracts.money == 730 and _session.cargo.is_empty(), "cobrada su parte")
+	var road: ContractDefinition = _session.contract_list[3]
+	_session.contracts.accept(road)
+	_session.contracts.collect(road)
 	await _tap("interact")
 	check(_session.get_destination() == null and not _shown("%Contract") and not _shown("%DestinationMark"),
 			"con todo hecho, la pantalla queda libre")
@@ -240,7 +243,7 @@ func test_abandon_and_accept_again() -> void:
 	await _stand_at_board(_cabin)
 	check(_session.accept_contract(_scout), "aceptar")
 	await _tap("interact")
-	check(_sheets() == PackedStringArray(["supplies", "gravel"]), "ya no está en el tablón")
+	check(_sheets() == PackedStringArray(["supplies", "gravel", "road"]), "ya no está en el tablón")
 	await _tap("portfolio")
 	check(_session.portfolio.visible and not _session.board.visible, "el portafolios sustituye al tablón")
 	await _look(_scout)
@@ -249,7 +252,7 @@ func test_abandon_and_accept_again() -> void:
 	check(_session.contracts.active.is_empty() and _sheets().is_empty(), "devuelto")
 	await _tap("portfolio")
 	await _tap("interact")
-	check(_sheets().size() == 3, "vuelve a estar en el tablón")
+	check(_sheets().size() == 4, "vuelve a estar en el tablón")
 	await _close()
 
 
@@ -505,12 +508,14 @@ func _get_buttons() -> Array[Button]:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	for pressed: bool in [true, false]:
 		var event := InputEventAction.new()
 		event.action = action
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await _wait(2)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 func _wait(ticks: int) -> void:

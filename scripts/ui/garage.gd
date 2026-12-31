@@ -1,0 +1,268 @@
+class_name Garage
+extends CanvasLayer
+## Taller de la cabaña: se compran y se venden herramientas, repuestos y material, y se elige
+## en qué hueco de la barra va cada herramienta. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
+
+const ROW_SIZE := Vector2(430.0, 35.0)
+const SLOT_PX: float = 58.0
+
+## Herramienta que se está viendo, o null si es otra cosa.
+var opened: ToolDefinition
+
+## El repuesto que se está viendo, o -1.
+var _kit: int = -1
+## Se está viendo la venta de material.
+var _selling: bool = false
+
+var _session: SpikeSession
+
+@onready var _rows: VBoxContainer = %Rows
+@onready var _detail: VBoxContainer = %DetailRows
+@onready var _notice: Label = %Notice
+@onready var _close: Button = %Close
+
+
+func _ready() -> void:
+	visible = false
+	_close.pressed.connect(close)
+	_close.mouse_entered.connect(_close.grab_focus)
+
+
+func _exit_tree() -> void:
+	if visible:
+		get_tree().paused = false
+
+
+func open(session: SpikeSession) -> void:
+	_session = session
+	visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	show_tool(_session.tools.current)
+
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func show_tool(tool: ToolDefinition) -> void:
+	opened = tool
+	_kit = -1
+	_selling = false
+	_refresh()
+
+
+func show_vehicle() -> void:
+	show_tool(null)
+
+
+func show_kit(kit: int) -> void:
+	opened = null
+	_kit = kit
+	_selling = false
+	_refresh()
+
+
+func show_market() -> void:
+	opened = null
+	_kit = -1
+	_selling = true
+	_refresh()
+
+
+func _refresh() -> void:
+	var box: Toolbox = _session.tools.toolbox
+	HudStyle.clear(_rows)
+	var chosen: Button = null
+	for tool: ToolDefinition in box.catalog:
+		var state: String = "%d €" % tool.price
+		if box.owns(tool):
+			var slot: int = box.slots.find(tool)
+			state = "Hueco %d" % (slot + 1) if slot >= 0 else "Guardada"
+		var line: Button = _add_row(tool.tool_id, tool.display_name, state, show_tool.bind(tool))
+		if tool == opened:
+			chosen = line
+	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
+	if opened == null and _kit < 0 and not _selling:
+		chosen = row
+	for kit: int in Repairs.Kit.values():
+		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
+			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
+		if kit == _kit:
+			chosen = row
+	var total: int = _session.market.get_total()
+	row = _add_row("market", "Vender material", "%d €" % total if total > 0 else "Nada que vender", show_market)
+	if _selling:
+		chosen = row
+	HudStyle.clear(_detail)
+	_notice.text = "Compra y vende herramientas, repuestos y material, elige los huecos de la barra o repara el vehículo."
+	if opened != null:
+		_show_tool_detail()
+	elif _kit >= 0:
+		_show_kit_detail()
+	elif _selling:
+		_show_market_detail()
+	else:
+		_show_vehicle_detail()
+	if chosen != null:
+		chosen.grab_focus()
+
+
+## Fila de la lista: el nombre a la izquierda y cómo está a la derecha.
+func _add_row(id: String, title: String, state: String, action: Callable) -> Button:
+	var row: Button = Paper.make_button(title, action)
+	row.name = id
+	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.custom_minimum_size = ROW_SIZE
+	# Pasar por encima no cambia lo que se está viendo: solo marca la fila.
+	var label: Label = HudStyle.make_label(state, &"Strong")
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_right = -16.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var paint: Callable = func() -> void:
+		label.add_theme_color_override("font_color", Paper.SHEET if row.has_focus() else HudStyle.DARK)
+	row.focus_entered.connect(paint)
+	row.focus_exited.connect(paint)
+	paint.call()
+	row.add_child(label)
+	_rows.add_child(row)
+	return row
+
+
+func _describe_vehicle() -> String:
+	var faults: int = 0
+	for part: int in VehicleCondition.Part.values():
+		if not _session.vehicle.condition.describe(part as VehicleCondition.Part).is_empty():
+			faults += 1
+	return "En buen estado" if faults == 0 else "1 avería" if faults == 1 else "%d averías" % faults
+
+
+func _add_heading(title: String, description: String) -> void:
+	var label: Label = Paper.make_label(title, &"Title")
+	label.add_theme_font_size_override("font_size", 34)
+	_detail.add_child(label)
+	_detail.add_child(Paper.make_label(description, &"", 0.85))
+
+
+func _show_vehicle_detail() -> void:
+	var condition: VehicleCondition = _session.vehicle.condition
+	var here: bool = _session.is_vehicle_at_garage()
+	_add_heading("Vehículo", "Aquí las reparaciones lo dejan como nuevo." if here
+			else "Trae el vehículo a la zona marcada para repararlo.")
+	for value: int in VehicleCondition.Part.values():
+		var part := value as VehicleCondition.Part
+		var price: int = condition.get_price(part)
+		var state: String = "%s: %d %%" % [VehicleCondition.NAMES[part], floori(condition.get_health(part) * 100.0)]
+		var flat: String = condition.describe(part) if part == VehicleCondition.Part.TIRES else ""
+		_detail.add_child(Paper.make_label(state if flat.is_empty() else "%s · %s" % [state, flat], &"Strong"))
+		if price > 0 and here and price <= _session.contracts.money:
+			_detail.add_child(Paper.make_button("Reparar por %d €" % price, _act.bind(_session.buy_repair.bind(part))))
+		elif price > 0 and here:
+			_detail.add_child(Paper.make_label("Cuesta %d €. Te faltan %d €." % [
+				price, price - _session.contracts.money], &"", 0.85))
+
+
+func _show_kit_detail() -> void:
+	_add_heading(Repairs.NAMES[_kit], Repairs.DESCRIPTIONS[_kit])
+	_detail.add_child(Paper.make_label("Llevas %d de %d." % [_session.repairs.kits[_kit], Repairs.MAX_KITS], &"Strong"))
+	var missing: int = Repairs.PRICES[_kit] - _session.contracts.money
+	if missing > 0:
+		_detail.add_child(Paper.make_label("Te faltan %d € para comprarlo." % missing, &"Strong"))
+	elif _session.repairs.kits[_kit] < Repairs.MAX_KITS:
+		_detail.add_child(Paper.make_button("Comprar por %d €" % Repairs.PRICES[_kit],
+				_act.bind(_session.buy_kit.bind(_kit))))
+	if _session.repairs.kits[_kit] > 0:
+		_detail.add_child(Paper.make_button("Vender uno por %d €" % Market.get_resale(Repairs.PRICES[_kit]),
+				_act.bind(_session.market.sell_kit.bind(_kit))))
+
+
+func _show_market_detail() -> void:
+	var market: Market = _session.market
+	_add_heading("Vender material", "Se compra lo que llevas encima y, con el vehículo en la zona marcada, su carga. "
+			+ "También los troncos cortados que dejes en esa zona. Las cajas de los encargos no se venden.")
+	for id: int in market.get_materials():
+		_add_sale("%s: %.0f kg" % [_session.terrain.palette.find(id).display_name, market.get_stock(id)],
+				Market.EURO_PER_100_KG[id], market.get_material_price(id), market.sell_material.bind(id))
+	var count: int = market.get_logs().size()
+	_add_sale("Madera: %.0f kg en %d tronco%s" % [market.get_wood_mass(), count, "" if count == 1 else "s"],
+			Market.WOOD_EURO_PER_100_KG, market.get_wood_price(), market.sell_wood)
+
+
+func _add_sale(title: String, rate: float, price: int, sell: Callable) -> void:
+	_detail.add_child(Paper.make_label("%s · a %.0f € los 100 kg" % [title, rate], &"Strong"))
+	if price > 0:
+		_detail.add_child(Paper.make_button("Vender por %d €" % price, _act.bind(sell)))
+
+
+func _show_tool_detail() -> void:
+	var box: Toolbox = _session.tools.toolbox
+	_add_heading(opened.display_name, opened.description)
+	if not box.owns(opened):
+		var missing: int = opened.price - _session.contracts.money
+		if missing > 0:
+			_detail.add_child(Paper.make_label("Te faltan %d € para comprarla." % missing, &"Strong"))
+		else:
+			_detail.add_child(Paper.make_button("Comprar por %d €" % opened.price, _buy))
+		return
+	_detail.add_child(Paper.make_label("Hueco de la barra", &"Strong"))
+	var line := HBoxContainer.new()
+	line.name = "Slots"
+	line.add_theme_constant_override("separation", 4)
+	for i: int in Toolbox.SLOT_COUNT:
+		line.add_child(_make_slot(i, box.slots[i]))
+	_detail.add_child(line)
+	if box.slots.has(opened) and box.slots.count(null) < Toolbox.SLOT_COUNT - 1:
+		_detail.add_child(Paper.make_button("Quitar de la barra", _act.bind(box.unassign.bind(opened))))
+	if opened.price <= 0:
+		return
+	var problem: String = _session.market.get_tool_problem(opened)
+	if problem.is_empty():
+		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(opened.price),
+				_act.bind(_session.market.sell_tool.bind(opened))))
+	else:
+		_detail.add_child(Paper.make_label(problem, &"", 0.85))
+
+
+func _make_slot(index: int, tool: ToolDefinition) -> Button:
+	var slot: Button = Paper.make_button(str(index + 1), _act.bind(
+			_session.tools.toolbox.assign.bind(opened, index)))
+	slot.custom_minimum_size = Vector2(SLOT_PX, SLOT_PX + 16.0)
+	slot.vertical_icon_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.expand_icon = true
+	slot.icon = tool.icon if tool != null else null
+	slot.tooltip_text = tool.display_name if tool != null else "Vacío"
+	slot.add_theme_color_override("icon_normal_color", HudStyle.DARK)
+	for state: StringName in [&"icon_hover_color", &"icon_focus_color", &"icon_pressed_color", &"icon_hover_pressed_color"]:
+		slot.add_theme_color_override(state, Paper.SHEET)
+	for state: StringName in [&"normal", &"hover", &"focus", &"pressed", &"hover_pressed"]:
+		var style: StyleBoxFlat = slot.get_theme_stylebox(state)
+		style.content_margin_left = 6.0
+		style.content_margin_right = 6.0
+		style.content_margin_top = 3.0
+		style.content_margin_bottom = 5.0
+		if tool == opened:
+			style.set_border_width_all(3)
+			style.border_color = HudStyle.WARNING
+	return slot
+
+
+func _buy() -> void:
+	var bought: bool = _session.buy_tool(opened)
+	_refresh.call_deferred()
+	if bought:
+		(func() -> void: _notice.text = "Ya es tuya: %s" % opened.display_name).call_deferred()
+
+
+func _act(change: Callable) -> void:
+	change.call()
+	_refresh.call_deferred()

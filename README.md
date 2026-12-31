@@ -8,10 +8,15 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase A del MVP: grava y capas](docs/mvp-phase-a-materials.md) y su [informe](docs/phase-a-report.md)
 - [Fase B del MVP: hierba, bosque y obstáculos](docs/mvp-phase-b-vegetation.md) y su [informe](docs/phase-b-report.md)
 - [Fase C del MVP: talar y despejar](docs/mvp-phase-c-clearing.md) y su [informe](docs/phase-c-report.md)
-- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) (en desarrollo)
+- [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) y su [informe](docs/phase-d-report.md)
+- [Fase E del MVP: taller y recuperación](docs/mvp-phase-e-garage.md)
+- [Fase F del MVP: averías y reparación](docs/mvp-phase-f-repair.md)
+- [Fase G del MVP: vallas, señales y arreglo del camino](docs/mvp-phase-g-closing.md)
+- [Informe de cierre del MVP](docs/mvp-report.md)
+- [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
-- [Audio](docs/audio.md) (diseño aprobado, sin implementar)
+- [Audio](docs/audio.md) y [créditos de los sonidos](docs/audio-credits.md)
 - [Decisiones técnicas (ADR)](docs/decisions/)
 
 ## Estado
@@ -22,11 +27,17 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase A | Grava, capas de materiales y aspecto del suelo | Aprobada |
 | MVP, fase B | Hierba, bosque y desvíos | Aprobada |
 | MVP, fase C | Talar, cortar, arrastrar y romper rocas | Aprobada |
-| MVP, fase D | Región con camino, encargos y entregas | En desarrollo: los tres encargos ya se pueden jugar |
+| MVP, fase D | Región con camino, encargos y entregas | Terminada. Falta tu evaluación manual |
+| MVP, fase E | Taller, cabrestante, planchas y rescate | Terminada. Falta tu evaluación manual |
+| MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
+| MVP, fase G, sonido | Motor, suelo, herramientas, bosque, avisos y volúmenes | Terminada. Falta que la escuches |
+| MVP, fase G, cierre | Vallas y señales que se rompen y encargo de arreglar el camino | Terminada. Falta tu evaluación manual |
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
-Los encargos se aceptan a pie, en el tablón de la cabaña: cada hoja clavada es uno, y se pueden llevar varios a la vez. Con Tab se ven los aceptados y su progreso. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
+Los encargos se aceptan a pie, en el tablón de la cabaña: cada hoja clavada es uno, y se pueden llevar varios a la vez. Con Tab se ven los aceptados y su progreso. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. El de arreglar el barro se mide en el propio suelo: tiene que aguantar un vehículo. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
+
+Con lo que se gana se compran herramientas en el banco de trabajo que hay junto a la cabaña. En el valle se empieza con la pala, la motosierra y las manos; en la zona de pruebas están todas desde el principio.
 
 La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
@@ -50,7 +61,8 @@ Al conducir:
 | Esc | Menú de pausa: guardar, cargar, controles y salir |
 | Espacio | Freno |
 | E | Bajar (con el vehículo parado) |
-| R | Devolver el vehículo al inicio |
+| R | Pedir un rescate: el vehículo vuelve a la cabaña por 80 € |
+| V, X | Con el cable enganchado: recoger (mantener) y soltarlo. También a pie |
 | C | Entrar y salir del modo de observación |
 
 A pie:
@@ -61,18 +73,21 @@ A pie:
 | Mayús | Correr |
 | Espacio | Saltar |
 | Tab | Ver los contratos aceptados, también al volante |
-| 1, 2, 3, 4 | Excavar, depositar, compactar, nivelar |
-| 5 | Motosierra: corta un árbol, un tocón o un tronco justo por la línea |
-| 6 | Pico: abre un hueco en la roca donde está el círculo. Lo picado queda alrededor como piedras pequeñas. Sobre una de ellas, la convierte en grava |
-| 7 | Manos: coge una piedra pequeña y la deja donde está el círculo |
+| 1 a 9 | Herramienta de ese hueco. En el taller se elige cuál va en cada uno |
+| Motosierra | Corta un árbol, un tocón o un tronco justo por la línea |
+| Pico | Abre un hueco en la roca donde está el círculo. Lo picado queda alrededor como piedras pequeñas. Sobre una de ellas, la convierte en grava |
+| Manos | Coge una piedra pequeña y la deja donde está el círculo |
+| Cabrestante | Engancha el cable del vehículo al árbol, la roca o el tronco señalado |
+| Planchas | Pone una plancha en el suelo o recoge la señalada |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también se empuja andando contra él: va hacia donde andas y gira si le das por un extremo |
+| H (mantener) | Reparar el vehículo parado con un kit |
 | Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
 | Q | Elegir qué material depositar o volcar |
 | F, G | Dejar material en el vehículo, cogerlo |
 | T | Volcar 100 kg detrás del vehículo |
-| E | Subir al vehículo o mirar el tablón, lo que esté más cerca |
+| E | Subir al vehículo, mirar el tablón o abrir el taller, lo que esté más cerca |
 | Esc | Menú de pausa |
 
 Con la mochila llena aún se puede llevar una palada en las manos. Con la pala también llena no se puede excavar hasta depositar.
@@ -90,7 +105,7 @@ En modo de observación:
 
 En cualquier modo, F5 guarda la partida sin detener el juego y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba, árboles y el tronco cruzado.
 
-La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado los charcos y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
+La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado, los charcos y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
 
 ## Versión fijada
 

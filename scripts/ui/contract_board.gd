@@ -200,7 +200,9 @@ func _fill_detail() -> void:
 func _add_delivery(carried: float) -> void:
 	var book: ContractBook = _session.contracts
 	var collect: Callable = _deliver.bind(collect_requested)
-	if opened.required_kg <= 0.0:
+	if not _session.is_road_ready(opened):
+		_detail.add_text("El tramo todavía no aguanta un vehículo.")
+	elif opened.required_kg <= 0.0:
 		_detail.add_action("Terminar y cobrar %d €" % opened.reward, collect)
 	elif book.get_missing(opened) - carried <= ContractBook.MIN_MISSING_KG:
 		_detail.add_action("Entregar %.0f kg y cobrar %d €" % [carried, opened.reward], collect)

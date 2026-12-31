@@ -1,27 +1,51 @@
 # HUD y menú de pausa
 
 **Fecha:** 30-12-2026
-**Estado:** Diseño aprobado por el usuario. Implementado; pendiente de evaluación manual.
+**Estado:** Implementado. El cuadro de mandos (31-12-2026) está pendiente de evaluación manual.
 **Relacionado con:** apartado 16 del [GDD](GDD.md) y [dirección visual](art-direction.md)
 
 ## Regla general
 
-El suelo es el protagonista. El centro de la pantalla queda libre y cada dato aparece solo cuando sirve para decidir algo. No se dibuja nada que el juego todavía no tenga: combustible, marchas, daños, brújula y minimapa quedan fuera.
+El suelo es el protagonista. El centro de la pantalla queda libre y cada dato aparece solo cuando sirve para decidir algo. No se dibuja nada que el juego todavía no tenga: combustible, temperatura, luces, brújula y minimapa quedan fuera.
 
 ## Conduciendo
 
-- **Ruedas:** el vehículo visto desde arriba. Una palabra resume la rueda que peor está: Firme, Blando, Se hunde o Patina. Si alguna pisa un charco, se antepone «En agua». Los límites están en `scripts/ui/wheel_gauge.gd`.
-- **Velocidad**, en km/h.
+Un cuadro de mandos abajo a la derecha (`scripts/ui/dashboard.gd`). Los estados no llevan texto: son testigos como los de un coche, casi invisibles cuando están apagados.
+
+- **Velocímetro** de aguja hasta 80 km/h, con la velocidad en números.
+- **Marcha:** N parado, R marcha atrás y de 1 a 3 hacia delante. Es la misma que se oye en el motor; todavía no cambia cómo empuja el vehículo.
+- **Ruedas:** el vehículo visto desde arriba. Cada rueda tiene el color del suelo que pisa: claro si es firme, ámbar si es blando y rojo si se hunde o patina. Una rueda pinchada sale tachada. Los límites están en `scripts/vehicle/wheel_grip.gd`.
+- **Piezas** (fila de arriba). La barra de debajo es lo que le queda a cada una; la de los neumáticos tiene un tramo por rueda. Un aviso nuevo parpadea unos segundos.
+
+| Testigo | Pieza | Ámbar | Rojo |
+|---|---|---|---|
+| Motor | Motor | Dañado | Muy dañado |
+| Engranaje con «!» | Transmisión | Dañada | Muy dañada |
+| Muelle | Suspensión | Dañada | Muy dañada |
+| Neumático con «!» | Neumáticos | Alguno gastado | Alguno pinchado |
+
+- **Marcha del vehículo** (fila de abajo).
+
+| Testigo | Significado |
+|---|---|
+| Coche derrapando, rojo | Alguna rueda patina |
+| Rueda enterrada, ámbar o rojo | Suelo blando, o alguna rueda se hunde |
+| Rueda sobre olas, azul | Alguna rueda pisa un charco |
+| (P), rojo | Freno puesto, también el automático al parar |
+
 - **Carga del vehículo**, si lleva algo.
 - **Bajar**, solo con el vehículo parado.
 
 ## A pie
+
+Todo va al 80 % del tamaño de los menús (`PLAY_SCALE` en `scripts/ui/hud_style.gd`).
 
 - **Barra de 9 huecos**, uno por cada número del teclado. Cada hueco puede llevar una herramienta; los que no la tienen se ven vacíos.
 - **Rueda del ratón:** hacia arriba, la herramienta siguiente; hacia abajo, la anterior. Se salta los huecos vacíos y da la vuelta. No cambia mientras se trabaja.
 - **Punto central** y anillo de avance mientras se trabaja.
 - **Bajo el nombre de la herramienta**, lo que hace falta saber de lo que se señala: peso de los trozos, altura del corte o estado de la roca.
 - **Carga** de la mochila y la pala, y la del vehículo si está cerca.
+- **Junto al vehículo**, los testigos de sus piezas y los repuestos que se llevan: de neumático y mecánicos (llave).
 - **Acciones posibles ahora**, con su tecla. Los clics se dibujan como un ratón con el botón en oscuro.
 
 ## Encargos
@@ -32,6 +56,8 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 - **Portafolios** (`portfolio.gd`): se abre y se cierra con Tab, a pie o al volante, y detiene el juego. Enseña las hojas aceptadas; al elegir una, su lista y su progreso. Los puntos de la lista salen de `contract_step.gd`, que mira el estado del juego y no guarda nada.
 - **El dinero** se ve siempre, arriba a la derecha: conduciendo, a pie, en el tablón y en el menú de pausa.
 
+- **Con un tramo de camino por arreglar**, la marca lleva primero a él y, al llegar, el objetivo dice cuánto está ya firme: «Tramo firme · 40 de 70 %».
+
 ## Menú de pausa
 
 Esc detiene el juego y lo abre. Cargar y salir piden confirmación. F5 y F9 siguen funcionando sin abrirlo.
@@ -40,7 +66,11 @@ Guardar no detiene el juego: el aviso sale al terminar, en menos de medio segund
 
 ## Pendiente
 
-Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y el jugador elegirá en qué hueco va cada una. Hasta que exista esa progresión, todas están disponibles desde el principio.
+En el valle las herramientas se compran en el taller de la cabaña, donde también se elige en qué hueco va cada una (véase la [fase E](mvp-phase-e-garage.md)). En la zona de pruebas están todas desde el principio.
+
+Mientras hay un cable enganchado se ven sus dos teclas, V y X, también al volante.
+
+Las averías encienden su testigo cuando ya se notan. Al aparecer, un aviso las nombra unos segundos. A pie salen también como acción «Reparar» (H), junto al vehículo.
 
 ## Dónde se cambia
 
@@ -48,9 +78,10 @@ Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y 
 |---|---|
 | Letra, tamaños y paneles | `resources/ui/hud_theme.tres` |
 | Colores de aviso | `scripts/ui/hud_style.gd` |
+| Dibujo de cada testigo | `lamp_*.svg` en `resources/ui/icons/` |
 | Color de cada material en las barras | `ui_color` en `resources/materials/` |
 | Icono de cada herramienta | `icon` en `resources/tools/` |
-| Herramienta de cada hueco | `tools` en el nodo `Tools` de `scenes/spike/terrain_spike.tscn` |
+| Herramienta de cada hueco | `tools` en el nodo `Tools` de cada escena, solo al empezar |
 | Colocación | `scenes/ui/hud.tscn`, `scenes/ui/pause_menu.tscn` y `scenes/ui/contract_board.tscn` |
 | Texto y orden de los encargos | `resources/contracts/` y `contract_list` en `scenes/region/valley.tscn` |
 | Cabaña, refugio y tablón | `scenes/places/`; su sitio, en `scenes/region/valley.tscn` |

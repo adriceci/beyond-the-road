@@ -27,8 +27,11 @@ var using_tool: bool = false
 var speed_factor: float = 1.0
 ## Sitio al que mira mientras trabaja o hace un gesto, o infinito.
 var look_point: Vector3 = Vector3.INF
-## Mira siempre hacia donde la cámara, también al andar de lado o hacia atrás.
-var faces_view: bool = false
+## Velocidad que le marca lo que empuja, para girar los dos a la vez. Cero si va libre.
+var guide: Vector3 = Vector3.ZERO
+## Hacia dónde mira siempre al arrastrar algo, también al andar de lado o hacia atrás. NAN si
+## mira hacia donde anda.
+var held_yaw: float = NAN
 var state: State = State.INACTIVE
 var terrain: TerrainService
 
@@ -57,6 +60,7 @@ func set_active(active: bool) -> void:
 	set_physics_process(active)
 	set_process_unhandled_input(active)
 	velocity = Vector3.ZERO
+	guide = Vector3.ZERO
 	move_input = Vector2.ZERO
 
 
@@ -160,6 +164,9 @@ func _physics_process(delta: float) -> void:
 	var input: Vector2 = _get_input()
 	var direction: Vector3 = _yaw.global_basis * Vector3(input.x, 0.0, input.y)
 	var target: Vector3 = direction * (run_speed if running and speed_factor >= 1.0 else walk_speed * speed_factor)
+	if not guide.is_zero_approx() and direction.length() > 0.1:
+		target = guide
+		direction = guide.normalized()
 	var horizontal: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(horizontal.x, velocity.y, horizontal.z)
 	if not is_on_floor():
@@ -168,11 +175,11 @@ func _physics_process(delta: float) -> void:
 	_stay_above_terrain()
 	_update_state(input)
 	var facing: float = atan2(-direction.x, -direction.z)
-	if faces_view:
-		facing = _yaw.rotation.y
+	if not is_nan(held_yaw):
+		facing = held_yaw
 	elif look_point.is_finite():
 		facing = _get_yaw_toward(look_point)
-	if faces_view or look_point.is_finite() or direction.length() > 0.1:
+	if not is_nan(held_yaw) or look_point.is_finite() or direction.length() > 0.1:
 		_model.rotation.y = lerp_angle(_model.rotation.y, facing, 1.0 - exp(-TURN_SPEED * delta))
 
 

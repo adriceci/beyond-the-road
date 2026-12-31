@@ -103,7 +103,9 @@ func test_cargo_gesture() -> void:
 	check(_session.cargo.get_total_mass() > 0.0 and _clip() == &"cargo_load", "cargando: %s" % _clip())
 	Input.action_press("move_left")
 	await _wait(15)
-	check(_clip() == &"walk", "al andar: %s" % _clip())
+	check(_clip() == &"cargo_load", "andar no corta el gesto: %s" % _clip())
+	await _wait(45)
+	check(_clip() == &"walk", "al acabar anda: %s" % _clip())
 	Input.action_release("move_left")
 	await _finish()
 
@@ -120,18 +122,35 @@ func test_driver_gets_in_and_out() -> void:
 	await _tap("interact")
 	check(not _session.is_on_foot() and vehicle.climbing == &"vehicle_enter", "sube")
 	Input.action_press("move_forward")
-	await _wait(10)
+	await _wait(20)
+	check(vehicle.climbing == &"vehicle_enter", "acelerar no corta la subida")
+	check(is_zero_approx(_session.vehicle.throttle), "no conduce hasta sentarse")
+	await _wait(90)
+	check(vehicle.climbing == &"" and _session.vehicle.throttle > 0.5, "sentado ya conduce")
 	Input.action_release("move_forward")
-	check(vehicle.climbing == &"" and vehicle.driver.visible, "al acelerar ya está sentado")
-	Input.action_press("brake")
-	await _wait(60)
-	Input.action_release("brake")
+	await _finish()
+
+
+## Pulsar E muchas veces seguidas no encadena subidas y bajadas, ni andar corta la bajada.
+func test_boarding_cannot_be_interrupted() -> void:
+	await _start()
+	var vehicle: VehicleAnimator = _session.vehicle.animator
 	await _tap("interact")
-	check(vehicle.climbing == &"vehicle_exit", "vuelve a bajar")
+	var place: Vector3 = _session.player.global_position
 	Input.action_press("move_left")
-	await _wait(10)
+	for i: int in 8:
+		await _tap("interact")
+		await _tap("jump")
+	check(_session.is_on_foot() and vehicle.climbing == &"vehicle_exit", "sigue bajando")
+	check(not _session.player.get_node("Model").visible, "un solo personaje")
+	check(_session.player.global_position.distance_to(place) < 0.1, "no anda todavía")
 	Input.action_release("move_left")
-	check(_session.player.get_node("Model").visible and not vehicle.driver.visible, "al andar no espera")
+	await _wait(100)
+	check(not _session.is_busy() and _session.player.get_node("Model").visible, "ya puede moverse")
+	Input.action_press("move_left")
+	await _wait(20)
+	Input.action_release("move_left")
+	check(_session.player.global_position.distance_to(place) > 0.2, "y anda")
 	await _finish()
 
 

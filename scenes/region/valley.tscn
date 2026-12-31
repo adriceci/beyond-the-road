@@ -1,5 +1,6 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
+[ext_resource type="Resource" path="res://resources/contracts/road.tres" id="20_road"]
 [ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="3_forest"]
@@ -12,6 +13,16 @@
 [ext_resource type="Resource" path="res://resources/contracts/supplies.tres" id="10_supplies"]
 [ext_resource type="Resource" path="res://resources/contracts/gravel.tres" id="11_gravel"]
 [ext_resource type="Resource" path="res://resources/materials/water.tres" id="12_water"]
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="13_tooldef"]
+[ext_resource type="Resource" path="res://resources/tools/shovel.tres" id="t_shovel"]
+[ext_resource type="Resource" path="res://resources/tools/shovel_fill.tres" id="t_shovel_fill"]
+[ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="t_compactor"]
+[ext_resource type="Resource" path="res://resources/tools/rake.tres" id="t_rake"]
+[ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="t_chainsaw"]
+[ext_resource type="Resource" path="res://resources/tools/pickaxe.tres" id="t_pickaxe"]
+[ext_resource type="Resource" path="res://resources/tools/hands.tres" id="t_hands"]
+[ext_resource type="Resource" path="res://resources/tools/winch.tres" id="t_winch"]
+[ext_resource type="Resource" path="res://resources/tools/planks.tres" id="t_planks"]
 
 [sub_resource type="Resource" id="Generator_1"]
 script = ExtResource("2_generator")
@@ -43,7 +54,7 @@ barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6,
 
 [node name="Valley" node_paths=PackedStringArray("places") instance=ExtResource("1_base")]
 save_slot = "valley"
-contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel")])
+contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road")])
 places = [NodePath("Cabin"), NodePath("Refuge")]
 
 [node name="Terrain" parent="."]
@@ -52,8 +63,14 @@ generator = SubResource("Generator_1")
 forest_generator = SubResource("Forest_1")
 fallen_trunks = Array[Vector4]([Vector4(4, -132.8, 7.6, 0.36), Vector4(-5, -46.8, 4.4, 0.13), Vector4(27, -164.8, 4.4, 0.13)])
 stone_stretches = Array[Vector4]([Vector4(-4, -34, 22, 0.28), Vector4(-48, -80, 44, 0.38), Vector4(-97, -130, 50, 0.42), Vector4(-138, -170, 50, 0.44), Vector4(-184, -212, 46, 0.45), Vector4(-212, -266, 100, 0.46)])
+fences = Array[Vector3]([Vector3(4, -11, 4.3), Vector3(-17, -26, 4.3), Vector3(-58, -84, -4.3), Vector3(-112, -130, 4.3), Vector3(-208, -224, -4.3), Vector3(-256, -270, 4.3)])
+signs = Array[Vector4]([Vector4(3.6, -23.5, -25, 75), Vector4(7.7, -144.6, 25, -80), Vector4(-4.2, -262, -37, 180)])
 closed_border = true
 chunk_area = Rect2i(-2, -18, 5, 20)
+
+[node name="Tools" parent="."]
+tools = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_chainsaw"), ExtResource("t_hands")])
+catalog = Array[ExtResource("13_tooldef")]([ExtResource("t_shovel"), ExtResource("t_shovel_fill"), ExtResource("t_compactor"), ExtResource("t_rake"), ExtResource("t_chainsaw"), ExtResource("t_pickaxe"), ExtResource("t_hands"), ExtResource("t_winch"), ExtResource("t_planks")])
 
 [node name="VehicleSpawn" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
@@ -68,6 +85,9 @@ transform = Transform3D(-0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, -0.7071, -4.6, 
 
 [node name="Zone" parent="Cabin" index="2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 8)
+
+[node name="Workbench" parent="Cabin" index="3"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.6, 0, 10.6)
 
 [node name="Refuge" parent="." instance=ExtResource("7_refuge")]
 

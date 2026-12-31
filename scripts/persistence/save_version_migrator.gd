@@ -4,9 +4,13 @@ extends RefCounted
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
 ## La 11 añade las piedras pequeñas. Si faltan, se ponen las del principio. La 12, los charcos.
-const CURRENT: int = 12
+## La 13, las herramientas del jugador, sus huecos y las planchas puestas.
+## La 14, las averías y los repuestos. La 15, las vallas y señales rotas.
+const CURRENT: int = 15
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
+## Las que tenía todo el mundo antes de que se compraran, en sus huecos.
+const FREE_TOOLS: Array[String] = ["shovel", "shovel_fill", "compactor", "rake", "chainsaw", "pickaxe", "hands"]
 
 
 ## Actualiza state a la versión actual. Devuelve el motivo si no es posible, o una
@@ -38,6 +42,15 @@ static func migrate(state: Dictionary, version: int) -> String:
 		return "Los encargos guardados no son válidos"
 	if version < 12 and not _add_water(state):
 		return "El terreno guardado no es válido"
+	if version < 13:
+		state["tools"] = {"owned": PackedStringArray(FREE_TOOLS), "slots": PackedStringArray(FREE_TOOLS + ["", ""] as Array[String])}
+		state["planks"] = []
+	if version < 14:
+		var vehicle := VehicleCondition.new()
+		state["condition"] = vehicle.to_dictionary()
+		state["kits"] = Repairs.new(vehicle).kits
+	if version < 15:
+		state["roadside"] = {}
 	return ""
 
 

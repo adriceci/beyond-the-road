@@ -2,7 +2,7 @@ class_name LoadRow
 extends VBoxContainer
 ## Carga de un contenedor: nombre, kilos y una barra con el color de cada material.
 
-const BAR_HEIGHT: float = 12.0
+const BAR_HEIGHT: float = 9.0
 const GAP: float = 2.0
 
 var inventory: MaterialInventory
@@ -45,7 +45,7 @@ func _refresh() -> void:
 		var material_info: MaterialDefinition = _palette.find(id)
 		var swatch := ColorRect.new()
 		swatch.color = material_info.ui_color
-		swatch.custom_minimum_size = Vector2(11.0, 11.0)
+		swatch.custom_minimum_size = Vector2(9.0, 9.0)
 		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_legend.add_child(swatch)

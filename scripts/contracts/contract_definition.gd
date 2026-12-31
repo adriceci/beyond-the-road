@@ -18,3 +18,14 @@ extends Resource
 @export var material_id: int = 0
 ## La carga se recibe al aceptar. Si no, hay que conseguirla.
 @export var provided: bool = false
+
+@export_group("Camino")
+## Z en la que empieza y en la que acaba el tramo que hay que dejar firme. Con cero no hay
+## que arreglar nada.
+@export var road_stretch: Vector2 = Vector2.ZERO
+## Parte del tramo que tiene que aguantar un vehículo.
+@export_range(0.0, 1.0, 0.05) var required_share: float = 0.8
+
+
+func is_road_work() -> bool:
+	return road_stretch != Vector2.ZERO

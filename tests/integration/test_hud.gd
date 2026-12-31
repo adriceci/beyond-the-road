@@ -11,6 +11,8 @@ func test_bar_has_nine_slots_and_the_wheel_skips_empty_ones() -> void:
 	await _start()
 	await _tap("interact")
 	var tools: ToolController = _session.tools
+	tools.tools[7] = null
+	tools.tools[8] = null
 	check((_session.hud.get_node("%ToolBar") as ToolBar).get_child_count() == 9, "nueve huecos")
 	await _tap("next_tool")
 	check(tools.current == tools.tools[1], "hacia arriba, la siguiente")
@@ -69,11 +71,31 @@ func test_actions_and_loads_only_when_useful() -> void:
 
 
 func test_wheel_states() -> void:
-	check(WheelGauge.classify(true, 0.015, 0.0) == WheelGauge.Grip.FIRM, "firme")
-	check(WheelGauge.classify(true, 0.06, 0.0) == WheelGauge.Grip.SOFT, "blando")
-	check(WheelGauge.classify(true, 0.215, 0.0) == WheelGauge.Grip.SINKING, "se hunde")
-	check(WheelGauge.classify(true, 0.015, 3.0) == WheelGauge.Grip.SLIPPING, "patina")
-	check(WheelGauge.classify(false, 0.0, 0.0) == WheelGauge.Grip.AIRBORNE, "en el aire")
+	check(WheelGrip.classify(true, 0.015, 0.0) == WheelGrip.Grip.FIRM, "firme")
+	check(WheelGrip.classify(true, 0.06, 0.0) == WheelGrip.Grip.SOFT, "blando")
+	check(WheelGrip.classify(true, 0.215, 0.0) == WheelGrip.Grip.SINKING, "se hunde")
+	check(WheelGrip.classify(true, 0.015, 3.0) == WheelGrip.Grip.SLIPPING, "patina")
+	check(WheelGrip.classify(false, 0.0, 0.0) == WheelGrip.Grip.AIRBORNE, "en el aire")
+
+
+func test_gear_names() -> void:
+	check(SpeedDial.get_gear_name(0.0, 0.0, 0) == "N", "parado")
+	check(SpeedDial.get_gear_name(0.0, 1.0, 0) == "1", "al arrancar")
+	check(SpeedDial.get_gear_name(8.0, 0.0, 1) == "2", "rodando sin acelerar")
+	check(SpeedDial.get_gear_name(0.0, -1.0, 0) == "R" and SpeedDial.get_gear_name(-3.0, 1.0, 0) == "R", "marcha atrás")
+
+
+func test_ground_lamps() -> void:
+	await _start()
+	var dashboard: Dashboard = _session.hud.get_node("%Drive")
+	check(dashboard.get_lamp(Dashboard.Lamp.BRAKE).is_lit(), "parado, freno puesto")
+	check(not dashboard.get_lamp(Dashboard.Lamp.SLIP).is_lit(), "parado no patina")
+	Input.action_press("move_forward")
+	await _wait(60)
+	check(not dashboard.get_lamp(Dashboard.Lamp.BRAKE).is_lit(), "en marcha se quita")
+	check(dashboard.dial.speed_kmh > 1.0 and dashboard.dial.gear == "1", "%.1f km/h en %s" % [dashboard.dial.speed_kmh, dashboard.dial.gear])
+	Input.action_release("move_forward")
+	await _finish()
 
 
 func test_menu_pauses_and_resumes() -> void:
@@ -101,7 +123,7 @@ func test_every_control_is_listed() -> void:
 			check(line.get_child_count() >= 2, "%s: fila con texto y tecla" % path)
 			if line.get_child_count() > 0:
 				listed.append((line.get_child(0) as Label).text)
-	check(listed.size() == 19, "%d controles" % listed.size())
+	check(listed.size() == 21, "%d controles" % listed.size())
 	check(listed.has("Arrastrar tronco") and listed.has("Freno"), "controles: %s" % listed)
 	_session.set_mode(SpikeSession.Mode.OBSERVING)
 	await _wait(2)
@@ -166,6 +188,7 @@ func _wait(ticks: int) -> void:
 
 
 func _tap(action: String, settle: bool = true) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	for pressed: bool in [true, false]:
 		var event := InputEventAction.new()
 		event.action = action
@@ -174,3 +197,4 @@ func _tap(action: String, settle: bool = true) -> void:
 		await tree.process_frame
 	if settle:
 		await _wait(2)
+	await TerrainFixture.wait_free(tree, _session)

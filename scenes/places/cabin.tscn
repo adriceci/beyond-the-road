@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/places/notice_board.tscn" id="2_board"]
 [ext_resource type="Texture2D" path="res://resources/ui/parking_zone.svg" id="3_zone"]
 [ext_resource type="PackedScene" path="res://resources/models/cabin.glb" id="4_model"]
+[ext_resource type="PackedScene" path="res://scenes/places/workbench.tscn" id="5_bench"]
 
 [sub_resource type="BoxShape3D" id="Shape"]
 size = Vector3(5.4, 5, 4.4)
@@ -35,3 +36,5 @@ texture_albedo = ExtResource("3_zone")
 upper_fade = 0.1
 lower_fade = 0.1
 cull_mask = 2
+
+[node name="Workbench" parent="." instance=ExtResource("5_bench")]

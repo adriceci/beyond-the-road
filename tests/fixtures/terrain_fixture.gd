@@ -113,6 +113,14 @@ static func wait_ticks(tree: SceneTree, count: int) -> void:
 		await tree.physics_frame
 
 
+## Espera, como haría un jugador, a que acabe de subir, bajar o mover carga.
+static func wait_free(tree: SceneTree, session: SpikeSession) -> void:
+	for i: int in 240:
+		if not session.is_busy():
+			return
+		await tree.physics_frame
+
+
 static func free_nodes(tree: SceneTree, nodes: Array[Node]) -> void:
 	for node: Node in nodes:
 		node.queue_free()
@@ -165,3 +173,12 @@ static func find_mismatches(world: TerrainWorld, points: int, tolerance: float) 
 			if physical_normal.dot(surface.normal) < 0.999:
 				problems.append("normal en %s" % from)
 	return problems
+
+
+## Pone en los siete primeros huecos las herramientas de la zona de pruebas, que en el valle
+## se compran.
+static func give_classic_tools(session: SpikeSession) -> void:
+	var ids := PackedStringArray(SaveVersionMigrator.FREE_TOOLS)
+	var slots: PackedStringArray = ids.duplicate()
+	slots.resize(Toolbox.SLOT_COUNT)
+	session.tools.toolbox.restore({"owned": ids, "slots": slots})

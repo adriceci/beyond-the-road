@@ -1,0 +1,28 @@
+# Decisiones pendientes de aprobar
+
+Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo que dice «Respuesta sugerida» es lo que ya está hecho en esa rama**, salvo que se indique otra cosa. Si prefieres otra opción, dime el número.
+
+| # | Pregunta | Respuesta sugerida | Rama |
+|---|---|---|---|
+| 1 | ¿Se suben a GitHub `nightwork` y sus subramas? | Sí, cuando las hayas visto. De momento están solo en este PC, porque no pediste subirlas | `nightwork` |
+| 2 | Las subramas se llaman `nightwork-fase-x` y no `nightwork/fase-x`. ¿Vale? | Sí. Git no permite que una rama y una carpeta de ramas se llamen igual | `nightwork` |
+| 3 | La prueba `test_c04_cutting_keeps_length_and_mass` falla desde antes. ¿La arreglo? | Sí, en un cambio aparte. No la he tocado porque dijiste «Ahora no» | `nightwork-fase-d6` |
+| 4 | Dibujar un frame está justo en el límite (4,49 de 4,5 ms). ¿Se baja la hierba? | No todavía: medir antes en un PC modesto | `nightwork-fase-d6` |
+| 5 | ¿Con qué herramientas se empieza una partida nueva? | Pala, motosierra y manos. La motosierra hace falta para el tronco del camino. Las demás se compran | `nightwork-fase-e` |
+| 6 | ¿Qué pasa con las herramientas de las partidas que ya existen? | Conservan las siete que tenían. Solo tienen que comprar el cabrestante y las planchas | `nightwork-fase-e` |
+| 7 | ¿Son buenos los precios (de 80 a 600 €)? | Sí para empezar: con los dos primeros encargos ya se compran dos o tres. Se ajustan después de jugar | `nightwork-fase-e` |
+| 8 | ¿El rescate con R se paga? | Sí: 80 €, con confirmación y nunca más de lo que se tenga. En la fase D se dijo que R desaparecería, pero sin él una partida podría quedar bloqueada | `nightwork-fase-e` |
+| 9 | ¿El taller va en un banco de trabajo al aire libre junto a la cabaña? | Sí. Un garaje con interior sería mucho más trabajo y no cambia lo que se hace en él | `nightwork-fase-e` |
+| 10 | ¿Los kits se gastan y hay que comprarlos (40 y 80 €)? | Sí. Se empieza con uno de neumáticos para que el primer pinchazo no arruine el viaje | `nightwork-fase-f` |
+| 11 | ¿Alguna avería debe dejar el vehículo inmóvil? | No. Siempre vuelve a casa sin carga, más despacio. Lo contrario solo obligaría a pagar el rescate | `nightwork-fase-f` |
+| 12 | ¿Se ve el daño en la carrocería? | No de momento: hacen falta modelos abollados. El GDD ya lo deja para más adelante | `nightwork-fase-f` |
+| 13 | ¿Entran combustible, gato y compresor en esta versión? | No. Añaden gestión sin mejorar todavía lo que hace especial al juego, que es el terreno | `nightwork-fase-f` |
+| 14 | Los sonidos están generados por cálculo y no son grabaciones reales, como se aprobó. ¿Valen? | Sí como primera versión, hasta que los escuches. Si alguno no convence (lo más probable es el motor), dime cuál y busco una grabación libre; necesito tu permiso para descargarla | `nightwork-fase-g-sonido` |
+| 15 | La música también es generada: una guitarra sencilla al llegar al refugio y al cobrar. ¿Se queda? | Sí, y si no gusta se quita: son dos líneas en `interface_audio.gd` | `nightwork-fase-g-sonido` |
+| 16 | ¿Las vallas y señales rotas se pueden reparar o cuestan dinero? | No de momento. Quedan rotas para siempre en esa partida: son la huella de cómo conduces. Reparar vallas sería un buen encargo futuro | `nightwork-fase-g-vallas` |
+| 17 | El encargo de arreglar el primer barro paga 500 € y pide el 70 % del tramo firme para un vehículo vacío. Son unos 800 kg de grava, dos viajes. ¿Es lo justo? | Sí. Exigirlo para uno cargado pedía más de 1.200 kg y se hacía largo. Las dos cifras se cambian en `resources/contracts/road.tres` | `nightwork-fase-g-vallas` |
+| 18 | ¿Son justos los precios de venta? | Sí para empezar: la mitad del precio por herramientas y repuestos, y 3, 12 y 15 € cada 100 kg de tierra, grava y madera. Un encargo debe pagar siempre más que vender | `nightwork-fase-h` |
+| 19 | ¿Se pueden vender la pala, la motosierra y las manos? | No. Sin ellas una partida podría quedarse sin forma de seguir | `nightwork-fase-h` |
+| 20 | La música y el ambiente nuevos también están generados por cálculo y no los he podido escuchar. ¿Valen? | Sí hasta que los oigas. Si no convencen, busco grabaciones libres; necesito tu permiso para descargarlas | `nightwork-fase-h` |
+| 21 | ¿Las marcas de los encargos se ven siempre? | Sí mientras el encargo está en curso. Si molestan al trabajar, se pueden enseñar solo de cerca | `nightwork-fase-h` |
+| 22 | ¿Qué animaciones bloquean al jugador? | Subir, bajar, cargar, descargar, volcar y agarrar un tronco. Reparar y soltar un tronco, no: conviene poder dejarlos | `nightwork-fase-h` |

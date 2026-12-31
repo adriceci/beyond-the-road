@@ -1,7 +1,7 @@
 # MVP, fase D — Primera expedición
 
 **Fecha:** 30-12-2026  
-**Estado:** Aprobada. Etapas D1 a D5 hechas.  
+**Estado:** Aprobada. Etapas D1 a D6 hechas; ver el [informe](phase-d-report.md).  
 **Relacionado con:** apartados 4, 9.4, 15 y 18.1 del [GDD](GDD.md), [HUD](hud.md) e [informe de la fase C](phase-c-report.md)
 
 ## 1. Objetivo
@@ -24,7 +24,7 @@ Es la primera versión de la expedición de 15–20 minutos que el GDD pide para
 | D2 | ¿Cómo de grande es el mundo? | **80 × 320 m, cargado entero** con una pantalla de carga. Unas 11 veces la superficie actual | Un mundo mayor, que cargue y descargue zonas al avanzar. Es mucho más trabajo y hoy no hace falta |
 | D3 | ¿Qué encargos hay? | **Tres seguidos**, uno de cada tipo del GDD: llegar al refugio, llevar suministros y llevar grava | Solo el de suministros |
 | D4 | ¿Para qué sirve el dinero? | **De momento solo se gana y se guarda.** Las herramientas se comprarán en la fase siguiente, con el garaje. Aquí están todas desde el principio | Añadir ya una tienda de herramientas. La fase crece bastante |
-| D5 | ¿Qué pasa si el vehículo se atasca sin remedio? | **R lo devuelve a la cabaña** con su carga, como ahora, y sin coste. Se perderá al llegar el cabrestante | Cobrar por el rescate |
+| D5 | ¿Qué pasa si el vehículo se atasca sin remedio? | **R lo devuelve a la cabaña** con su carga, como ahora, y sin coste. Desde la fase E, en el valle se paga | Cobrar por el rescate |
 | D6 | ¿Qué pasa con la zona actual y su partida? | **Se conservan aparte.** El juego arranca en la región nueva, con su propia partida guardada. La zona actual sigue siendo el banco de pruebas | Sustituirla. Obligaría a rehacer casi todas las pruebas automáticas |
 
 ## 3. Cómo funcionará

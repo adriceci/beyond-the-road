@@ -1,7 +1,7 @@
 # Audio
 
 **Fecha:** 30-12-2026  
-**Estado:** Diseño aprobado por el usuario el 30-12-2026. Sin implementar; previsto para la fase G.  
+**Estado:** Diseño aprobado por el usuario el 30-12-2026. **Implementado en `nightwork`**; el [apartado 12](#12-cómo-ha-quedado) dice en qué se aparta de lo previsto. Falta tu evaluación (S-14 y S-15).  
 **Relacionado con:** apartado 17.2 del [GDD](GDD.md), [HUD](hud.md), [dirección visual](art-direction.md) y fase G del [plan del MVP](mvp-phase-d-expedition.md#10-qué-vendría-después)
 
 ## 1. Objetivo
@@ -16,7 +16,7 @@ Aprobadas todas las propuestas el 30-12-2026.
 |---|---|---|---|
 | 1 | ¿Qué estilo? | **Grabaciones reales, limpias y sencillas.** El aspecto es estilizado, pero el sonido tiene que dar peso | Sonidos de dibujos animados. Restan credibilidad al terreno |
 | 2 | ¿Hay música? | **Muy poca:** al llegar al refugio y al cobrar. Conduciendo y trabajando, ninguna, para que se oiga el suelo | Música suave de fondo, con su propio volumen |
-| 3 | ¿El motor cambia de marcha? | **Sí, pero solo en el sonido:** tres marchas fingidas. El vehículo no tiene marchas, y con una sola parecería eléctrico. Se sustituyen cuando exista la transmisión | Un tono continuo, sin cambios |
+| 3 | ¿El motor cambia de marcha? | **Sí, pero solo en el sonido y en el cuadro de mandos:** tres marchas fingidas (`gearbox.gd`). El vehículo no tiene marchas, y con una sola parecería eléctrico. Se sustituyen cuando exista la transmisión | Un tono continuo, sin cambios |
 | 4 | ¿Qué hace el motor al bajar? | **Se apaga.** A pie se oyen el bosque y las herramientas | Se queda al ralentí |
 | 5 | ¿De dónde salen los sonidos? | **Bibliotecas gratuitas** que permitan uso comercial | Comprar un paquete, o grabarlos |
 | 6 | ¿Cuándo se hace? | **En la fase G,** como está previsto. Las fases E y F añaden cabrestante y averías, que también suenan | Adelantar las etapas S1 y S2, si conducir en silencio estorba al evaluar |
@@ -373,3 +373,29 @@ La prioridad 1 suma unas 90 grabaciones, y todo lo demás, unas 80.
 | Detectar choques cuesta rendimiento con muchos troncos | Activarlo solo en los que se mueven, y medir |
 | Sonidos de distintas fuentes no encajan entre sí | Igualar volumen y tono al importarlos, no en el juego |
 | Los nombres del código cambian antes de la fase G | Repasar los apartados 6.2 y 6.3 al empezar |
+
+## 12. Cómo ha quedado
+
+**Cambios respecto al diseño**
+
+| Previsto | Hecho | Motivo |
+|---|---|---|
+| Grabaciones de bibliotecas gratuitas | **Sonidos generados por cálculo** con `tools/audio/build_sounds.py` | Descargar archivos necesita tu permiso. A cambio, no hay licencias que cumplir. Es lo que más hay que juzgar de oído |
+| OGG para los bucles y 48 kHz | Todo en WAV mono de 32 kHz: 172 archivos, 13 MB | Un solo formato, y muy por debajo de los 40 MB |
+| `AudioStreamRandomizer` | `SoundBank`, con su propio azar | El sonido no debe tocar el azar del juego |
+| Pedir los choques de los troncos al motor de física | Se notan porque el tronco pierde velocidad de golpe | No cuesta nada |
+| Señales para agarrar un tronco, subir o bajar | Se mira el estado en cada paso | Menos cambios en el resto del código |
+| Todo lo de prioridad 3 | Faltan los frenos, el roce con la hierba y el sonido propio de la cabaña y el refugio | Aportan poco |
+
+**También suenan** los charcos, el cabrestante y su gancho, las planchas, los pinchazos, la rueda pinchada, el motor averiado y la llave al reparar.
+
+**Dónde está cada cosa**
+
+- `GameAudio` es un nodo de la partida. Si se borra, el juego hace exactamente lo mismo (prueba S-11).
+- `SoundBoard` hace sonar los golpes; `SoundLoop`, los sonidos continuos.
+- `Gearbox` y `GroundMix` son los cálculos del apartado 6.4.
+- El volumen de cada sonido es una constante en su módulo. Para volver a crear los archivos se ejecuta `build_sounds.py`.
+
+**Medido:** 0,13 ms por paso y 9 voces a la vez conduciendo por el valle. Las pruebas S-01 a S-13 pasan.
+
+**Lo que no se puede probar sin ti:** he comprobado volúmenes, frecuencias y que los bucles no tienen salto, pero no he podido escucharlos. S-14 y S-15 quedan pendientes.

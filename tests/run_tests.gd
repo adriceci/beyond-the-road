@@ -12,9 +12,11 @@ const FOLDERS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 
 var _total: int = 0
 var _failed: int = 0
+var _errors := ScriptErrorLog.new()
 
 
 func _initialize() -> void:
+	OS.add_logger(_errors)
 	_run()
 
 
@@ -66,7 +68,9 @@ func _run_file(path: String) -> void:
 			continue
 		var test: TestCase = script.new()
 		test.tree = self
+		_errors.take()
 		await test.call(method_name)
+		test.failures.append_array(_errors.take())
 		if test.checks == 0:
 			test.failures.append("no se completó ninguna comprobación")
 		_report(test.failures.is_empty(), method_name, test.failures)

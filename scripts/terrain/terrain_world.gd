@@ -3,6 +3,9 @@ extends Node3D
 ## Crea los chunks y mantiene su malla y su colisión al día con TerrainService.
 ## El nodo debe estar en el origen del mundo, sin rotación ni escala.
 
+## Una roca o una piedra ha dejado de existir.
+signal rock_broken(at: Vector3)
+
 ## La grava de una piedra rota ocupa algo más que ella.
 const RUBBLE_MARGIN_M: float = 0.25
 const RUBBLE_MOISTURE: float = 0.1
@@ -41,6 +44,10 @@ const PARALLEL_CHUNKS: int = 8
 ## Piedras pequeñas por el camino de una región. Cada tramo: Z en que empieza, Z en que
 ## acaba, cuántas y tamaño de la mayor respecto a una roca.
 @export var stone_stretches: Array[Vector4] = []
+## Vallas junto al camino: Z inicial, Z final y metros a la derecha de su centro.
+@export var fences: Array[Vector3] = []
+## Señales: X, Z y hacia dónde apunta cada flecha, en grados. 0 es -Z.
+@export var signs: Array[Vector4] = []
 
 var service: TerrainService
 var deformation: DeformationService
@@ -50,6 +57,10 @@ var obstacles := ObstacleMap.new()
 var timber: Timber
 ## Piedras pequeñas. Null si no hay bosque.
 var stones: Stones
+## Planchas de tracción puestas.
+var planks: Planks
+## Vallas y señales.
+var roadside: Roadside
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -87,6 +98,14 @@ func _ready() -> void:
 		plant(_forest_map)
 	if closed_border:
 		_close_border()
+	planks = Planks.new()
+	planks.name = "Planks"
+	add_child(planks)
+	planks.setup(self)
+	roadside = Roadside.new()
+	roadside.name = "Roadside"
+	add_child(roadside)
+	roadside.setup(self, fences, signs)
 	refresh()
 
 
@@ -185,15 +204,24 @@ func _prepare_chunk(i: int) -> void:
 	_chunks[id].prepare(service, service.get_chunk_data(id), _dirty_regions[id])
 
 
-## Los troncos que estaban quietos notan que su suelo ha cambiado.
+## Lo que está apoyado nota que su suelo ha cambiado: troncos, piedras, planchas y vallas.
 func _wake_timber() -> void:
+	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
+	var bridged: bool = planks != null and not planks.planks.is_empty()
+	var fenced: bool = roadside != null and not roadside.pieces.is_empty()
+	if not (loose or bridged or fenced):
+		return
 	for id: Vector2i in _dirty_ids:
-		if timber != null and not (timber.logs.is_empty() and stones.stones.is_empty()):
-			for region: Rect2i in _dirty_regions[id]:
-				var from: Vector2 = service.grid_to_world(region.position)
-				var area := Rect2(from, Vector2(region.size) * sample_spacing)
+		for region: Rect2i in _dirty_regions[id]:
+			var from: Vector2 = service.grid_to_world(region.position)
+			var area := Rect2(from, Vector2(region.size) * sample_spacing)
+			if loose:
 				timber.wake(area)
 				stones.settle(area)
+			if bridged:
+				planks.settle(area)
+			if fenced:
+				roadside.settle(area)
 
 
 ## Sustituye los datos de un chunk, por ejemplo por los de una partida. Después hay que
@@ -313,6 +341,7 @@ func hit_rock(rock: Obstacle, point: Vector3, radius: float, amount: float,
 		rock.hits.append(hit)
 	if rock.damage >= 0.999:
 		rock.state = Obstacle.State.GONE
+		rock_broken.emit(point)
 	stones.chip(rock, point)
 	_forest.refresh_obstacle(rock)
 	var result := MutationResult.new()
@@ -325,6 +354,7 @@ func break_stone(stone: Stone, material_id: int) -> MutationResult:
 	var result: MutationResult = deformation.deposit(Vector2(stone.position.x, stone.position.z),
 			stone.radius + RUBBLE_MARGIN_M, stone.get_mass(), material_id, RUBBLE_MOISTURE, true)
 	if result.ok:
+		rock_broken.emit(stone.global_position)
 		stones.remove(stone)
 	return result
 
