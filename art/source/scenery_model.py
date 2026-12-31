@@ -105,6 +105,86 @@ def fir_wide():
     return _tree("FirWide", [(1.40, 1.25, 1.35, "Olive1"), (2.05, 0.98, 1.20, "Olive2"), (2.70, 0.66, 1.20, "Olive3")], 2)
 
 
+def _stem(kit, z0, z1, radius=TRUNK_R):
+    """Tronco que se afina, para las copas con claros."""
+    low = _heptagon(radius * 0.98, z0)
+    kit.solid([*low, (0, 0, z1)], [(i, (i + 1) % SIDES, SIDES) for i in range(SIDES)], "Bark")
+
+
+def _twigs(kit, rng, z0, z1, count, reach):
+    """Ramas desnudas alrededor del tronco, más cortas hacia arriba."""
+    for i in range(count):
+        share = i / max(count - 1, 1)
+        z = z0 + (z1 - z0) * share
+        a = i * 2.4 + rng.uniform(-0.3, 0.3)
+        r = reach * (1 - 0.65 * share)
+        kit.rod((0, 0, z), (math.cos(a) * r, math.sin(a) * r, z + r * rng.uniform(-0.15, 0.25)), 0.022, "BarkDark", 0.006, sides=3)
+
+
+def _thin_tree(name, tiers, top, seed, twigs):
+    """Abeto de montaña: pisos estrechos y separados, con el tronco a la vista entre ellos."""
+    rng = random.Random(seed)
+    root = empty(name)
+    trunk = MeshKit()
+    _bark(trunk, -BURIED, 1.5)
+    _roots(trunk, rng)
+    trunk.build("Trunk", parent=root, colors=True)
+    crown = MeshKit()
+    _stem(crown, 1.5, top)
+    _twigs(crown, rng, 1.6, top - 0.9, *twigs)
+    for i, (z, radius, height, mat) in enumerate(tiers):
+        _tier(crown, z, radius, height, 6, 0.7 * i, mat, rng)
+    crown.build("Crown", (0, 0, 1.5), root, colors=True)
+    return root
+
+
+def fir_slim_thin():
+    return _thin_tree("FirSlimThin", [(2.05, 0.62, 0.62, "Fir1"), (2.95, 0.50, 0.60, "Fir2"), (3.80, 0.34, 0.95, "Fir3")], 4.6, 6, (7, 0.62))
+
+
+def fir_wide_thin():
+    return _thin_tree("FirWideThin", [(1.85, 0.80, 0.55, "Olive1"), (2.65, 0.55, 0.85, "Olive2")], 3.4, 7, (6, 0.75))
+
+
+def _blob(kit, rng, center, radius, height, mats):
+    points = []
+    for z, wide, n in ((-0.42, 0.62, 5), (0.0, 1.0, 6), (0.36, 0.66, 5)):
+        turn = rng.uniform(0, 1)
+        for i in range(n):
+            a = math.tau * (i + turn + rng.random() * 0.3) / n
+            points.append((center[0] + math.cos(a) * radius * wide, center[1] + math.sin(a) * radius * wide, center[2] + z * height))
+    points.append((center[0], center[1], center[2] + height * 0.52))
+    kit.hull(points, lambda n, c, m=mats: m[1] if n.z > 0.4 else "LeafUnder" if n.z < -0.35 else m[0])
+
+
+def _leafy(name, blobs, seed, twigs):
+    """Árbol de hoja ancha. El tronco es como el de los demás: se corta igual."""
+    rng = random.Random(seed)
+    root = empty(name)
+    trunk = MeshKit()
+    _bark(trunk, -BURIED, 1.5)
+    _roots(trunk, rng)
+    trunk.build("Trunk", parent=root, colors=True)
+    crown = MeshKit()
+    _stem(crown, 1.5, 3.7)
+    for x, y, z, radius, height, mats in blobs:
+        crown.rod((0, 0, 1.45 + 0.3 * (z - 1.9)), (x * 0.9, y * 0.9, z), 0.05, "Bark", 0.02, sides=4)
+        _blob(crown, rng, (x, y, z), radius, height, mats)
+    _twigs(crown, rng, 1.7, 3.3, *twigs)
+    crown.build("Crown", (0, 0, 1.5), root, colors=True)
+    return root
+
+
+def leafy():
+    return _leafy("Leafy", [(0.05, 0.0, 3.35, 0.78, 1.45, ("Leaf2", "Leaf3")), (0.52, 0.22, 2.55, 0.62, 1.05, ("Leaf1", "Leaf2")),
+                            (-0.45, 0.35, 2.70, 0.60, 1.05, ("Leaf1", "Leaf3")), (-0.10, -0.55, 2.45, 0.62, 1.0, ("Leaf1", "Leaf2"))], 8, (3, 0.6))
+
+
+def leafy_thin():
+    return _leafy("LeafyThin", [(0.10, 0.05, 3.45, 0.42, 0.65, ("Leaf2", "Leaf3")), (0.62, 0.20, 2.70, 0.33, 0.48, ("Leaf1", "Leaf2")),
+                                (-0.42, -0.45, 2.45, 0.32, 0.45, ("Leaf1", "Leaf3"))], 9, (9, 0.85))
+
+
 def fir_dead():
     """Árbol seco, para zonas quemadas o anegadas."""
     rng = random.Random(5)
@@ -337,7 +417,8 @@ def winch():
 
 BUILDERS = {
     "traction_plank": traction_plank, "winch": winch,
-    "fir_slim": fir_slim, "fir_wide": fir_wide, "fir_dead": fir_dead, "bush": bush, "grass_tuft": grass_tuft,
+    "fir_slim": fir_slim, "fir_wide": fir_wide, "leafy": leafy,
+    "fir_slim_thin": fir_slim_thin, "fir_wide_thin": fir_wide_thin, "leafy_thin": leafy_thin, "fir_dead": fir_dead, "bush": bush, "grass_tuft": grass_tuft,
     "stump": stump, "log": log,
     "rock_a": lambda: _rock("RockA", 11, 7, False), "rock_b": lambda: _rock("RockB", 23, 6, True), "rock_c": lambda: _rock("RockC", 37, 8, False, 0.06),
     "stone_a": lambda: _rock("StoneA", 41, 5, False), "stone_b": lambda: _rock("StoneB", 52, 5, False, 0.10),

@@ -66,7 +66,7 @@ func setup(map: ObstacleMap) -> void:
 	_body.collision_mask = 0
 	var counts: Dictionary[String, int] = {}
 	for obstacle: Obstacle in map.obstacles:
-		var model: String = ForestMeshes.FIRS[obstacle.kind] if obstacle.is_tree() \
+		var model: String = ForestMeshes.TREES[obstacle.kind] if obstacle.is_tree() \
 				else ForestMeshes.pick(ForestMeshes.ROCKS, obstacle.yaw)
 		_model_names.append(model)
 		_slots.append(counts.get(model, 0))
@@ -85,6 +85,14 @@ func setup(map: ObstacleMap) -> void:
 		instance.material_override = _material
 		add_child(instance)
 		_instances[model] = instance
+
+
+## Pinta las hojas según la época y el sitio.
+func set_look(look: ForestGenerator) -> void:
+	for material: ShaderMaterial in [_material, log_material]:
+		material.set_shader_parameter("leaf_from", look.leaf_from)
+		material.set_shader_parameter("leaf_to", look.leaf_to)
+		material.set_shader_parameter("needle_tint", look.needle_tint)
 
 
 ## Apoya cada obstáculo en el suelo original, que se deduce de la roca del fondo. Así una

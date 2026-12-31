@@ -7,6 +7,11 @@ uniform float clear_distance = 0.0;
 // De 0 a 1, un tono fijo para lo que se mueve. Negativo: depende del sitio.
 uniform float fixed_shade = -1.0;
 
+// Colores de las hojas anchas, que cambian con la época, y tono de los abetos.
+uniform vec3 leaf_from : source_color = vec3(0.33, 0.5, 0.17);
+uniform vec3 leaf_to : source_color = vec3(0.47, 0.62, 0.22);
+uniform vec3 needle_tint : source_color = vec3(1.0);
+
 varying flat vec3 tint;
 
 void vertex() {
@@ -15,7 +20,15 @@ void vertex() {
 	if (fixed_shade >= 0.0) {
 		shade = fixed_shade;
 	}
-	tint = COLOR.rgb * mix(0.85, 1.2, shade);
+	vec3 color = COLOR.rgb;
+	// Los modelos marcan las hojas anchas con un verde casi sin azul; la madera y la piedra
+	// tienen más rojo que las agujas.
+	if (color.g > color.r && color.b < color.g * 0.2) {
+		color = mix(leaf_from, leaf_to, fract(shade * 7.3)) * color.g / 0.25;
+	} else if (color.g > color.r * 1.6) {
+		color *= needle_tint;
+	}
+	tint = color * mix(0.85, 1.2, shade);
 }
 
 global uniform float weather_snow;

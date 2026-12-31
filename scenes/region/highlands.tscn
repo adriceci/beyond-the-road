@@ -10,7 +10,6 @@
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="e8"]
 [ext_resource type="Resource" path="res://resources/climates/highlands.tres" id="e9"]
 [ext_resource type="Resource" path="res://resources/tools/shovel.tres" id="e10"]
-[ext_resource type="Resource" path="res://resources/tools/shovel_fill.tres" id="e11"]
 [ext_resource type="Resource" path="res://resources/tools/compactor.tres" id="e12"]
 [ext_resource type="Resource" path="res://resources/tools/rake.tres" id="e13"]
 [ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="e14"]
@@ -27,6 +26,13 @@
 [ext_resource type="PackedScene" path="res://scenes/places/cabin.tscn" id="e24"]
 [ext_resource type="PackedScene" path="res://scenes/places/refuge.tscn" id="e25"]
 [ext_resource type="PackedScene" path="res://scenes/places/lookout.tscn" id="e26"]
+[ext_resource type="Script" path="res://scripts/terrain/roughness_map.gd" id="r_rough"]
+
+[sub_resource type="Resource" id="Roughness_1"]
+script = ExtResource("r_rough")
+random_seed = 23
+strength = 1.2
+calm_share = 0.33
 
 [sub_resource type="Resource" id="Patch_1"]
 script = ExtResource("e4")
@@ -39,6 +45,7 @@ spots = Array[Vector3]([Vector3(24, -60, 5), Vector3(-22, -105, 5), Vector3(25, 
 
 [sub_resource type="Resource" id="Generator_1"]
 script = ExtResource("e2")
+roughness = SubResource("Roughness_1")
 material = ExtResource("e7")
 road = PackedVector2Array(0, 14, 0, 2, 9, -10, 17, -24, 10, -38, -6, -46, -18, -58, -20, -74, -10, -88, -4, -104, 4, -118, 4, -134, 14, -146, 20, -160, 12, -176, 2, -186, 4, -196, 0, -218)
 profile = PackedVector2Array(-232, 43, -212, 43, -196, 41, -172, 32, -150, 26.5, -134, 24, -104, 21.5, -90, 18, -60, 11, -40, 6.5, -16, 1.5, 0, 0, 24, 0)
@@ -65,6 +72,11 @@ clearings = Array[Vector3]([Vector3(-8, 6, 7), Vector3(8, -214, 8), Vector3(-5.5
 
 [sub_resource type="Resource" id="Forest_1"]
 script = ExtResource("e3")
+lushness = 0.25
+mix = Vector3(0.6, 0.28, 0.12)
+leaf_from = Color(0.66, 0.5, 0.17, 1)
+leaf_to = Color(0.56, 0.52, 0.2, 1)
+needle_tint = Color(1.05, 0.96, 0.86, 1)
 random_seed = 33
 spacing = 3.6
 density = 0.42
@@ -84,15 +96,15 @@ world_id = "highlands-1"
 generator = SubResource("Generator_1")
 forest_generator = SubResource("Forest_1")
 fallen_trunks = Array[Vector4]([Vector4(-17.3362, -77, 5.4, 0.2)])
-stone_stretches = Array[Vector4]([Vector4(-6, -40, 30, 0.4), Vector4(-40, -86, 34, 0.42), Vector4(-86, -134, 24, 0.4), Vector4(-134, -190, 44, 0.44), Vector4(-190, -210, 14, 0.36)])
+stone_stretches = Array[Vector4]([Vector4(-6, -40, 21, 0.4), Vector4(-40, -86, 24, 0.42), Vector4(-86, -134, 17, 0.4), Vector4(-134, -190, 31, 0.44), Vector4(-190, -210, 10, 0.36)])
 fences = Array[Vector3]([Vector3(-24, -36, 4.3), Vector3(-150, -166, 4.3), Vector3(-196, -208, -4.3)])
 branches = Array[Vector2]([])
 closed_border = true
 chunk_area = Rect2i(-2, -14, 5, 16)
 
 [node name="Tools" parent="."]
-tools = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e14"), ExtResource("e16")])
-catalog = Array[ExtResource("e6")]([ExtResource("e10"), ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14"), ExtResource("e15"), ExtResource("e16"), ExtResource("e17"), ExtResource("e18"), ExtResource("e_probe")])
+tools = Array[ExtResource("e6")]([ExtResource("e16"), ExtResource("e10"), ExtResource("e14")])
+catalog = Array[ExtResource("e6")]([ExtResource("e16"), ExtResource("e10"), ExtResource("e14"), ExtResource("e12"), ExtResource("e13"), ExtResource("e15"), ExtResource("e17"), ExtResource("e18"), ExtResource("e_probe")])
 carry_limit_kg = 12.0
 
 [node name="VehicleSpawn" parent="."]

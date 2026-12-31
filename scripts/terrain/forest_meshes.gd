@@ -10,14 +10,21 @@ const KERF_HEIGHT_M: float = 0.06
 const KERF_SCALE: float = 1.04
 const CUT_WOOD := Color(0.72, 0.56, 0.36)
 const MODEL_PATH: String = "res://resources/models/%s.glb"
-const FIRS: Array[String] = ["fir_slim", "fir_wide"]
+const TREES: Dictionary[int, String] = {
+	Obstacle.Kind.SLIM_FIR: "fir_slim", Obstacle.Kind.WIDE_FIR: "fir_wide", Obstacle.Kind.LEAFY: "leafy",
+	Obstacle.Kind.SLIM_THIN: "fir_slim_thin", Obstacle.Kind.WIDE_THIN: "fir_wide_thin",
+	Obstacle.Kind.LEAFY_THIN: "leafy_thin",
+}
 const ROCKS: Array[String] = ["rock_a", "rock_b", "rock_c"]
 const STONES: Array[String] = ["stone_a", "stone_b"]
 ## Altura del modelo del tocón, sin estirar.
 const STUMP_MODEL_M: float = 0.3
-## Alturas a las que empieza la copa de cada abeto y a las que acaba.
-const CROWN_FROM_M: Array[float] = [1.5, 1.4]
-const CROWN_TO_M: Array[float] = [5.1, 3.9]
+## Alturas a las que empieza la copa de cada árbol (x) y a las que acaba (y).
+const CROWNS: Dictionary[int, Vector2] = {
+	Obstacle.Kind.SLIM_FIR: Vector2(1.5, 5.1), Obstacle.Kind.WIDE_FIR: Vector2(1.4, 3.9),
+	Obstacle.Kind.LEAFY: Vector2(1.5, 4.1), Obstacle.Kind.SLIM_THIN: Vector2(1.5, 4.75),
+	Obstacle.Kind.WIDE_THIN: Vector2(1.5, 3.5), Obstacle.Kind.LEAFY_THIN: Vector2(1.5, 3.8),
+}
 
 ## Piezas ya leídas de cada modelo: nombre y datos de su malla.
 static var _models: Dictionary[String, Dictionary] = {}
@@ -66,7 +73,7 @@ static func build_log(kind: Obstacle.Kind, length: float, branches: bool,
 	_add_part(tool, "log", "EndBase", Vector3.ZERO)
 	_add_part(tool, "log", "EndTop", Vector3.UP * length)
 	if branches:
-		_add_part(tool, FIRS[kind], "Crown", Vector3.UP * (CROWN_FROM_M[kind] - cut_height))
+		_add_part(tool, TREES[kind], "Crown", Vector3.UP * (CROWNS[kind].x - cut_height))
 	return tool.commit()
 
 
@@ -127,12 +134,12 @@ static func build_kerf(radius: float, depth: float, angle: float) -> ArrayMesh:
 
 ## Altura de la punta de la copa.
 static func get_tree_height(kind: Obstacle.Kind) -> float:
-	return CROWN_TO_M[kind]
+	return CROWNS[kind].y
 
 
 ## Altura a la que empieza la copa.
 static func get_crown_height(kind: Obstacle.Kind) -> float:
-	return CROWN_FROM_M[kind]
+	return CROWNS[kind].x
 
 
 ## Contorno con el que chocan todas las rocas y las piedras. Sus modelos caben dentro.

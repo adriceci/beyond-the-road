@@ -70,6 +70,11 @@ MATERIALS = {
     "Olive1": ("334A26", 1, 0, 1, 0),
     "Olive2": ("3A5229", 1, 0, 1, 0),
     "Olive3": ("456031", 1, 0, 1, 0),
+    # Hoja ancha: con muy poco azul, que es como el shader la distingue del abeto.
+    "Leaf1": ("4C7A26", 1, 0, 1, 0),
+    "Leaf2": ("5E8C2E", 1, 0, 1, 0),
+    "Leaf3": ("73A036", 1, 0, 1, 0),
+    "LeafUnder": ("2F4D17", 1, 0, 1, 0),
     "Rock": ("787369", 1, 0, 1, 0),
     "RockDark": ("67625A", 1, 0, 1, 0),
     "RockLight": ("878277", 1, 0, 1, 0),

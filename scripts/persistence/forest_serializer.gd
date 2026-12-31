@@ -136,7 +136,7 @@ static func _is_valid_log(entry: Variant) -> bool:
 			and _are_valid_cuts(entry.get("cuts"))):
 		return false
 	var place: Transform3D = entry["transform"]
-	return [Obstacle.Kind.SLIM_FIR, Obstacle.Kind.WIDE_FIR].has(entry["kind"]) \
+	return ForestMeshes.TREES.has(entry["kind"]) \
 			and entry["tree_scale"] > 0.1 and entry["tree_scale"] < 10.0 \
 			and entry["base_height"] >= 0.0 and entry["base_height"] < 50.0 \
 			and entry["length"] > 0.05 and entry["length"] < 50.0 and place.is_finite() \

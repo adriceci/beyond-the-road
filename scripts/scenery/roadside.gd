@@ -9,9 +9,11 @@ signal piece_broken(piece: Breakable)
 ## Hueco que se deja a árboles y rocas, y a los desvíos.
 const TREE_GAP_M: float = 0.35
 const DETOUR_GAP_M: float = 1.0
-## Hasta dónde se busca un árbol para una rama, y lo cerca del centro que llega.
+## Hasta dónde se busca un árbol para una rama, hacia dónde apunta (metros desde el centro del
+## camino) y lo que mide como mucho en un árbol de tamaño 1: poco más que su copa.
 const BRANCH_SEARCH_M: float = 4.0
 const BRANCH_TIP_M: float = 0.7
+const BRANCH_LENGTH_M: float = 1.35
 
 var pieces: Array[Breakable] = []
 
@@ -53,7 +55,7 @@ func _add_line(line: Vector3) -> void:
 		from = to
 
 
-## La rama sale del árbol más cercano al borde y llega hasta donde pasa el vehículo.
+## La rama sale del árbol más cercano al borde y asoma al camino, sin ser mayor que su copa.
 func _add_branch(branch: Vector2) -> void:
 	var generator: RegionGenerator = _terrain.generator
 	var edge: Vector2 = _get_side_point(generator, branch.x, branch.y * generator.lane_width * 0.5)
@@ -66,7 +68,8 @@ func _add_branch(branch: Vector2) -> void:
 		return
 	var tip: Vector2 = _get_side_point(generator, branch.x, branch.y * BRANCH_TIP_M)
 	var way: Vector2 = best.position.direction_to(tip)
-	_add(Breakable.Kind.BRANCH, best.position, -way.angle(), best.position.distance_to(tip))
+	_add(Breakable.Kind.BRANCH, best.position, -way.angle(), minf(best.position.distance_to(tip), BRANCH_LENGTH_M * best.scale),
+			_terrain.get_wood_material(), best.kind == Obstacle.Kind.LEAFY or best.kind == Obstacle.Kind.LEAFY_THIN)
 
 
 func _get_side_point(generator: RegionGenerator, z: float, side: float) -> Vector2:
@@ -74,8 +77,9 @@ func _get_side_point(generator: RegionGenerator, z: float, side: float) -> Vecto
 	return generator.get_road_point(z) + ahead.orthogonal() * -side
 
 
-func _add(kind: Breakable.Kind, at: Vector2, yaw: float, length: float = Breakable.LENGTH_M) -> Breakable:
-	var piece: Breakable = Breakable.create(kind, at, yaw, length)
+func _add(kind: Breakable.Kind, at: Vector2, yaw: float, length: float = Breakable.LENGTH_M,
+		material: Material = null, broad: bool = false) -> Breakable:
+	var piece: Breakable = Breakable.create(kind, at, yaw, length, material, broad)
 	piece.broken.connect(piece_broken.emit)
 	pieces.append(piece)
 	add_child(piece)

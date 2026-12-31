@@ -320,6 +320,8 @@ func plant(map: ObstacleMap) -> void:
 	_forest.name = "Forest"
 	add_child(_forest)
 	_forest.setup(obstacles)
+	if forest_generator != null:
+		_forest.set_look(forest_generator)
 	settle_forest()
 	timber = Timber.new()
 	timber.name = "Timber"
@@ -333,6 +335,11 @@ func plant(map: ObstacleMap) -> void:
 	add_child(stones)
 	stones.setup(service, _forest.log_material)
 	_scatter_stones()
+
+
+## Material de los troncos y las ramas sueltas.
+func get_wood_material() -> Material:
+	return _forest.log_material if _forest != null else null
 
 
 ## Deja el bosque como al empezar.
