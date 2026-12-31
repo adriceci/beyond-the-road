@@ -34,12 +34,9 @@ var _rows: Array[LoadRow] = []
 @onready var _tool_name: Label = %ToolName
 @onready var _tool_bar: ToolBar = %ToolBar
 @onready var _actions: ActionList = %Actions
-@onready var _drive: PanelContainer = %Drive
-@onready var _speed: Label = %Speed
-@onready var _grip: Label = %Grip
-@onready var _faults: Label = %Faults
-@onready var _gauge: WheelGauge = %WheelGauge
-@onready var _condition: ConditionView = %Condition
+@onready var _drive: Dashboard = %Drive
+@onready var _repair: PanelContainer = %Repair
+@onready var _repair_view: ConditionView = %RepairCondition
 @onready var _ring: WorkRing = %WorkRing
 @onready var _hint: HBoxContainer = %Hint
 @onready var _contract: VBoxContainer = %Contract
@@ -48,12 +45,14 @@ var _rows: Array[LoadRow] = []
 
 
 func _ready() -> void:
-	var glyph: Control = InputGlyph.create("use_tool")
+	var screen: Control = $Screen
+	screen.theme = HudStyle.shrink(screen.theme, HudStyle.PLAY_SCALE)
+	var glyph: Control = InputGlyph.create("use_tool", HudStyle.PLAY_SCALE)
 	_tool_glyph.add_child(glyph)
 	_tool_glyph.move_child(glyph, 0)
 	_hint.add_child(HudStyle.make_label("Menú y controles", &"Outlined"))
-	_hint.add_child(InputGlyph.create("pause_menu"))
-	%PortfolioKey.add_child(InputGlyph.create("portfolio"))
+	_hint.add_child(InputGlyph.create("pause_menu", HudStyle.PLAY_SCALE))
+	%PortfolioKey.add_child(InputGlyph.create("portfolio", HudStyle.PLAY_SCALE))
 	%PortfolioKey.add_child(HudStyle.make_label("Ver contratos", &"Outlined"))
 	# La sesión crea los inventarios al empezar, después de que exista la interfaz.
 	session.ready.connect(_create_rows)
@@ -70,7 +69,8 @@ func get_message() -> String:
 
 
 func _create_rows() -> void:
-	_condition.setup(session)
+	_drive.condition.setup(session)
+	_repair_view.setup(session)
 	var palette: MaterialPalette = session.terrain.palette
 	_rows = [LoadRow.new("Mochila", session.pack, palette), LoadRow.new("Pala", session.shovel, palette),
 			LoadRow.new("Vehículo", session.cargo, palette)]
@@ -90,11 +90,11 @@ func _process(delta: float) -> void:
 	_actions.show_actions(_get_actions())
 	_drive.visible = driving
 	if driving:
-		_update_drive(delta)
-	# También a pie junto al vehículo, que es donde se repara.
-	_condition.visible = driving or (walking and session.is_near_vehicle())
-	if _condition.visible:
-		_condition.update()
+		_drive.update_from(session.vehicle, delta)
+	# A pie, junto al vehículo, que es donde se repara.
+	_repair.visible = walking and session.is_near_vehicle()
+	if _repair.visible:
+		_repair_view.update()
 	_tool.visible = walking
 	_ring.visible = walking
 	_detail.visible = false
@@ -141,33 +141,6 @@ func _update_loads(walking: bool, driving: bool) -> void:
 		row.visible = in_reach and not row.inventory.is_empty()
 		any = any or row.visible
 	_loads.visible = any
-
-
-func _update_drive(delta: float) -> void:
-	_gauge.update_from(session.vehicle, delta)
-	_speed.text = "%.0f" % absf(session.vehicle.get_forward_speed() * 3.6)
-	var worst: WheelGrip.Grip = _gauge.get_worst()
-	_grip.text = WheelGauge.NAMES[worst]
-	if session.vehicle.wheels.any(func(wheel: VehicleWheel) -> bool: return wheel.is_in_water()):
-		_grip.text = "En agua · " + _grip.text
-	_update_faults()
-	# Algo más claro que el de las ruedas, para que se lea sobre el panel.
-	_grip.add_theme_color_override("font_color", WheelGauge.get_color(worst).lightened(0.15))
-
-
-## Solo se ven las averías que ya se notan.
-func _update_faults() -> void:
-	var lines := PackedStringArray()
-	var worst: VehicleCondition.Severity = VehicleCondition.Severity.NONE
-	for part: int in VehicleCondition.Part.values():
-		var text: String = session.vehicle.condition.describe(part as VehicleCondition.Part)
-		if not text.is_empty():
-			lines.append(text)
-			worst = maxi(worst, session.vehicle.condition.get_severity(part as VehicleCondition.Part)) as VehicleCondition.Severity
-	_faults.visible = not lines.is_empty()
-	_faults.text = "\n".join(lines)
-	_faults.add_theme_color_override("font_color", (HudStyle.DANGER if worst == VehicleCondition.Severity.DANGER
-			else HudStyle.WARNING).lightened(0.15))
 
 
 func _update_tool() -> void:

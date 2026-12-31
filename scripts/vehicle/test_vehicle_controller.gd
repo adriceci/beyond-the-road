@@ -68,6 +68,9 @@ var towed: bool = false
 var terrain: TerrainService
 ## Averías. Nunca es null.
 var condition := VehicleCondition.new()
+var gearbox := Gearbox.new()
+## El freno está puesto: lo pisa el conductor o es el de estacionamiento.
+var brake_held: bool = false
 var wheels: Array[VehicleWheel] = []
 
 var _cargo_mass: float = 0.0
@@ -144,6 +147,7 @@ func _physics_process(delta: float) -> void:
 	# Freno de estacionamiento automático: sin mandos y casi parado, no rueda.
 	if absf(throttle) < 0.01 and absf(speed) < 0.3 and not towed:
 		brake_command = 1.0
+	brake_held = brake_command >= 0.5 and not opposes
 	var drive_force: float = 0.0
 	if not opposes:
 		var limit: float = minf(max_drive_force, max_power_kw * 1000.0 / maxf(absf(speed), 1.0))
@@ -153,6 +157,16 @@ func _physics_process(delta: float) -> void:
 	for wheel: VehicleWheel in wheels:
 		wheel.rotation.y = steer_angle if wheel.steers else 0.0
 		_update_wheel(wheel, drive_force / wheels.size(), brake_command, delta)
+	_update_gearbox(delta)
+
+
+func _update_gearbox(delta: float) -> void:
+	var speed: float = 0.0
+	var slipping: bool = false
+	for wheel: VehicleWheel in wheels:
+		speed += absf(wheel.spin_speed) * wheel_radius / wheels.size()
+		slipping = slipping or (wheel.grounded and absf(wheel.slip.y) > WheelGrip.SLIP_SPEED)
+	gearbox.advance(speed, slipping, delta)
 
 
 func _update_wheel(wheel: VehicleWheel, drive_force: float, brake_command: float,

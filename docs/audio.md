@@ -16,7 +16,7 @@ Aprobadas todas las propuestas el 30-12-2026.
 |---|---|---|---|
 | 1 | ¿Qué estilo? | **Grabaciones reales, limpias y sencillas.** El aspecto es estilizado, pero el sonido tiene que dar peso | Sonidos de dibujos animados. Restan credibilidad al terreno |
 | 2 | ¿Hay música? | **Muy poca:** al llegar al refugio y al cobrar. Conduciendo y trabajando, ninguna, para que se oiga el suelo | Música suave de fondo, con su propio volumen |
-| 3 | ¿El motor cambia de marcha? | **Sí, pero solo en el sonido:** tres marchas fingidas. El vehículo no tiene marchas, y con una sola parecería eléctrico. Se sustituyen cuando exista la transmisión | Un tono continuo, sin cambios |
+| 3 | ¿El motor cambia de marcha? | **Sí, pero solo en el sonido y en el cuadro de mandos:** tres marchas fingidas (`gearbox.gd`). El vehículo no tiene marchas, y con una sola parecería eléctrico. Se sustituyen cuando exista la transmisión | Un tono continuo, sin cambios |
 | 4 | ¿Qué hace el motor al bajar? | **Se apaga.** A pie se oyen el bosque y las herramientas | Se queda al ralentí |
 | 5 | ¿De dónde salen los sonidos? | **Bibliotecas gratuitas** que permitan uso comercial | Comprar un paquete, o grabarlos |
 | 6 | ¿Cuándo se hace? | **En la fase G,** como está previsto. Las fases E y F añaden cabrestante y averías, que también suenan | Adelantar las etapas S1 y S2, si conducir en silencio estorba al evaluar |
@@ -393,7 +393,7 @@ La prioridad 1 suma unas 90 grabaciones, y todo lo demás, unas 80.
 
 - `GameAudio` es un nodo de la partida. Si se borra, el juego hace exactamente lo mismo (prueba S-11).
 - `SoundBoard` hace sonar los golpes; `SoundLoop`, los sonidos continuos.
-- `MotorSound` y `GroundMix` son los cálculos del apartado 6.4.
+- `Gearbox` y `GroundMix` son los cálculos del apartado 6.4.
 - El volumen de cada sonido es una constante en su módulo. Para volver a crear los archivos se ejecuta `build_sounds.py`.
 
 **Medido:** 0,13 ms por paso y 9 voces a la vez conduciendo por el valle. Las pruebas S-01 a S-13 pasan.

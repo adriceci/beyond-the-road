@@ -18,20 +18,20 @@ const KEY_NAMES: Dictionary[int, String] = {
 
 
 ## source es una acción de entrada o, si no existe ninguna con ese nombre, el texto tal cual.
-static func create(source: String) -> Control:
+static func create(source: String, factor: float = 1.0) -> Control:
 	if not InputMap.has_action(source):
-		return _create_key(source)
+		return _create_key(source, factor)
 	var event: InputEvent = InputMap.action_get_events(source)[0]
 	if event is InputEventMouseButton:
 		var icon := TextureRect.new()
 		icon.texture = MOUSE_ICONS[(event as InputEventMouseButton).button_index]
-		icon.custom_minimum_size = MOUSE_SIZE
+		icon.custom_minimum_size = MOUSE_SIZE * factor
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return icon
-	return _create_key(get_key_name(event as InputEventKey))
+	return _create_key(get_key_name(event as InputEventKey), factor)
 
 
 ## Nombre de la tecla en el teclado del jugador.
@@ -44,9 +44,9 @@ static func get_key_name(event: InputEventKey) -> String:
 	return OS.get_keycode_string(key)
 
 
-static func _create_key(text: String) -> Label:
+static func _create_key(text: String, factor: float) -> Label:
 	var label: Label = HudStyle.make_label(text, &"KeyCap")
-	label.custom_minimum_size = KEY_SIZE
+	label.custom_minimum_size = KEY_SIZE * factor
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER

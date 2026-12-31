@@ -20,7 +20,8 @@ const CARGO_KG: float = 20.0
 ## Con el motor peor que esto, falla a ratos.
 const FAILING: float = 0.6
 
-var motor := MotorSound.new()
+## La del vehículo: el cuadro de mandos enseña la misma marcha que se oye.
+var motor: Gearbox
 
 var _vehicle: TestVehicleController
 var _idle: SoundLoop
@@ -41,6 +42,7 @@ var _cough: float = 0.0
 
 func _prepare() -> void:
 	_vehicle = session.vehicle
+	motor = _vehicle.gearbox
 	_idle = add_loop(&"vehicle_engine_idle", BUS, -18.0)
 	_low = add_loop(&"vehicle_engine_low", BUS, -10.0)
 	_high = add_loop(&"vehicle_engine_high", BUS, -9.0)
@@ -88,12 +90,9 @@ func _update_running() -> void:
 
 
 func _update_engine(delta: float) -> void:
-	var speed: float = 0.0
 	var slipping: bool = false
 	for wheel: VehicleWheel in _vehicle.wheels:
-		speed += absf(wheel.spin_speed) * _vehicle.wheel_radius / _vehicle.wheels.size()
 		slipping = slipping or (wheel.grounded and absf(wheel.slip.y) > WheelGrip.SLIP_SPEED)
-	motor.advance(speed, slipping, delta)
 	var effort: float = absf(_vehicle.throttle)
 	if _vehicle.throttle * _vehicle.get_forward_speed() < -0.5:
 		# Va en contra del movimiento: está frenando.

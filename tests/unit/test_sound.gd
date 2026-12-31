@@ -57,7 +57,7 @@ func test_packed_gravel_is_quieter() -> void:
 
 ## S-04: atascado y acelerando suben las revoluciones, sin cambiar de marcha.
 func test_s04_no_shift_while_slipping() -> void:
-	var motor := MotorSound.new()
+	var motor := Gearbox.new()
 	for i: int in 60:
 		motor.advance(12.0, true, 1.0 / 60.0)
 	check(motor.gear == 0 and motor.rpm > 0.95, "marcha %d, %.2f" % [motor.gear, motor.rpm])

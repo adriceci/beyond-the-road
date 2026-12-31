@@ -1,6 +1,7 @@
-class_name MotorSound
+class_name Gearbox
 extends RefCounted
-## Revoluciones que se oyen. El vehículo no tiene marchas: aquí se fingen tres.
+## Marcha y revoluciones, para el sonido y el cuadro de mandos. Al vehículo todavía no le
+## afectan: empuja igual en todas, y aquí se fingen tres (docs/audio.md).
 
 ## Velocidad de las ruedas a la que se agota cada marcha, en m/s.
 const GEARS: PackedFloat32Array = [5.0, 11.0, 18.0]
