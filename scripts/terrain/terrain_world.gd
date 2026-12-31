@@ -196,6 +196,13 @@ func _wake_timber() -> void:
 				stones.settle(area)
 
 
+## Sustituye los datos de un chunk, por ejemplo por los de una partida. Después hay que
+## llamar a refresh o a refresh_gradually.
+func replace_chunk(data: TerrainChunkData) -> void:
+	service.add_chunk(data)
+	_chunks[data.chunk_id].replace_data(data)
+
+
 ## Devuelve null si el chunk no está cargado.
 func get_chunk(chunk_id: Vector2i) -> TerrainChunk:
 	return _chunks.get(chunk_id)

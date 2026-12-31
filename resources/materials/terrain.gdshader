@@ -3,6 +3,7 @@ shader_type spatial;
 // Los vértices siguen el orden de las muestras (ver TerrainMeshBuilder).
 // Todo lo que se dibuja sale de los datos del terreno: material, humedad,
 // compactación y grosor suelto (ver docs/art-direction.md).
+#include "res://resources/materials/ground_patterns.gdshaderinc"
 
 // Altura, humedad, compactación y grosor suelto. Con margen de una muestra.
 uniform sampler2D surface_state : filter_nearest, repeat_disable;
@@ -14,9 +15,6 @@ uniform vec3 material_colors[3] : source_color;
 uniform int resolution = 129;
 uniform float spacing = 0.25;
 uniform vec3 grass_color : source_color = vec3(0.36, 0.41, 0.2);
-uniform vec3 mud_color : source_color = vec3(0.17, 0.1, 0.06);
-// Tamaño de las piedras dibujadas en la grava, en metros.
-uniform float stone_size = 0.036;
 // Cuadrícula de 1 m del modo observador.
 uniform float grid_strength : hint_range(0.0, 1.0) = 0.0;
 
@@ -26,42 +24,107 @@ varying vec2 ground;
 varying float hollow;
 varying float grass;
 
-float hash(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
+struct Ground {
+	vec3 color;
+	vec2 tilt;
+	float roughness;
+};
+
+// Cuánto se ve un dibujo de ese tamaño, en metros: desaparece antes de ser más pequeño
+// que un píxel.
+float get_detail(float size, float footprint) {
+	return 1.0 - smoothstep(0.3, 1.0, footprint / size);
 }
 
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-			mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+// Tierra removida: terrones redondeados. xy, inclinación; z, claridad.
+vec3 get_clods(vec2 p, float footprint, float size) {
+	Piece clod = find_piece(p / size + (noise(p * 9.0) - 0.5) * 0.5);
+	float seen = get_detail(size, footprint);
+	float gap = 1.0 - smoothstep(0.0, 0.3, clod.edge);
+	return vec3(clod.offset * 0.9 * seen,
+			mix(1.0, mix(0.78, 1.22, clod.id) * (1.0 - 0.45 * gap), seen));
 }
 
-// Piedra más cercana: x, valor al azar de la piedra; y, distancia a su borde;
-// zw, inclinación de su cara.
-vec4 stones(vec2 p) {
-	vec2 cell = floor(p);
-	float nearest = 8.0;
-	float second = 8.0;
-	vec2 id = cell;
-	for (int z = -1; z <= 1; z++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 c = cell + vec2(float(x), float(z));
-			vec2 center = c + 0.15 + 0.7 * vec2(hash(c), hash(c + 57.0));
-			float d = length(p - center);
-			if (d < nearest) {
-				second = nearest;
-				nearest = d;
-				id = c;
-			} else if (d < second) {
-				second = d;
-			}
-		}
-	}
-	return vec4(hash(id + 13.0), second - nearest, hash(id + 71.0) - 0.5, hash(id + 113.0) - 0.5);
+Ground get_earth(vec2 p, float footprint, float firmness, float loose) {
+	Ground result;
+	result.roughness = 0.95;
+	// Manchas de varios metros, de contorno irregular: se ven también de lejos.
+	vec2 bend = vec2(noise(p * 0.55), noise(p * 0.55 + 31.0)) * 2.4;
+	float broad = noise(p * 0.16 + bend * 0.35);
+	float middle = noise(p * 0.8 + bend);
+	vec3 bumps = noise_slope(p * 3.1) * get_detail(0.3, footprint);
+	vec3 grit = noise_slope(p * 24.0) * get_detail(0.04, footprint);
+	float packed = firmness * (1.0 - loose);
+	result.tilt = -bumps.xy * 0.13 - grit.xy * 0.07;
+
+	// Vetas: tres ocres con el borde marcado.
+	float value = broad * 0.5 + middle * 0.35 + 0.075 + (noise(p * 5.0) - 0.5) * 0.3
+			+ (noise(p * 17.0) - 0.5) * 0.12 * get_detail(0.06, footprint);
+	vec3 color = tone(0.43, 0.30, 0.20);
+	color = mix(color, tone(0.51, 0.37, 0.24), smoothstep(0.35, 0.44, value));
+	color = mix(color, tone(0.60, 0.46, 0.32), smoothstep(0.52, 0.62, value));
+	vec3 clods = get_clods(p, footprint, 0.075);
+	color *= mix(mix(1.0, 0.82, packed), clods.z * 1.12, loose);
+	result.color = color * mix(0.93, 1.07, grit.z);
+	result.tilt += clods.xy * loose;
+	return result;
+}
+
+// Barro empapado: más oscuro y brillante en lo bajo y en las rodadas. El agua de los
+// charcos no se pinta aquí: la dibuja water.gdshader donde la hay de verdad.
+Ground get_mud(vec2 p, float footprint, float moisture, float firmness, float loose,
+		float depth) {
+	Ground result;
+	vec2 bend = vec2(noise(p * 0.9), noise(p * 0.9 + 23.0)) - 0.5;
+	float broad = noise(p * 0.45 + bend);
+	vec3 lumps = noise_slope(p * 5.0 + bend * 3.0) * get_detail(0.2, footprint);
+	vec3 grit = noise_slope(p * 19.0) * get_detail(0.05, footprint);
+	float smoothed = firmness * (1.0 - loose);
+	float level = broad * 0.62 + lumps.z * 0.16 + noise(p * 1.7) * 0.22;
+	float wetness = (moisture - 0.7) * 0.7 + clamp(depth * 0.9, -0.15, 0.3) - loose * 0.22;
+	float soaked = smoothstep(-0.16, 0.06, 0.41 + wetness - level);
+	// Cuanto más mojado, más oscuro: junto al agua se ve siempre el anillo húmedo.
+	soaked = max(soaked, smoothstep(0.64, 0.86, moisture) * mix(0.7, 1.0, broad));
+	vec3 color = mix(tone(0.42, 0.30, 0.21), tone(0.27, 0.185, 0.125), soaked);
+	result.color = color * mix(0.85, 1.15, grit.z) * mix(1.0, 1.15, loose);
+	result.tilt = -(lumps.xy * 0.2 + grit.xy * 0.12) * (1.0 - 0.5 * smoothed) * (1.0 - 0.4 * soaked);
+	result.roughness = mix(0.88, 0.6, soaked);
+	return result;
+}
+
+Ground get_gravel(vec3 base, vec2 p, float footprint, float firmness, float loose) {
+	Ground result;
+	result.roughness = 0.9;
+	float relief = mix(1.0 - 0.75 * firmness, 1.0, loose);
+	vec2 bend = vec2(noise(p * 0.8), noise(p * 0.8 + 47.0)) * 1.6;
+	float broad = noise(p * 0.35 + bend * 0.5);
+	float middle = noise(p * 1.9 + bend);
+	float patches = broad * 0.5 + middle * 0.5;
+	// Grano que sigue viéndose cuando ya no se distinguen las piedras.
+	float coarse = mix(1.0, mix(0.8, 1.2, noise(p * 7.0)), get_detail(0.14, footprint));
+
+	// Mezcla de tamaños: piedras grandes sueltas entre otras pequeñas.
+	Piece small = find_piece(p / 0.036);
+	Piece large = find_piece(p / 0.12 + 5.0);
+	float fine = get_detail(0.036, footprint);
+	float seen = get_detail(0.09, footprint);
+	float gap = 1.0 - smoothstep(0.02, 0.24, small.edge);
+	vec3 near = get_stone_color(base, small.id, fract(small.id * 9.7)) * (1.0 - gap * mix(0.3, 0.6, relief));
+	vec3 color = mix(base * 0.8, near, fine);
+	result.tilt = small.offset * mix(0.25, 1.0, relief) * fine;
+	// Hay más piedras grandes en unas zonas que en otras.
+	float share = mix(0.88, 0.45, smoothstep(0.35, 0.65, patches));
+	float radius = 0.28 + 0.2 * fract(large.id * 5.1);
+	float outline = length(large.offset) + (0.3 - min(large.edge, 0.3)) * 0.4;
+	float stone = step(share, large.id) * seen;
+	float inside = (1.0 - smoothstep(radius - 0.05, radius, outline)) * stone;
+	float shadow = (1.0 - smoothstep(radius, radius + 0.12, outline)) * stone;
+	color *= 1.0 - 0.45 * shadow * relief;
+	color = mix(color, base * mix(0.75, 1.45, fract(large.id * 11.3)), inside);
+	result.tilt = mix(result.tilt, large.offset * mix(0.4, 1.5, relief), inside);
+	result.color = color * mix(0.66, 1.2, smoothstep(0.25, 0.75, patches));
+	result.color *= mix(coarse, 1.0, get_detail(0.04, footprint) * 0.7) * mix(0.9, 1.0, relief);
+	return result;
 }
 
 void vertex() {
@@ -88,44 +151,37 @@ void fragment() {
 	float mud = smoothstep(0.3, 0.62, moisture);
 	// El detalle desaparece antes de ser más pequeño que un píxel.
 	float footprint = max(length(dFdx(ground)), length(dFdy(ground)));
-	float fine = 1.0 - smoothstep(0.25, 0.9, footprint / stone_size);
-	float medium = 1.0 - smoothstep(0.02, 0.12, footprint);
 	vec2 tilt = vec2(0.0);
 
 	// Tierra y barro.
 	float patches = noise(ground * 0.7) * 0.6 + noise(ground * 2.3) * 0.4;
 	float clods = noise(ground * 16.0) * 0.6 + noise(ground * 37.0) * 0.4;
-	vec3 dry = material_colors[0] * mix(0.88, 1.1, patches);
-	dry *= mix(mix(1.05, 0.78, firmness), 1.16, loose);
-	vec3 wet = mud_color * mix(0.85, 1.15, patches) * mix(1.0, 1.25, loose);
-	vec3 earth = mix(dry, wet, mud);
-	float rough = mix(0.08, 0.5, loose) * (1.0 - 0.5 * firmness * mud);
-	earth *= mix(1.0, mix(0.75, 1.2, clods), medium * mix(0.25, 0.8, loose));
-	vec2 slope = vec2(noise(ground * 16.0 + vec2(0.15, 0.0)) - noise(ground * 16.0 - vec2(0.15, 0.0)),
-			noise(ground * 16.0 + vec2(0.0, 0.15)) - noise(ground * 16.0 - vec2(0.0, 0.15)));
-	tilt += slope * rough * 3.0 * medium * weights.r;
-	float gloss = mud * firmness * (1.0 - loose);
-	float earth_roughness = mix(0.97, 0.4, smoothstep(0.2, 0.6, gloss));
+	Ground dry = Ground(vec3(0.0), vec2(0.0), 0.95);
+	Ground wet = dry;
+	if (weights.r > 0.0) {
+		if (mud < 1.0) {
+			dry = get_earth(ground, footprint, firmness, loose);
+		}
+		if (mud > 0.0) {
+			wet = get_mud(ground, footprint, moisture, firmness, loose, hollow);
+		}
+	}
+	vec3 earth = mix(dry.color, wet.color, mud);
+	float earth_roughness = mix(dry.roughness, wet.roughness, mud);
 
 	// Grava: piedras en relieve si está suelta; planas y encajadas si no.
 	vec3 gravel = material_colors[1];
 	if (weights.g > 0.0) {
-		vec4 stone = stones(ground / stone_size);
-		float relief = mix(1.0 - 0.75 * firmness, 1.0, loose);
-		float gap = 1.0 - smoothstep(0.02, 0.22, stone.y);
-		vec3 detail = gravel * mix(1.0, mix(0.82, 1.12, stone.x), mix(0.4, 1.0, relief));
-		detail *= 1.0 - gap * mix(0.2, 0.45, relief);
-		gravel = mix(gravel * 0.9, detail, fine);
-		gravel *= mix(0.88, 1.0, relief) * mix(0.9, 1.06, patches);
-		// De lejos, donde ya no se ven las piedras, queda un grano más grueso.
-		gravel *= mix(1.0, mix(0.86, 1.1, clods), mix(0.4, 1.0, relief) * (1.0 - fine));
-		tilt += stone.zw * relief * 0.45 * fine * weights.g;
+		Ground stones = get_gravel(material_colors[1], ground, footprint, firmness, loose);
+		gravel = stones.color;
+		tilt += stones.tilt * weights.g;
 	}
 	gravel *= mix(1.0, 0.6, moisture);
 
 	// Bajo las matas el suelo es verdoso; de lejos, donde ya no se dibujan, las sustituye.
 	float far = smoothstep(16.0, 30.0, length(VERTEX));
 	float turf = grass * mix(0.72, 0.95, far);
+	tilt += mix(dry.tilt * (1.0 - turf), wet.tilt, mud) * weights.r;
 	earth = mix(earth, grass_color * mix(0.8, 1.15, patches) * mix(0.8, 1.1, clods), turf);
 
 	vec3 rock = material_colors[2] * mix(0.8, 1.1, noise(ground * 4.0));

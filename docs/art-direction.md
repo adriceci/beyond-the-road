@@ -31,10 +31,13 @@
 
 | Material | Color | Forma |
 |---|---|---|
-| Tierra seca | Ocre anaranjado | Terrones cuando está suelta |
-| Barro | Marrón oscuro; brilla al compactarse | Sin piedras ni terrones: irregular suelto, liso compactado |
-| Grava | Gris azulado claro | Piedras angulosas pequeñas: en relieve suelta, planas compactada |
+| Tierra seca | Vetas de tres ocres, que rompen la uniformidad también de lejos | Terrones cuando está suelta |
+| Barro | Marrón, más oscuro cuanto más mojado y en las rodadas | Sin piedras ni terrones: irregular suelto, liso compactado |
+| Grava | Gris azulado claro | Piedras angulosas de varios tamaños: en relieve suelta, planas compactada |
+| Agua | Azul oscuro que refleja el cielo; en lo poco hondo se ve el fondo | Lisa, con ondas suaves. Siempre rodeada de barro |
 | Roca | Gris cálido | Bloques grandes |
+
+El aspecto de la tierra, el barro y la grava se eligió entre [nueve opciones](material-options.md).
 
 ## Calendario
 

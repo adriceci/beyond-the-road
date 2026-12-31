@@ -102,6 +102,7 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 			column.add_loose(landslide_material, gravel * area * landslide_material.loose_density, 0.1)
 		data.write_column(i, column)
 		data.bury_grass(i, materials.keys()[0])
+	add_pools(data)
 	return data
 
 
@@ -149,6 +150,8 @@ func is_reserved(point: Vector2, margin: float, paths: Array[PackedVector2Array]
 	for clearing: Vector3 in clearings:
 		if point.distance_to(Vector2(clearing.x, clearing.y)) < clearing.z + margin:
 			return true
+	if is_pool(point):
+		return true
 	if _get_path_distance(point, paths, detour_width + margin) < detour_width * 0.5 + margin:
 		return true
 	var place: Vector2 = _locate(point)
@@ -163,10 +166,10 @@ func is_reserved(point: Vector2, margin: float, paths: Array[PackedVector2Array]
 	return false
 
 
-## Indica si un punto es barro.
+## Indica si un punto es barro, también el que rodea a un charco, o agua.
 func is_muddy(point: Vector2) -> bool:
 	var place: Vector2 = _locate(point)
-	return _get_mud_at(place.x, place.y).x > DAMP_EDGE
+	return _get_mud_at(place.x, place.y).x > DAMP_EDGE or is_pool(point)
 
 
 ## Indica si un punto está cubierto por el derrumbe.

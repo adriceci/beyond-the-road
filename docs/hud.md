@@ -10,7 +10,7 @@ El suelo es el protagonista. El centro de la pantalla queda libre y cada dato ap
 
 ## Conduciendo
 
-- **Ruedas:** el vehículo visto desde arriba. Una palabra resume la rueda que peor está: Firme, Blando, Se hunde o Patina. Los límites están en `scripts/ui/wheel_gauge.gd`.
+- **Ruedas:** el vehículo visto desde arriba. Una palabra resume la rueda que peor está: Firme, Blando, Se hunde o Patina. Si alguna pisa un charco, se antepone «En agua». Los límites están en `scripts/ui/wheel_gauge.gd`.
 - **Velocidad**, en km/h.
 - **Carga del vehículo**, si lleva algo.
 - **Bajar**, solo con el vehículo parado.

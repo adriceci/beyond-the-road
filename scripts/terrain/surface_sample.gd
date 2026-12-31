@@ -20,6 +20,9 @@ var support_kpa: float
 var cover: float = 1.0
 var under_material: MaterialDefinition
 var under_moisture: float
+## Profundidad del agua, en metros. 0 si no hay charco.
+var water_depth: float = 0.0
+var water: WaterDefinition
 
 
 ## Coeficiente de fricción con el neumático, sin unidad. Una superficie muy fina deja

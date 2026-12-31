@@ -16,6 +16,8 @@ static func to_dictionary(data: TerrainChunkData) -> Dictionary:
 		"layer_compaction": data.layer_compaction.duplicate(),
 		"layer_moisture": data.layer_moisture.duplicate(),
 		"grass": data.grass.duplicate(),
+		"water_level": data.water_level.duplicate(),
+		"water_soak": data.water_soak.duplicate(),
 	}
 
 
@@ -30,7 +32,9 @@ static func from_dictionary(source: Dictionary, palette: MaterialPalette,
 			and source.get("layer_mass") is PackedFloat64Array
 			and source.get("layer_compaction") is PackedFloat32Array
 			and source.get("layer_moisture") is PackedFloat32Array
-			and source.get("grass") is PackedByteArray):
+			and source.get("grass") is PackedByteArray
+			and source.get("water_level") is PackedFloat32Array
+			and source.get("water_soak") is PackedFloat32Array):
 		return null
 	var resolution: int = source["resolution"]
 	var spacing: float = source["sample_spacing"]
@@ -44,6 +48,8 @@ static func from_dictionary(source: Dictionary, palette: MaterialPalette,
 	data.layer_mass = source["layer_mass"]
 	data.layer_compaction = source["layer_compaction"]
 	data.layer_moisture = source["layer_moisture"]
+	data.water_level = source["water_level"]
+	data.water_soak = source["water_soak"]
 	var needs_grass: bool = (source["grass"] as PackedByteArray).is_empty()
 	if not needs_grass:
 		data.grass = source["grass"]
@@ -51,6 +57,9 @@ static func from_dictionary(source: Dictionary, palette: MaterialPalette,
 	if data.bedrock.size() != count or data.layer_material.size() != slots \
 			or data.layer_mass.size() != slots or data.layer_compaction.size() != slots \
 			or data.layer_moisture.size() != slots or data.grass.size() != count:
+		return null
+	if data.water_level.size() != data.water_soak.size() \
+			or (data.water_level.size() != 0 and data.water_level.size() != count):
 		return null
 	if not data.rebuild_caches(palette.get_by_id()):
 		return null

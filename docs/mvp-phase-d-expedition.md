@@ -39,7 +39,7 @@ Un valle estrecho entre laderas, con la cabaña abajo y el refugio arriba. Un ca
 | 2. Barro corto | Un charco con un desvío cerca. El desvío es corto pero técnico: piedras a los lados, un tronco fino y baches | Pasar, rodear o reparar |
 | 3. Derrumbe | Grava suelta en el camino. Es la fuente de material | Cruzarlo o despejarlo; cargar grava |
 | 4. Árbol caído | Un tronco cruzado y bosque cerrado a los lados | Cortarlo o abrir paso talando |
-| 5. Barro largo | El peor tramo. El desvío es largo y pesado: una vaguada húmeda, una loma empinada y más piedras | Reparar, rodear, o intentarlo con poca carga |
+| 5. Barro largo | El peor tramo, con charcos a los lados. El desvío es largo y pesado: una vaguada húmeda, una loma empinada y más piedras | Reparar, rodear, o intentarlo con poca carga |
 | 6. Subida final | Cuesta con piedras y tierra blanda | Elegir trazada o allanarla |
 
 - **Piedras pequeñas por todo el camino**, unas 300, menos en el barro y el derrumbe. Hay pocas y menudas a la salida, y más y mayores hacia el refugio. No cierran el paso: sacuden el vehículo y lo frenan, y se hunden al pisarlas. Se apartan a mano, y el pico las convierte en grava.

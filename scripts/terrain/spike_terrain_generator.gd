@@ -9,6 +9,8 @@ const UNTOUCHED_M: float = 0.005
 const DAMP_EDGE: float = 0.25
 ## Distancia al borde de un desvío a la que la hierba vuelve a ser la del campo.
 const DETOUR_EDGE_M: float = 0.2
+## Lo que queda el agua de un charco por debajo de su orilla.
+const POOL_FREEBOARD_M: float = 0.03
 
 @export var material: MaterialDefinition
 ## Desnivel a lo largo del eje Z, en metros por metro.
@@ -54,6 +56,14 @@ const DETOUR_EDGE_M: float = 0.2
 @export_range(0.0, 8.0, 0.1, "suffix:m") var hill_height: float = 3.5
 
 
+@export_group("Charcos")
+## Sin agua no hay charcos.
+@export var water: WaterDefinition
+## Cada charco: X, Z, radio y profundidad en el centro. Siempre se rodean de barro. No
+## deben tocarse entre sí ni estar sobre la grava.
+@export var pools: Array[Vector4] = []
+
+
 ## Cálculos comunes a todos los chunks. Se llama una vez, antes de repartirlos entre hilos.
 func prepare() -> void:
 	pass
@@ -82,7 +92,119 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 		data.write_column(i, column)
 		data.grass[i] = roundi(_get_grass(point, lane, mud, detour_distances[i]) * 255.0)
 		data.bury_grass(i, material.material_id)
+	add_pools(data)
 	return data
+
+
+## Distancia de un punto a la orilla de un charco, en metros. Negativa dentro del agua.
+static func get_shore_distance(point: Vector2, pool: Vector4) -> float:
+	var offset := point - Vector2(pool.x, pool.y)
+	return offset.length() - _get_pool_radius(offset.angle(), pool)
+
+
+## El contorno es irregular.
+static func _get_pool_radius(angle: float, pool: Vector4) -> float:
+	return pool.z * (1.0 + 0.14 * sin(angle * 2.0 + pool.x) + 0.08 * sin(angle * 5.0 + pool.y))
+
+
+## Indica si un punto es agua o el barro que la rodea.
+func is_pool(point: Vector2) -> bool:
+	if water != null:
+		for pool: Vector4 in pools:
+			if get_shore_distance(point, pool) < water.get_reach():
+				return true
+	return false
+
+
+## Pone en un chunk recién generado los charcos que lo tocan.
+func add_pools(data: TerrainChunkData) -> void:
+	if water != null:
+		for pool: Vector4 in pools:
+			if _touches_pool(data, pool):
+				_dig_pool(data, pool)
+
+
+## Pone los charcos en un terreno guardado antes de que existieran. Donde ya se ha echado
+## otro material no hay charco, para no estropear un camino reparado.
+func add_missing_pools(chunks: Array[TerrainChunkData]) -> void:
+	if water == null:
+		return
+	for pool: Vector4 in pools:
+		var touched: Array[TerrainChunkData] = chunks.filter(_touches_pool.bind(pool))
+		if touched.all(_is_plain_ground.bind(pool)):
+			for data: TerrainChunkData in touched:
+				_dig_pool(data, pool)
+
+
+## Muestras locales de un chunk a las que puede llegar un charco.
+func _get_pool_samples(data: TerrainChunkData, pool: Vector4) -> Rect2i:
+	var center := Vector2(pool.x, pool.y) - Vector2(data.chunk_id) * data.get_size()
+	var reach: Vector2 = Vector2.ONE * (pool.z * 1.22 + water.get_reach())
+	var first := Vector2i(data.local_to_grid(center - reach).floor())
+	var last := Vector2i(data.local_to_grid(center + reach).ceil())
+	return Rect2i(first, last - first + Vector2i.ONE).intersection(
+			Rect2i(Vector2i.ZERO, Vector2i.ONE * data.resolution))
+
+
+func _touches_pool(data: TerrainChunkData, pool: Vector4) -> bool:
+	return _get_pool_samples(data, pool).has_area()
+
+
+func _is_plain_ground(data: TerrainChunkData, pool: Vector4) -> bool:
+	var area: Rect2i = _get_pool_samples(data, pool)
+	for z: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			var slot: int = data.get_sample_index(Vector2i(x, z)) * TerrainColumn.MAX_LAYERS
+			for i: int in range(slot, slot + TerrainColumn.MAX_LAYERS):
+				if data.layer_material[i] != 0 and data.layer_material[i] != material.material_id:
+					return false
+	return true
+
+
+## Hunde el suelo, lo moja y pone el agua. La tierra no se quita: baja la roca.
+func _dig_pool(data: TerrainChunkData, pool: Vector4) -> void:
+	# El agua es horizontal, así que manda el punto más bajo de la orilla.
+	var level: float = INF
+	for i: int in 24:
+		var angle: float = i * TAU / 24.0
+		level = minf(level, get_height(Vector2(pool.x, pool.y)
+				+ Vector2.from_angle(angle) * _get_pool_radius(angle, pool)))
+	level -= POOL_FREEBOARD_M
+	data.add_water()
+	var materials: Dictionary[int, MaterialDefinition] = {material.material_id: material}
+	var area: Rect2i = _get_pool_samples(data, pool)
+	for z: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			# La misma cuenta en los dos chunks de un borde: así coinciden del todo.
+			var grid: Vector2i = data.chunk_id * (data.resolution - 1) + Vector2i(x, z)
+			var point: Vector2 = Vector2(grid) * data.sample_spacing - Vector2.ONE * data.get_size() * 0.5
+			var distance: float = get_shore_distance(point, pool)
+			var soak: float = water.get_soak(distance)
+			if soak <= 0.0:
+				continue
+			var i: int = data.get_sample_index(Vector2i(x, z))
+			var share: float = 1.0 - smoothstep(water.mud_ring_m * 0.5, water.get_reach(), distance)
+			var height: float
+			if distance < 0.0:
+				var part: float = 1.0 + distance / _get_pool_radius((point - Vector2(pool.x, pool.y)).angle(), pool)
+				height = level - pool.w * (1.0 - part * part)
+			else:
+				# Un reborde bajo retiene el agua por el lado de la cuesta.
+				height = lerpf(level + POOL_FREEBOARD_M * smoothstep(0.0, TerrainChunkData.SHORE_M, distance),
+						data.heights[i], smoothstep(TerrainChunkData.SHORE_M, water.get_reach(), distance))
+			data.water_level[i] = level
+			data.water_soak[i] = maxf(data.water_soak[i], soak)
+			var column: TerrainColumn = data.read_column(i, materials)
+			for layer: TerrainLayer in column.layers:
+				if not layer.is_loose():
+					layer.compaction = lerpf(layer.compaction, minf(layer.compaction, water.mud_compaction), share)
+			data.bedrock[i] = column.bedrock + height - column.get_height()
+			# Ya redondeada a 32 bits: al cargar sale exactamente la misma altura.
+			column.bedrock = data.bedrock[i]
+			data.soak_column(i, column)
+			data.write_column(i, column)
+			data.grass[i] = roundi(data.grass[i] * (1.0 - share))
+			data.bury_grass(i, material.material_id)
 
 
 ## Pone hierba en un terreno guardado antes de que existiera. Solo donde el suelo sigue

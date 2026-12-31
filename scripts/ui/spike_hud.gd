@@ -129,6 +129,8 @@ func _update_drive(delta: float) -> void:
 	_speed.text = "%.0f" % absf(session.vehicle.get_forward_speed() * 3.6)
 	var worst: WheelGauge.Grip = _gauge.get_worst()
 	_grip.text = WheelGauge.NAMES[worst]
+	if session.vehicle.wheels.any(func(wheel: VehicleWheel) -> bool: return wheel.is_in_water()):
+		_grip.text = "En agua · " + _grip.text
 	# Algo más claro que el de las ruedas, para que se lea sobre el panel.
 	_grip.add_theme_color_override("font_color", WheelGauge.get_color(worst).lightened(0.15))
 

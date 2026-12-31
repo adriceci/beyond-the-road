@@ -67,6 +67,7 @@ func inspect(screen_position: Vector2) -> void:
 		"Altura: %.3f m (colisión %.3f m)" % [surface.height, point.y],
 		"Pendiente: %.1f°" % rad_to_deg(surface.normal.angle_to(Vector3.UP)),
 		"Resistencia: %.0f kPa" % surface.support_kpa,
+		"Agua: %.0f cm" % (surface.water_depth * 100.0),
 		"Material excavado: %.0f kg" % _inventory.get_total_mass(),
 		"Capas:",
 	]) + _describe_layers(Vector2(point.x, point.z)))

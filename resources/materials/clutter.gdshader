@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://resources/materials/ground_patterns.gdshaderinc"
+
 // Piedras y terrones sobre el material suelto. Cada instancia se coloca sola a partir
 // de su número y de los datos del terreno, así que deformar no cuesta nada en la CPU.
 // Dónde hay piedras lo decide TerrainSurfaceTexture en el cuarto canal.
@@ -75,8 +77,8 @@ void vertex() {
 	VERTEX = origin + turn * (VERTEX * proportions) * scale;
 	NORMAL = normalize(turn * (NORMAL / proportions));
 	float moisture = texelFetch(surface_state, nearest, 0).g;
-	tint = gravel ? material_colors[1] * mix(0.7, 1.25, shade) * mix(1.0, 0.6, moisture)
-			: material_colors[0] * mix(0.85, 1.25, shade);
+	tint = gravel ? get_stone_color(material_colors[1], draw(seed), shade) * mix(1.0, 0.6, moisture)
+			: get_clod_color(shade);
 }
 
 void fragment() {

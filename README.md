@@ -90,7 +90,7 @@ En modo de observación:
 
 En cualquier modo, F5 guarda la partida sin detener el juego y F9 la carga. Las partidas anteriores a la fase A se cargan bien, pero conservan su terreno: no tienen derrumbe. Todas reciben hierba, árboles y el tronco cruzado.
 
-La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
+La forma del terreno (pendiente, tramos de barro, desvíos, derrumbe), el bosque, el tronco cruzado los charcos y la cantidad de hierba se cambian en el nodo `Terrain` de cada escena.
 
 ## Versión fijada
 

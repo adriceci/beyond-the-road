@@ -3,8 +3,8 @@ extends RefCounted
 ## Versiones del esquema de guardado. Al cambiar el contenido de una partida hay que
 ## subir CURRENT y añadir aquí el paso desde la versión anterior.
 
-## La 11 añade las piedras pequeñas. Si faltan, se ponen las del principio.
-const CURRENT: int = 11
+## La 11 añade las piedras pequeñas. Si faltan, se ponen las del principio. La 12, los charcos.
+const CURRENT: int = 12
 ## Lo que paga el primer encargo, que en la versión 8 se terminaba sin cobrar.
 const SCOUT_REWARD: int = 150
 
@@ -36,7 +36,24 @@ static func migrate(state: Dictionary, version: int) -> String:
 		return "Los encargos guardados no son válidos"
 	if version < 10 and not _allow_several_contracts(state):
 		return "Los encargos guardados no son válidos"
+	if version < 12 and not _add_water(state):
+		return "El terreno guardado no es válido"
 	return ""
+
+
+## Versión 12: los charcos. Aquí solo se marca que faltan; WorldSnapshot los pone, porque
+## dependen del mundo.
+static func _add_water(state: Dictionary) -> bool:
+	var chunks: Variant = state.get("chunks")
+	if not chunks is Array:
+		return false
+	for chunk: Variant in chunks:
+		if not chunk is Dictionary:
+			return false
+		chunk["water_level"] = PackedFloat32Array()
+		chunk["water_soak"] = PackedFloat32Array()
+	state["needs_water"] = true
+	return true
 
 
 ## Versión 10: varios encargos a la vez, cada uno con su entrega.

@@ -47,6 +47,8 @@ func sample(data: TerrainChunkData, local: Vector2) -> SurfaceSample:
 	result.cover = _bilinear(data.surface_cover, i00, i10, i01, i11, f)
 	result.under_material = _palette.find(data.under_material[nearest])
 	result.under_moisture = data.under_moisture[nearest]
+	result.water = _palette.water
+	result.water_depth = data.get_water_depth(nearest, result.height)
 	return result
 
 

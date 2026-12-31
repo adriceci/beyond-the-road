@@ -89,7 +89,7 @@ func get_available_grip() -> float:
 	var total: float = 0.0
 	for wheel: VehicleWheel in wheels:
 		if wheel.grounded and wheel.surface != null:
-			total += wheel.load_n * wheel.surface.get_friction()
+			total += wheel.load_n * wheel.surface.get_friction() * wheel.get_water_grip(linear_velocity.length())
 	return total
 
 
@@ -190,6 +190,7 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 	if wheel.surface != null:
 		friction = wheel.surface.get_friction()
 		rolling_resistance = get_rolling_resistance(wheel)
+		friction *= wheel.get_water_grip(velocity.length())
 
 	# Ejes del neumático sobre el plano del suelo.
 	var right: Vector3 = wheel.global_basis.x.slide(normal).normalized()
@@ -219,6 +220,19 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 			wheel.spin_speed * wheel_radius - forward_speed)
 	apply_force(normal * wheel.load_n + right * tire.x + wheel.forward * tire.y,
 			wheel.contact_point - global_position)
+	_apply_water_drag(wheel, velocity.slide(normal), delta)
+
+
+## Una rueda dentro de un charco aparta el agua que tiene delante. Frena, pero nunca empuja
+## hacia atrás.
+func _apply_water_drag(wheel: VehicleWheel, velocity: Vector3, delta: float) -> void:
+	var speed: float = velocity.length()
+	if not wheel.is_in_water() or speed < 0.01:
+		return
+	var drag: float = wheel.surface.water.get_drag(
+			minf(wheel.surface.water_depth, wheel_radius * 2.0), tire_width, speed)
+	drag = minf(drag, mass / wheels.size() * speed / delta * TIRE_GAIN)
+	apply_force(-velocity / speed * drag, wheel.contact_point - global_position)
 
 
 ## Masa aparente del vehículo ante una fuerza en el contacto, repartida entre las

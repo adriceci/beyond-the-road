@@ -21,6 +21,7 @@ var _collision_changed: bool = false
 var _mesh_instance: MeshInstance3D
 var _clutter: MultiMeshInstance3D
 var _grass: MultiMeshInstance3D
+var _water: MeshInstance3D
 
 
 ## grid_mesh, clutter y grass son la malla plana, las piedras y la hierba comunes a todos
@@ -30,9 +31,11 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 	_mesh_instance = $Mesh
 	_clutter = $Clutter
 	_grass = $Grass
+	_water = $Water
 	_surface = TerrainSurfaceTexture.new(data.resolution, palette)
 	_collision = TerrainCollisionBuilder.new($Body/Collision as CollisionShape3D, data.resolution, data.sample_spacing)
 	_mesh_instance.mesh = grid_mesh
+	_water.mesh = grid_mesh
 
 	_clutter.multimesh = clutter
 	_grass.multimesh = grass
@@ -43,7 +46,7 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 	for material: MaterialDefinition in palette.materials + [palette.rock]:
 		colors[palette.get_channel(material.material_id)] = material.surface_color
 	for shader_material: ShaderMaterial in [_mesh_instance.material_override,
-			_clutter.material_override, _grass.material_override]:
+			_clutter.material_override, _grass.material_override, _water.material_override]:
 		shader_material.set_shader_parameter("surface_state", _surface.texture)
 		shader_material.set_shader_parameter("grass_map", _grass_map)
 		shader_material.set_shader_parameter("surface_materials", _surface.material_texture)
@@ -51,6 +54,10 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 		shader_material.set_shader_parameter("resolution", data.resolution)
 		shader_material.set_shader_parameter("spacing", data.sample_spacing)
 		shader_material.set_shader_parameter("grid_origin", data.chunk_id * (data.resolution - 1))
+
+	if palette.water != null:
+		(_water.material_override as ShaderMaterial).set_shader_parameter("water_color", palette.water.surface_color)
+	_refresh_water(data)
 
 	# La GPU mueve los vértices, así que la malla no conoce su altura real.
 	var lowest: float = INF
@@ -63,6 +70,12 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 			Vector3(size, highest - lowest + AABB_HEADROOM, size))
 	_clutter.custom_aabb = _mesh_instance.custom_aabb
 	_grass.custom_aabb = _mesh_instance.custom_aabb
+	_water.custom_aabb = _mesh_instance.custom_aabb
+
+
+## Los datos del chunk son otros, por ejemplo al cargar una partida.
+func replace_data(data: TerrainChunkData) -> void:
+	_refresh_water(data)
 
 
 ## Actualiza malla y colisión desde el mismo estado. regions contiene Rect2i en
@@ -106,6 +119,21 @@ func upload() -> void:
 ## Lleva la hierba a la GPU. No toca la malla ni la colisión.
 func refresh_grass(data: TerrainChunkData) -> void:
 	_grass_map.update(_create_grass_image(data))
+
+
+## Lleva a la GPU la altura del agua. Solo cambia al crear o cargar el terreno: que suba o
+## baje la profundidad lo decide el suelo.
+func _refresh_water(data: TerrainChunkData) -> void:
+	_water.visible = not data.water_level.is_empty()
+	if not _water.visible:
+		return
+	var values := PackedFloat32Array()
+	values.resize(data.water_level.size() * 2)
+	for i: int in data.water_level.size():
+		values[i * 2] = data.water_level[i]
+		values[i * 2 + 1] = data.water_soak[i]
+	var image := Image.create_from_data(data.resolution, data.resolution, false, Image.FORMAT_RGF, values.to_byte_array())
+	(_water.material_override as ShaderMaterial).set_shader_parameter("water_map", ImageTexture.create_from_image(image))
 
 
 ## Hierba que se dibuja en una muestra local, de 0 a 1.

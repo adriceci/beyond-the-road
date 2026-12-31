@@ -53,6 +53,8 @@ func test_version_2_terrain_keeps_shape_and_mass() -> void:
 			.decompress(size, FileAccess.COMPRESSION_ZSTD))
 	check(SaveVersionMigrator.split_chunk_layers(saved["chunk"]), "se convierte")
 	saved["chunk"]["grass"] = PackedByteArray()
+	saved["chunk"]["water_level"] = PackedFloat32Array()
+	saved["chunk"]["water_soak"] = PackedFloat32Array()
 	var data: TerrainChunkData = TerrainChunkSerializer.from_dictionary(saved["chunk"], TerrainFixture.PALETTE)
 	check(data != null, "se puede leer")
 	check(data.heights == saved["heights"], "alturas idénticas")

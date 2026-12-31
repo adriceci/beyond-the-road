@@ -8,6 +8,8 @@ extends Resource
 @export var materials: Array[MaterialDefinition] = []
 ## Mercancía en cajas. Se transporta en el vehículo, pero nunca forma parte del suelo.
 @export var goods: Array[MaterialDefinition] = []
+## Agua de los charcos. No es una capa: llena los huecos.
+@export var water: WaterDefinition
 
 
 ## Devuelve null si el identificador no existe. El 0 es la roca.

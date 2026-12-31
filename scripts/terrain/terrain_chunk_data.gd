@@ -9,6 +9,10 @@ extends RefCounted
 
 ## Una superficie más fina que esto deja ver y notar lo que tiene debajo.
 const COVER_M: float = 0.02
+## Lo que puede avanzar el agua más allá de la orilla inicial, por ejemplo por una rodada.
+const SHORE_M: float = 0.2
+## Altura del agua donde no hay ningún charco cerca.
+const NO_WATER: float = -1000.0
 
 var chunk_id: Vector2i
 ## Muestras por eje.
@@ -27,6 +31,10 @@ var layer_moisture: PackedFloat32Array
 ## Cuánta hierba hay, de 0 a 255. No se deduce del suelo: rodar sobre tierra firme no
 ## la deforma, pero sí aplasta la hierba.
 var grass: PackedByteArray
+## Altura del agua y humedad mínima del suelo que rodea a los charcos. Con humedad 1 puede
+## haber agua; con menos, solo barro. Vacías si el chunk no tiene ninguno.
+var water_level: PackedFloat32Array
+var water_soak: PackedFloat32Array
 
 ## Cachés derivadas de los campos anteriores, por muestra.
 ## Altura de la superficie, en metros.
@@ -142,6 +150,29 @@ func write_column(index: int, column: TerrainColumn) -> void:
 		# cargar da exactamente el mismo resultado.
 		layer.compaction = layer_compaction[slot + i]
 	_update_caches(index, column)
+
+
+## Prepara el chunk para tener charcos.
+func add_water() -> void:
+	if water_level.is_empty():
+		water_level.resize(heights.size())
+		water_level.fill(NO_WATER)
+		water_soak.resize(heights.size())
+
+
+## Profundidad del agua en una muestra, en metros, si el suelo está a esa altura.
+func get_water_depth(index: int, height: float) -> float:
+	if water_soak.is_empty() or water_soak[index] < 1.0:
+		return 0.0
+	return maxf(water_level[index] - height, 0.0)
+
+
+## El suelo que rodea a un charco está siempre mojado, también el que se acaba de echar.
+func soak_column(index: int, column: TerrainColumn) -> void:
+	if water_soak.is_empty() or water_soak[index] <= 0.0:
+		return
+	for layer: TerrainLayer in column.layers:
+		layer.moisture = maxf(layer.moisture, water_soak[index])
 
 
 ## La hierba no asoma por encima del material suelto ni crece en otro que no sea el suyo.

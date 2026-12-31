@@ -308,6 +308,7 @@ func get_total_mass(material_id: int = 0) -> float:
 
 func _write_column(data: TerrainChunkData, column: TerrainColumn) -> void:
 	var index: int = _get_index(data, column.grid)
+	data.soak_column(index, column)
 	data.write_column(index, column)
 	if data.bury_grass(index, GRASS_MATERIAL):
 		_dirty_grass[data.chunk_id] = true

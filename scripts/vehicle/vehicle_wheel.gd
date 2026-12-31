@@ -28,3 +28,12 @@ var pressed: Node3D
 var surface: SurfaceSample
 
 @onready var visual: Node3D = $Visual
+
+
+func is_in_water() -> bool:
+	return surface != null and surface.water_depth > 0.0
+
+
+## Parte de la adherencia que deja el agua, de 0 a 1. Fuera de un charco es 1.
+func get_water_grip(speed: float) -> float:
+	return surface.water.get_grip(surface.water_depth, speed) if is_in_water() else 1.0

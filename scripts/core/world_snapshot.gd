@@ -72,6 +72,8 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		ids[data.chunk_id] = true
 	if ids.size() != terrain.chunk_ids.size() or chunks.size() != ids.size():
 		return "Faltan partes del terreno"
+	if state.get("needs_water", false):
+		terrain.generator.add_missing_pools(chunks)
 
 	var inventories: Variant = state.get("inventories")
 	if not inventories is Dictionary:
@@ -104,7 +106,7 @@ static func place_terrain(session: SpikeSession, chunks: Array[TerrainChunkData]
 	session.tools.cancel_use()
 	session.wheel_deformation.clear()
 	for data: TerrainChunkData in chunks:
-		session.terrain.service.add_chunk(data)
+		session.terrain.replace_chunk(data)
 	session.carrier.release()
 	session.tools.hands.release()
 
@@ -134,7 +136,7 @@ static func get_digest(state: Dictionary) -> String:
 	context.start(HashingContext.HASH_SHA256)
 	for chunk: Dictionary in state["chunks"]:
 		for key: String in ["bedrock", "layer_material", "layer_mass", "layer_compaction", "layer_moisture",
-				"grass"]:
+				"grass", "water_level", "water_soak"]:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	context.update(var_to_bytes(state["forest"]))
