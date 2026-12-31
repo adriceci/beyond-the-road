@@ -1,5 +1,6 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
+[ext_resource type="Resource" path="res://resources/contracts/road.tres" id="20_road"]
 [ext_resource type="PackedScene" path="res://scenes/spike/terrain_spike.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/terrain/region_generator.gd" id="2_generator"]
 [ext_resource type="Script" path="res://scripts/terrain/forest_generator.gd" id="3_forest"]
@@ -53,7 +54,7 @@ barriers = Array[PackedVector2Array]([PackedVector2Array(-36, -41.0, -30, -41.6,
 
 [node name="Valley" node_paths=PackedStringArray("places") instance=ExtResource("1_base")]
 save_slot = "valley"
-contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel")])
+contract_list = Array[ExtResource("8_contract")]([ExtResource("9_scout"), ExtResource("10_supplies"), ExtResource("11_gravel"), ExtResource("20_road")])
 places = [NodePath("Cabin"), NodePath("Refuge")]
 
 [node name="Terrain" parent="."]
@@ -62,6 +63,8 @@ generator = SubResource("Generator_1")
 forest_generator = SubResource("Forest_1")
 fallen_trunks = Array[Vector4]([Vector4(4, -132.8, 7.6, 0.36), Vector4(-5, -46.8, 4.4, 0.13), Vector4(27, -164.8, 4.4, 0.13)])
 stone_stretches = Array[Vector4]([Vector4(-4, -34, 22, 0.28), Vector4(-48, -80, 44, 0.38), Vector4(-97, -130, 50, 0.42), Vector4(-138, -170, 50, 0.44), Vector4(-184, -212, 46, 0.45), Vector4(-212, -266, 100, 0.46)])
+fences = Array[Vector3]([Vector3(4, -11, 4.3), Vector3(-17, -26, 4.3), Vector3(-58, -84, -4.3), Vector3(-112, -130, 4.3), Vector3(-208, -224, -4.3), Vector3(-256, -270, 4.3)])
+signs = Array[Vector4]([Vector4(3.6, -23.5, -25, 75), Vector4(7.7, -144.6, 25, -80), Vector4(-4.2, -262, -37, 180)])
 closed_border = true
 chunk_area = Rect2i(-2, -18, 5, 20)
 

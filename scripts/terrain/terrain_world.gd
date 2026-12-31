@@ -44,6 +44,10 @@ const PARALLEL_CHUNKS: int = 8
 ## Piedras pequeñas por el camino de una región. Cada tramo: Z en que empieza, Z en que
 ## acaba, cuántas y tamaño de la mayor respecto a una roca.
 @export var stone_stretches: Array[Vector4] = []
+## Vallas junto al camino: Z inicial, Z final y metros a la derecha de su centro.
+@export var fences: Array[Vector3] = []
+## Señales: X, Z y hacia dónde apunta cada flecha, en grados. 0 es -Z.
+@export var signs: Array[Vector4] = []
 
 var service: TerrainService
 var deformation: DeformationService
@@ -55,6 +59,8 @@ var timber: Timber
 var stones: Stones
 ## Planchas de tracción puestas.
 var planks: Planks
+## Vallas y señales.
+var roadside: Roadside
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -96,6 +102,10 @@ func _ready() -> void:
 	planks.name = "Planks"
 	add_child(planks)
 	planks.setup(self)
+	roadside = Roadside.new()
+	roadside.name = "Roadside"
+	add_child(roadside)
+	roadside.setup(self, fences, signs)
 	refresh()
 
 
@@ -194,11 +204,12 @@ func _prepare_chunk(i: int) -> void:
 	_chunks[id].prepare(service, service.get_chunk_data(id), _dirty_regions[id])
 
 
-## Lo que está apoyado nota que su suelo ha cambiado: troncos, piedras y planchas.
+## Lo que está apoyado nota que su suelo ha cambiado: troncos, piedras, planchas y vallas.
 func _wake_timber() -> void:
 	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
 	var bridged: bool = planks != null and not planks.planks.is_empty()
-	if not (loose or bridged):
+	var fenced: bool = roadside != null and not roadside.pieces.is_empty()
+	if not (loose or bridged or fenced):
 		return
 	for id: Vector2i in _dirty_ids:
 		for region: Rect2i in _dirty_regions[id]:
@@ -209,6 +220,8 @@ func _wake_timber() -> void:
 				stones.settle(area)
 			if bridged:
 				planks.settle(area)
+			if fenced:
+				roadside.settle(area)
 
 
 ## Sustituye los datos de un chunk, por ejemplo por los de una partida. Después hay que

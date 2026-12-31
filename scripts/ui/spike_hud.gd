@@ -18,6 +18,9 @@ static var observing_actions: Array[PackedStringArray] = [
 
 @export var session: SpikeSession
 
+## A esta distancia del tramo por arreglar se ve cuánto falta.
+const WORK_NEAR_M: float = 12.0
+
 var _message_left: float = 0.0
 var _hint_left: float = HINT_SECONDS
 var _rows: Array[LoadRow] = []
@@ -105,6 +108,15 @@ func _update_contract(playing: bool) -> void:
 	var to_board: bool = session.contracts.active.is_empty() or place.is_in_zone(session.vehicle.global_position)
 	var target: Vector3 = place.board.global_position if to_board else place.zone.global_position
 	_objective.text = "%s · %s" % [place.get_short_name(), _format_distance(body.global_position, target)]
+	var work: ContractDefinition = session.get_road_work()
+	if work != null:
+		var spot: Vector3 = session.get_road_place(work)
+		var away: float = body.global_position.distance_to(spot)
+		# Manda lo que esté más cerca: el tramo o el destino.
+		if away < body.global_position.distance_to(target):
+			target = spot
+			_objective.text = "Tramo firme · %d de %d %%" % [roundi(session.get_road_share(work) * 100.0),
+				roundi(work.required_share * 100.0)] if away < WORK_NEAR_M else "Barro · %s" % _format_distance(body.global_position, spot)
 	_mark.point_to(target, get_viewport().get_camera_3d())
 
 

@@ -17,6 +17,8 @@ var _falling: WoodLog
 
 
 func _prepare() -> void:
+	session.terrain.roadside.piece_broken.connect(func(piece: Breakable) -> void:
+		board.play(&"wood_fence", BUS, -5.0, piece.global_position))
 	var timber: Timber = session.terrain.timber
 	if timber == null:
 		return

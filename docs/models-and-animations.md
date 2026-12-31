@@ -105,10 +105,10 @@ El tronco mantiene el grosor y las siete caras de las que parte el corte, así q
 | `log` | 80 | Cualquier trozo cortado. Mide 1 m: `Bark` se estira hasta el largo real y las tapas `EndBase` y `EndTop` se mueven a los extremos |
 | `stump` | 85 | Tocón de 0,3 m. Para otra altura se estira `Bark` y se sube `Top` |
 | `supply_crate` | 168 | Caja de suministros de 25 kg, con el tamaño que ocupa en el vehículo |
-| `signpost` | 192 | Señal vieja. Cada flecha gira por separado. Aún no existe en el juego |
-| `fence`, `fence_broken` | 60 y 72 | Tramo de valla de 2 m con un solo poste; el tramo siguiente pone el otro. Aún no existe en el juego |
+| `signpost` | 192 | Señal vieja. Cada flecha gira por separado |
+| `fence`, `fence_broken` | 60 y 72 | Tramo de valla de 2 m con un solo poste; el tramo siguiente pone el otro |
 
-Las señales y las vallas están previstas para la fase G.
+Las señales y las vallas están en el valle desde la [fase G](mvp-phase-g-closing.md).
 
 ### Rocas y piedras
 
@@ -246,7 +246,6 @@ La altura del salto la pone el juego. La animación solo cambia la postura.
 ## Lo que falta por usar
 
 - Árbol seco, arbusto y terrón: son propuestas, sin sitio decidido.
-- Señales y vallas: previstas para la fase G.
 - Puerta derecha del vehículo: nadie la usa todavía.
 - Las hojas del tablón no se quitan al aceptar un encargo.
 - **Cavar (0,5 s) se ve con prisa.** Alargarlo cambiaría el ritmo del juego, así que es una decisión de diseño.

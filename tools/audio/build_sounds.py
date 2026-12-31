@@ -627,6 +627,20 @@ def wood_knock(rng):
     return modes(rng, [(f, 0.045, 1.6), (f * 2.2, 0.03, 1), (f * 3.7, 0.015, 0.5)], 0.35)
 
 
+@sound(variants=3, text="Una valla o una señal se rompe")
+def wood_fence(rng):
+    out = np.zeros(int(0.9 * RATE))
+    for i in range(4):
+        at = i * rng.uniform(0.04, 0.09)
+        f = rng.uniform(260, 420)
+        add(out, modes(rng, [(f, 0.035, 1.4), (f * 2.3, 0.02, 1), (f * 4.1, 0.01, 0.5)], 0.2), at, 1 - i * 0.18)
+        add(out, grain(rng, 900, 7000, 0.010), at, 1.2 - i * 0.2)
+    for _ in range(12):
+        add(out, grain(rng, 1200, 6000, 0.004), rng.uniform(0.1, 0.6), rng.uniform(0.05, 0.4))
+    add(out, modes(rng, [(150, 0.03, 1)], 0.2), rng.uniform(0.35, 0.5), 0.6)
+    return out
+
+
 @sound(variants=2, text="Agarrar un tronco")
 def wood_grab(rng):
     out = modes(rng, [(210, 0.025, 1)], 0.3)
