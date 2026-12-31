@@ -14,6 +14,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase G del MVP: vallas, señales y arreglo del camino](docs/mvp-phase-g-closing.md)
 - [Informe de cierre del MVP](docs/mvp-report.md)
 - [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
+- [Lo que falta del GDD](docs/gdd-pendientes.md) y [propuestas para continuar](docs/propuestas.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
 - [Audio](docs/audio.md) y [créditos de los sonidos](docs/audio-credits.md)
