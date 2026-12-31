@@ -68,7 +68,13 @@ func test_f04_field_repair() -> void:
 	await _wait(5)
 	var faults: Label = _session.hud.get_node("%Faults")
 	check(faults.is_visible_in_tree() and faults.text == "Rueda pinchada", "al volante se ve: %s" % faults.text)
+	var view: ConditionView = _session.hud.get_node("%Condition")
+	check(view.is_visible_in_tree() and view.get_values(VehicleCondition.Part.TIRES)[0] == 0.0, "y en las barras")
+	check(ConditionView.get_color(VehicleCondition.Part.TIRES, 0.0) == HudStyle.DANGER
+			and ConditionView.get_color(VehicleCondition.Part.ENGINE, 0.5) == HudStyle.WARNING
+			and ConditionView.get_color(VehicleCondition.Part.ENGINE, 1.0) == HudStyle.LIGHT, "con su color")
 	await _tap("interact")
+	check(view.is_visible_in_tree(), "a pie junto al vehículo también")
 	check(_texts().has("Reparar: rueda pinchada"), "%s" % _texts())
 	await _hold("repair", 60)
 	check(_session.vehicle.condition.is_flat(0) and _session.repairs.kits[0] == 1, "si se suelta, no se repara")

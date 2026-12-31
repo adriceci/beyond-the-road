@@ -1,16 +1,18 @@
 class_name Garage
 extends CanvasLayer
-## Taller de la cabaña: se compran herramientas y se elige en qué hueco de la barra va cada
-## una. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
+## Taller de la cabaña: se compran y se venden herramientas, repuestos y material, y se elige
+## en qué hueco de la barra va cada herramienta. Detiene el juego mientras está abierto. Pide los cambios a la sesión.
 
-const ROW_SIZE := Vector2(430.0, 39.0)
+const ROW_SIZE := Vector2(430.0, 35.0)
 const SLOT_PX: float = 58.0
 
-## Herramienta que se está viendo, o null si es el vehículo o un repuesto.
+## Herramienta que se está viendo, o null si es otra cosa.
 var opened: ToolDefinition
 
 ## El repuesto que se está viendo, o -1.
 var _kit: int = -1
+## Se está viendo la venta de material.
+var _selling: bool = false
 
 var _session: SpikeSession
 
@@ -54,6 +56,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func show_tool(tool: ToolDefinition) -> void:
 	opened = tool
 	_kit = -1
+	_selling = false
 	_refresh()
 
 
@@ -64,6 +67,14 @@ func show_vehicle() -> void:
 func show_kit(kit: int) -> void:
 	opened = null
 	_kit = kit
+	_selling = false
+	_refresh()
+
+
+func show_market() -> void:
+	opened = null
+	_kit = -1
+	_selling = true
 	_refresh()
 
 
@@ -80,19 +91,25 @@ func _refresh() -> void:
 		if tool == opened:
 			chosen = line
 	var row: Button = _add_row("vehicle", "Vehículo", _describe_vehicle(), show_vehicle)
-	if opened == null and _kit < 0:
+	if opened == null and _kit < 0 and not _selling:
 		chosen = row
 	for kit: int in Repairs.Kit.values():
 		row = _add_row("kit_%d" % kit, Repairs.NAMES[kit], "Llevas %d · %d €" % [
 			_session.repairs.kits[kit], Repairs.PRICES[kit]], show_kit.bind(kit))
 		if kit == _kit:
 			chosen = row
+	var total: int = _session.market.get_total()
+	row = _add_row("market", "Vender material", "%d €" % total if total > 0 else "Nada que vender", show_market)
+	if _selling:
+		chosen = row
 	HudStyle.clear(_detail)
-	_notice.text = "Compra herramientas y repuestos, elige los huecos de la barra o repara el vehículo."
+	_notice.text = "Compra y vende herramientas, repuestos y material, elige los huecos de la barra o repara el vehículo."
 	if opened != null:
 		_show_tool_detail()
 	elif _kit >= 0:
 		_show_kit_detail()
+	elif _selling:
+		_show_market_detail()
 	else:
 		_show_vehicle_detail()
 	if chosen != null:
@@ -163,6 +180,27 @@ func _show_kit_detail() -> void:
 	elif _session.repairs.kits[_kit] < Repairs.MAX_KITS:
 		_detail.add_child(Paper.make_button("Comprar por %d €" % Repairs.PRICES[_kit],
 				_act.bind(_session.buy_kit.bind(_kit))))
+	if _session.repairs.kits[_kit] > 0:
+		_detail.add_child(Paper.make_button("Vender uno por %d €" % Market.get_resale(Repairs.PRICES[_kit]),
+				_act.bind(_session.market.sell_kit.bind(_kit))))
+
+
+func _show_market_detail() -> void:
+	var market: Market = _session.market
+	_add_heading("Vender material", "Se compra lo que llevas encima y, con el vehículo en la zona marcada, su carga. "
+			+ "También los troncos cortados que dejes en esa zona. Las cajas de los encargos no se venden.")
+	for id: int in market.get_materials():
+		_add_sale("%s: %.0f kg" % [_session.terrain.palette.find(id).display_name, market.get_stock(id)],
+				Market.EURO_PER_100_KG[id], market.get_material_price(id), market.sell_material.bind(id))
+	var count: int = market.get_logs().size()
+	_add_sale("Madera: %.0f kg en %d tronco%s" % [market.get_wood_mass(), count, "" if count == 1 else "s"],
+			Market.WOOD_EURO_PER_100_KG, market.get_wood_price(), market.sell_wood)
+
+
+func _add_sale(title: String, rate: float, price: int, sell: Callable) -> void:
+	_detail.add_child(Paper.make_label("%s · a %.0f € los 100 kg" % [title, rate], &"Strong"))
+	if price > 0:
+		_detail.add_child(Paper.make_button("Vender por %d €" % price, _act.bind(sell)))
 
 
 func _show_tool_detail() -> void:
@@ -184,6 +222,14 @@ func _show_tool_detail() -> void:
 	_detail.add_child(line)
 	if box.slots.has(opened) and box.slots.count(null) < Toolbox.SLOT_COUNT - 1:
 		_detail.add_child(Paper.make_button("Quitar de la barra", _act.bind(box.unassign.bind(opened))))
+	if opened.price <= 0:
+		return
+	var problem: String = _session.market.get_tool_problem(opened)
+	if problem.is_empty():
+		_detail.add_child(Paper.make_button("Vender por %d €" % Market.get_resale(opened.price),
+				_act.bind(_session.market.sell_tool.bind(opened))))
+	else:
+		_detail.add_child(Paper.make_label(problem, &"", 0.85))
 
 
 func _make_slot(index: int, tool: ToolDefinition) -> Button:

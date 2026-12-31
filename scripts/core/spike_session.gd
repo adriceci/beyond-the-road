@@ -50,6 +50,8 @@ const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn
 var mode: Mode = Mode.DRIVING
 var pack: MaterialInventory
 var cargo: MaterialInventory
+## Lo que el taller compra.
+var market := Market.new(self)
 ## Lo entregado en los encargos. Así ningún kilo desaparece de las cuentas.
 var delivered: MaterialInventory
 ## Palada que se lleva en las manos.

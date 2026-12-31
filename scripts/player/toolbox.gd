@@ -42,6 +42,24 @@ func add(tool: ToolDefinition) -> bool:
 	return true
 
 
+## La quita del todo. Si la barra se queda vacía, pone otra de las que quedan. La última que
+## se tiene no se puede quitar.
+func remove(tool: ToolDefinition) -> bool:
+	if not owns(tool) or _owned.size() <= 1:
+		return false
+	_owned.erase(tool.tool_id)
+	var index: int = slots.find(tool)
+	if index >= 0:
+		slots[index] = null
+	if slots.count(null) == SLOT_COUNT:
+		for other: ToolDefinition in catalog:
+			if owns(other):
+				slots[0] = other
+				break
+	changed.emit()
+	return true
+
+
 ## Todas las del catálogo, por ejemplo en las pruebas.
 func add_all() -> void:
 	for tool: ToolDefinition in catalog:
