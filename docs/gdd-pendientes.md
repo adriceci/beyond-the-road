@@ -4,12 +4,13 @@
 
 ## Resumen
 
-Todos los puntos de la lista están desarrollados en `nightwork`, menos cuatro que **solo puedes cerrar tú**, porque hay que jugar, escuchar o medir en otro equipo:
+Todos los puntos de la lista están desarrollados en `nightwork`, menos tres que **solo puedes cerrar tú**, porque hay que jugar, escuchar o medir en otro equipo:
 
 1. **Cuánto dura una expedición.** El GDD pide de 15 a 20 minutos y sigue sin cronometrarse jugando.
 2. **Rendimiento en un PC de gama media.** Hay tres calidades y margen en este equipo, pero no se ha probado en uno modesto.
 3. **Un mando real.** Funciona con pulsaciones simuladas.
-4. **El ejecutable para Windows.** La exportación está configurada, pero hacen falta las plantillas oficiales de Godot (una descarga), y no se ha generado ningún `.exe`.
+
+El ejecutable para Windows ya se genera; los pasos están en el [README](../README.md#generar-el-ejecutable).
 
 Tampoco se han escuchado los sonidos nuevos: están generados por cálculo, como los demás.
 
@@ -85,7 +86,7 @@ Tampoco se han escuchado los sonidos nuevos: están generados por cálculo, como
 | Opciones de imagen | Hecho: ventana, sincronización, escala y tres calidades |
 | Varias partidas guardadas | Hecho |
 | Ayuda para la primera partida | Hecho: consejos que salen cuando hacen falta |
-| Versión para instalar o compartir | Exportación de Windows configurada. **Falta generarla** |
+| Versión para instalar o compartir | Ejecutable de Windows generado y probado en este equipo. Va sin firmar, así que Windows avisa al abrirlo en otro |
 
 ## Cuestiones abiertas del propio GDD (apartado 0.3)
 

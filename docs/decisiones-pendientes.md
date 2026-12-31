@@ -37,4 +37,4 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 31 | Los vehículos grandes comparten cabina con el compacto. ¿Vale? | Sí: así sirven todas las animaciones. Al subir a los más altos, el personaje da un pequeño salto. Cabinas propias serían trabajo de modelado aparte | `nightwork` |
 | 32 | ¿Quedarse sin combustible debe dejarte parado? | Sí, con aviso antes y el rescate de siempre. Es lo contrario de lo decidido en la 13, porque el documento de pendientes lo pedía | `nightwork` |
 | 33 | ¿Un día dura unos 33 minutos? | Sí: 26 de día y 7 de noche | `nightwork` |
-| 34 | ¿Descargo las plantillas de exportación de Godot para generar el `.exe`? | Necesito tu permiso: es una descarga de unos cientos de megas de la página oficial | `nightwork` |
+| 34 | ¿Descargo las plantillas de exportación de Godot para generar el `.exe`? | Sí, el 31-12-2026. El paquete completo pesa 1.351 MB; se bajaron solo las de Windows de 64 bits | `nightwork` |

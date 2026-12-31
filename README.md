@@ -160,6 +160,18 @@ godot --headless --fixed-fps 60 --path . --script res://tools/probes/road_repair
 godot --disable-vsync --path . --script res://tools/probes/performance_report.gd
 ```
 
+## Generar el ejecutable
+
+Hacen falta las plantillas de exportación de Godot 4.8 (en Godot, **Editor > Administrar plantillas de exportación**). En este equipo ya están las de Windows de 64 bits.
+
+```powershell
+godot --headless --path . --export-release "Windows" build/BeyondTheRoad.exe
+```
+
+Sale un solo archivo de unos 112 MB que funciona sin instalar Godot. La carpeta `build/` no se guarda en git. Usa las mismas partidas que el juego abierto desde Godot.
+
+No actives `editor/export/convert_text_resources_to_binary` en el proyecto: con esa conversión se perdían datos de las escenas y el valle salía vacío. Lo vigila `test_project_baseline`.
+
 ## Carpetas
 
 | Carpeta | Contenido |
