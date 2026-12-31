@@ -4,7 +4,7 @@ Lo último que faltaba del contenido previsto en el [GDD](GDD.md). El sonido, la
 
 ## Vallas y señales
 
-Hay unos cuarenta tramos de valla junto al camino y tres señales: una antes de cada desvío y otra cerca del refugio.
+Hay cuarenta y un tramos de valla junto al camino y tres señales: una antes de cada desvío y otra cerca del refugio.
 
 - **Se rompen al chocar** a más de 1,6 m/s (unos 6 km/h). Más despacio, aguantan.
 - **Casi no frenan**: un vehículo vacío pierde unos 0,4 m/s, y no se avería.

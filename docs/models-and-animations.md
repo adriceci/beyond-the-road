@@ -105,7 +105,7 @@ El tronco mantiene el grosor y las siete caras de las que parte el corte, así q
 | `log` | 80 | Cualquier trozo cortado. Mide 1 m: `Bark` se estira hasta el largo real y las tapas `EndBase` y `EndTop` se mueven a los extremos |
 | `stump` | 85 | Tocón de 0,3 m. Para otra altura se estira `Bark` y se sube `Top` |
 | `supply_crate` | 168 | Caja de suministros de 25 kg, con el tamaño que ocupa en el vehículo |
-| `signpost` | 192 | Señal vieja. Cada flecha gira por separado y apunta hacia -X |
+| `signpost` | 192 | Señal vieja. Cada flecha gira por separado |
 | `fence`, `fence_broken` | 60 y 72 | Tramo de valla de 2 m con un solo poste; el tramo siguiente pone el otro |
 
 Las señales y las vallas están en el valle desde la [fase G](mvp-phase-g-closing.md).

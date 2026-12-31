@@ -11,6 +11,8 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase D del MVP: primera expedición](docs/mvp-phase-d-expedition.md) y su [informe](docs/phase-d-report.md)
 - [Fase E del MVP: taller y recuperación](docs/mvp-phase-e-garage.md)
 - [Fase F del MVP: averías y reparación](docs/mvp-phase-f-repair.md)
+- [Fase G del MVP: vallas, señales y arreglo del camino](docs/mvp-phase-g-closing.md)
+- [Informe de cierre del MVP](docs/mvp-report.md)
 - [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
@@ -33,7 +35,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
-Los encargos se aceptan a pie, en el tablón de la cabaña: cada hoja clavada es uno, y se pueden llevar varios a la vez. Con Tab se ven los aceptados y su progreso. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
+Los encargos se aceptan a pie, en el tablón de la cabaña: cada hoja clavada es uno, y se pueden llevar varios a la vez. Con Tab se ven los aceptados y su progreso. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. El de arreglar el barro se mide en el propio suelo: tiene que aguantar un vehículo. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
 
 Con lo que se gana se compran herramientas en el banco de trabajo que hay junto a la cabaña. En el valle se empieza con la pala, la motosierra y las manos; en la zona de pruebas están todas desde el principio.
 

@@ -17,6 +17,9 @@ const COST_NS: float = 450.0
 ## Se nota lo que llega un poco antes de que toque, para romperla sin choque.
 const NOTICE_M: float = 0.35
 const FALL_SECONDS: float = 0.45
+## Giro que cada flecha de la señal tiene en el modelo.
+const UPPER_TURN: float = deg_to_rad(14.0)
+const LOWER_TURN: float = deg_to_rad(196.0)
 ## Una señal caída queda casi tumbada.
 const FALLEN_ANGLE: float = 1.42
 const FENCE: PackedScene = preload("res://resources/models/fence.glb")
@@ -68,10 +71,17 @@ static func create(what: Kind, at: Vector2, turn: float) -> Breakable:
 
 ## Las flechas de una señal, cada una hacia su destino. Son giros respecto al mundo.
 func point_arrows(upper: float, lower: float) -> void:
-	for pair: Array in [["ArrowUpper", upper], ["ArrowLower", lower]]:
-		var arrow: Node3D = _model.find_child(pair[0], true, false)
-		# En el modelo la flecha apunta hacia -X.
-		arrow.rotation = Vector3(0.0, pair[1] - yaw - PI * 0.5, 0.0)
+	_point_arrow("ArrowUpper", UPPER_TURN, upper)
+	_point_arrow("ArrowLower", LOWER_TURN, lower)
+
+
+## model_turn es hacia dónde apunta en el modelo, contando desde +X.
+func _point_arrow(part: String, model_turn: float, angle: float) -> void:
+	var arrow: Node3D = _model.find_child(part, true, false)
+	arrow.basis = Basis(Vector3.UP, angle - yaw + PI * 0.5 - model_turn)
+	# Solo tiene pintada la cara izquierda. Se vuelca si no la ve quien viene de la cabaña.
+	if sin(angle) < 0.0:
+		arrow.basis = arrow.basis * Basis(Vector3.RIGHT.rotated(Vector3.UP, model_turn), PI)
 
 
 ## Apoya la pieza. left y right son las alturas del suelo en sus extremos.
