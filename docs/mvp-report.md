@@ -47,6 +47,10 @@ La diferencia por fotograma es ruido de la medida. Sigue muy cerca del límite y
 
 Las decisiones que he tomado por ti están en [decisiones-pendientes.md](decisiones-pendientes.md).
 
+## Después de la primera prueba
+
+Los cambios pedidos al jugarlo están en [playtest-1.md](playtest-1.md).
+
 ## Ramas
 
-Todo está en `nightwork`. Cada fase conserva su rama como copia: `nightwork-fase-d6`, `nightwork-fase-e`, `nightwork-fase-f`, `nightwork-fase-g-sonido` y `nightwork-fase-g-vallas`. `master` no se ha tocado.
+Todo está en `nightwork`. Cada fase conserva su rama como copia: `nightwork-fase-d6`, `nightwork-fase-e`, `nightwork-fase-f`, `nightwork-fase-g-sonido`, `nightwork-fase-g-vallas` y `nightwork-fase-h`. `master` no se ha tocado.

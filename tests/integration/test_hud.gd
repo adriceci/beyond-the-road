@@ -168,6 +168,7 @@ func _wait(ticks: int) -> void:
 
 
 func _tap(action: String, settle: bool = true) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	for pressed: bool in [true, false]:
 		var event := InputEventAction.new()
 		event.action = action
@@ -176,3 +177,4 @@ func _tap(action: String, settle: bool = true) -> void:
 		await tree.process_frame
 	if settle:
 		await _wait(2)
+	await TerrainFixture.wait_free(tree, _session)

@@ -194,7 +194,9 @@ func _finish() -> void:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	await _hold(action, 3)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 func _hold(action: String, ticks: int) -> void:

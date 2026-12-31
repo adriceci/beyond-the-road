@@ -508,12 +508,14 @@ func _get_buttons() -> Array[Button]:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	for pressed: bool in [true, false]:
 		var event := InputEventAction.new()
 		event.action = action
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await _wait(2)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 func _wait(ticks: int) -> void:

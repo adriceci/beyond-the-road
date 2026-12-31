@@ -20,7 +20,14 @@ var center: Vector2
 
 var _terrain: TerrainWorld
 ## Una fila por cada paso del camino, de izquierda a derecha.
-var _rows: Array[PackedVector2Array] = []
+var rows: Array[PackedVector2Array] = []
+## Lo medido la última vez en cada fila: si pasan las dos ruedas, y la altura del suelo o del
+## agua en cada punto.
+var passable: Array[bool] = []
+var heights: Array[PackedFloat32Array] = []
+## Cambia cada vez que se mide.
+var version: int = 0
+
 var _share: float = 0.0
 var _measured: int = -1
 var _measured_tick: int = -WAIT_TICKS
@@ -37,7 +44,7 @@ func _init(terrain: TerrainWorld, stretch: Vector2) -> void:
 		var row := PackedVector2Array()
 		for i: int in range(-SIDES, SIDES + 1):
 			row.append(generator.get_road_point(z) - ahead.orthogonal() * i * SIDE_STEP_M)
-		_rows.append(row)
+		rows.append(row)
 		z -= STEP_M
 
 
@@ -48,21 +55,27 @@ func get_share() -> float:
 	if _measured != _terrain.refresh_count and tick - _measured_tick >= WAIT_TICKS:
 		_measured_tick = tick
 		_measured = _terrain.refresh_count
-		var good: int = 0
-		for row: PackedVector2Array in _rows:
-			good += 1 if _is_passable(row) else 0
-		_share = float(good) / _rows.size()
+		version += 1
+		passable.clear()
+		heights.clear()
+		for row: PackedVector2Array in rows:
+			_measure(row)
+		_share = float(passable.count(true)) / rows.size()
 	return _share
 
 
-func _is_passable(row: PackedVector2Array) -> bool:
+func _measure(row: PackedVector2Array) -> void:
 	var firm: Array[bool] = []
+	var levels := PackedFloat32Array()
 	for point: Vector2 in row:
-		firm.append(is_firm(_terrain.service.get_surface_sample(Vector3(point.x, 0.0, point.y))))
+		var surface: SurfaceSample = _terrain.service.get_surface_sample(Vector3(point.x, 0.0, point.y))
+		firm.append(is_firm(surface))
+		levels.append(surface.height + surface.water_depth if surface != null else 0.0)
+	heights.append(levels)
+	var passes: bool = false
 	for i: int in firm.size() - TRACK_POINTS:
-		if firm[i] and firm[i + TRACK_POINTS]:
-			return true
-	return false
+		passes = passes or (firm[i] and firm[i + TRACK_POINTS])
+	passable.append(passes)
 
 
 static func is_firm(surface: SurfaceSample) -> bool:

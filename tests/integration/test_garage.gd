@@ -204,6 +204,7 @@ func _finish() -> void:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	var event := InputEventAction.new()
 	event.action = action
 	event.pressed = true
@@ -213,6 +214,7 @@ func _tap(action: String) -> void:
 	event.action = action
 	Input.parse_input_event(event)
 	await _wait(3)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 func _wait(ticks: int) -> void:

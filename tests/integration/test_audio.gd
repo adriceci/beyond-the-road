@@ -244,10 +244,12 @@ func _finish() -> void:
 
 
 func _tap(action: String) -> void:
+	await TerrainFixture.wait_free(tree, _session)
 	_press(action, true)
 	await _wait(3)
 	_press(action, false)
 	await _wait(3)
+	await TerrainFixture.wait_free(tree, _session)
 
 
 func _press(action: String, pressed: bool) -> void:

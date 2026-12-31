@@ -9,8 +9,6 @@ signal exited
 ## Eje del volante, hacia quien conduce, y lo que gira a cada lado.
 const STEERING_AXIS := Vector3(0.0, 0.6, 0.8)
 const STEERING_TURN: float = PI * 0.5
-## A esta velocidad ya no se espera a que termine de sentarse.
-const MOVING_SPEED: float = 0.6
 
 @export var vehicle: TestVehicleController
 @export var driver: DriverAnimator
@@ -38,9 +36,7 @@ func _process(delta: float) -> void:
 			_steering_wheel.basis = Basis(STEERING_AXIS, -driver.steering * STEERING_TURN)
 		return
 	_climb_left -= delta
-	var hurried: bool = climbing == &"vehicle_enter" \
-			and (not is_zero_approx(vehicle.throttle) or vehicle.linear_velocity.length() > MOVING_SPEED)
-	if _climb_left <= 0.0 or hurried:
+	if _climb_left <= 0.0:
 		finish()
 
 
