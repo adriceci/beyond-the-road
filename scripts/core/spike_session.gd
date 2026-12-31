@@ -30,6 +30,10 @@ const SOLID_MASK: int = 27
 ## Distancia a la que la cámara de cada modo tiene lo que se mira.
 const DRIVING_VIEW_M: float = 6.0
 const WALKING_VIEW_M: float = 2.8
+## Lo que cobra la grúa por llevar el vehículo a la cabaña. Nunca más de lo que se tiene.
+const RESCUE_COST: int = 80
+## Por encima de esta velocidad el cable enganchado corre libre.
+const CABLE_HOLD_SPEED: float = 2.0
 const LOADING_SCREEN: PackedScene = preload("res://scenes/ui/loading_screen.tscn")
 
 ## Partida guardada de esta escena. Cada mundo tiene la suya.
@@ -70,6 +74,8 @@ var _opening: bool = false
 @onready var hud: SpikeHud = $Hud
 @onready var menu: PauseMenu = $PauseMenu
 @onready var board: ContractBoard = $ContractBoard
+@onready var garage: Garage = $Garage
+@onready var winch: Winch = $Winch
 @onready var portfolio: Portfolio = $Portfolio
 @onready var _cargo_view: CargoView = $TestVehicle/Cargo
 @onready var _follow_camera: FollowCamera = $FollowCamera
@@ -96,16 +102,20 @@ func _ready() -> void:
 	shovel.changed.connect(_update_shovel)
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
+	tools.winch = winch
+	winch.message_changed.connect(hud.show_message)
+	tools.toolbox.changed.connect(_show_winch)
+	_show_winch()
 	carrier.message_changed.connect(hud.show_message)
 	($LogPusher as LogPusher).message_changed.connect(hud.show_message)
-	for screen: CanvasLayer in [menu, board, portfolio]:
+	for screen: CanvasLayer in [menu, board, portfolio, garage]:
 		screen.visibility_changed.connect(func() -> void:
-			hud.visible = not (menu.visible or board.visible or portfolio.visible))
+			hud.visible = not (menu.visible or board.visible or portfolio.visible or garage.visible))
 	for screen: CanvasLayer in [board, portfolio]:
 		screen.visibility_changed.connect(_update_reading)
 	menu.save_requested.connect(save_in_background.bind(save_slot))
 	menu.load_requested.connect(open_game.bind(save_slot))
-	menu.reset_requested.connect(respawn_vehicle)
+	menu.reset_requested.connect(rescue_vehicle)
 	menu.quit_requested.connect(quit_game)
 	contracts.contracts = contract_list
 	for place: Place in places:
@@ -138,14 +148,16 @@ func _exit_tree() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	winch.reeling = winch.is_attached() and mode != Mode.OBSERVING and Input.is_action_pressed("winch")
 	match mode:
 		Mode.DRIVING:
 			vehicle.throttle = Input.get_axis("move_back", "move_forward")
 			vehicle.steering = Input.get_axis("move_left", "move_right")
-			vehicle.brake = Input.get_action_strength("brake")
+			vehicle.brake = 1.0 if _is_held_by_cable() else Input.get_action_strength("brake")
 		Mode.WALKING:
 			player.move_input = Input.get_vector(
 					"move_left", "move_right", "move_forward", "move_back")
+			vehicle.brake = 0.0 if vehicle.towed else 1.0
 			player.running = Input.is_action_pressed("run")
 			_update_tool_button()
 			if player.move_input != Vector2.ZERO or player.velocity.y > 0.5 or tools.is_using() or carrier.is_holding():
@@ -157,12 +169,20 @@ func _physics_process(_delta: float) -> void:
 		respawn_vehicle()
 
 
+## Al dejar de recoger, el cable sujeta el vehículo donde está hasta que se acelera.
+func _is_held_by_cable() -> bool:
+	return winch.is_attached() and not winch.reeling and is_zero_approx(vehicle.throttle) \
+			and vehicle.linear_velocity.length() < CABLE_HOLD_SPEED
+
+
 ## Quien está a pie abre el portafolios o mira el tablón, que detienen el juego.
 func _update_reading() -> void:
 	var place: Place = get_near_board() if board.visible else null
 	if place != null:
 		player.turn_toward(place.board.global_position)
-	player.animator.read(&"board_read" if board.visible else &"portfolio_read" if portfolio.visible else &"")
+	elif garage.visible and get_near_bench() != null:
+		player.turn_toward(get_near_bench().bench.global_position)
+	player.animator.read(&"board_read" if board.visible or garage.visible else &"portfolio_read" if portfolio.visible else &"")
 
 
 ## La herramienta trabaja mientras se mantiene su botón. Al soltarlo se para donde esté.
@@ -187,9 +207,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_observer"):
 		set_mode(_previous_mode if mode == Mode.OBSERVING else Mode.OBSERVING)
 	elif event.is_action_pressed("reset_vehicle"):
-		respawn_vehicle()
+		_open_menu()
+		menu.ask_rescue()
 	elif event.is_action_pressed("pause_menu"):
-		menu.open(is_saving() or saves.has_save(save_slot))
+		_open_menu()
+	elif event.is_action_pressed("drag_log") and mode != Mode.OBSERVING and winch.release():
+		pass
 	elif event.is_action_pressed("quick_save"):
 		save_in_background(save_slot)
 	elif event.is_action_pressed("quick_load"):
@@ -201,6 +224,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var place: Place = get_near_board()
 			if place != null:
 				board.open(place, self)
+			elif get_near_bench() != null:
+				garage.open(self)
 			else:
 				enter_vehicle()
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
@@ -317,6 +342,28 @@ func get_near_board() -> Place:
 				< _flatten(feet).distance_to(_flatten(vehicle.global_position))):
 			return place
 	return null
+
+
+## Sitio cuyo banco de trabajo está al alcance, o null. Manda lo que esté más cerca.
+func get_near_bench() -> Place:
+	var feet: Vector3 = player.global_position
+	for place: Place in places:
+		var distance: float = place.get_bench_distance(feet)
+		if distance <= Place.BOARD_REACH_M and distance < place.get_board_distance(feet) and (not is_near_vehicle()
+				or distance < _flatten(feet).distance_to(_flatten(vehicle.global_position))):
+			return place
+	return null
+
+
+## Compra una herramienta del taller y la pone en el primer hueco libre.
+func buy_tool(tool: ToolDefinition) -> bool:
+	if get_near_bench() == null or tools.toolbox.owns(tool) or not contracts.spend(tool.price):
+		return false
+	return tools.toolbox.add(tool)
+
+
+func _show_winch() -> void:
+	winch.set_installed(tools.toolbox.find_owned(ToolDefinition.Action.WINCH) != null)
 
 
 ## Adónde hay que ir ahora: al destino más cercano de los encargos en curso o, si no hay
@@ -684,7 +731,30 @@ func quit_game(save_first: bool) -> void:
 	get_tree().quit()
 
 
+func _open_menu() -> void:
+	menu.rescue_cost = -1 if contract_list.is_empty() else mini(RESCUE_COST, contracts.money)
+	menu.open(is_saving() or saves.has_save(save_slot))
+
+
+## Devuelve el vehículo a la cabaña, y con él a quien vaya a pie. En la zona de pruebas es
+## gratis y el personaje se queda donde esté.
+func rescue_vehicle() -> void:
+	respawn_vehicle()
+	if contract_list.is_empty():
+		return
+	contracts.spend(mini(RESCUE_COST, contracts.money))
+	hud.show_message("La grúa ha dejado el vehículo en la cabaña")
+	if is_on_foot():
+		# Hasta el paso siguiente la física no sabe que el vehículo se ha movido.
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var point: Vector3 = _find_exit_point()
+		if point.is_finite():
+			player.place(point, vehicle.global_rotation.y)
+
+
 func respawn_vehicle() -> void:
+	winch.release()
 	var spawn: Vector3 = vehicle_spawn.global_position
 	spawn.y = terrain.service.get_surface_sample(spawn).height
 	vehicle.reset_to(spawn, vehicle_spawn.global_rotation.y)

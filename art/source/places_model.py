@@ -304,4 +304,39 @@ def portfolio():
     return root
 
 
-BUILDERS = {"portfolio": portfolio, "cabin": cabin, "refuge": refuge, "notice_board": notice_board, "notice_board_refuge": notice_board_refuge}
+def workbench():
+    """Banco de trabajo al aire libre: mesa, panel con herramientas, tornillo y una rueda de repuesto."""
+    root = empty("Workbench")
+    kit = MeshKit()
+    for x in (-0.82, 0.82):
+        for y in (-0.28, 0.28):
+            kit.box((x, y, 0.36), (0.10, 0.10, 0.92), "Beam", bevel=0.01)
+        kit.box((x, 0, 0.22), (0.07, 0.56, 0.08), "Beam")
+        kit.box((x, -0.33, 1.05), (0.09, 0.06, 2.10), "Beam", bevel=0.01)
+    for i in range(4):
+        kit.box((0, -0.27 + i * 0.18, 0.86), (1.90, 0.17, 0.06), "Panel" if i % 2 else "LogB")
+    kit.box((0, 0, 0.24), (1.64, 0.50, 0.04), "Panel")
+    for i in range(4):
+        kit.box((0, -0.30, 1.22 + i * 0.22), (1.72, 0.03, 0.21), "LogB" if i % 2 else "Panel")
+    # Herramientas colgadas.
+    kit.rod((-0.60, -0.26, 1.30), (-0.60, -0.26, 1.80), 0.018, "Wood", sides=6)
+    kit.box((-0.60, -0.26, 1.82), (0.20, 0.05, 0.07), "Steel", bevel=0.008)
+    kit.rod((-0.28, -0.27, 1.36), (-0.28, -0.27, 1.72), 0.016, "SteelDark", sides=6)
+    kit.ring((-0.28, -0.27, 1.77), Y, 0.045, 0.014, "SteelDark", 10, 5)
+    kit.ring((0.18, -0.25, 1.62), Y, 0.17, 0.022, "ToolOrange", 14, 5)
+    kit.ring((0.18, -0.21, 1.62), Y, 0.13, 0.020, "ToolOrange", 14, 5)
+    kit.box((0.62, -0.26, 1.60), (0.16, 0.03, 0.50), "ToolOrange", bevel=0.006)
+    # Tornillo de banco, caja y rueda de repuesto.
+    kit.box((-0.62, 0.20, 0.95), (0.14, 0.20, 0.12), "SteelDark", bevel=0.012)
+    kit.box((-0.62, 0.36, 0.98), (0.14, 0.05, 0.10), "Steel", bevel=0.008)
+    kit.rod((-0.62, 0.38, 0.95), (-0.62, 0.50, 0.95), 0.016, "Steel", sides=6)
+    kit.box((0.35, 0.02, 0.98), (0.44, 0.22, 0.18), "RoofRed", bevel=0.015)
+    kit.rod((0.20, 0.02, 1.11), (0.50, 0.02, 1.11), 0.014, "SteelDark", sides=6)
+    kit.ring((0.30, 0.42, 0.33), Y, 0.25, 0.10, "Rubber", 14, 7)
+    kit.rod((0.30, 0.37, 0.33), (0.30, 0.47, 0.33), 0.16, "Steel", sides=10)
+    kit.build("Bench", parent=root)
+    empty("WorkMark", (0, 1.0, 0), root)
+    return root
+
+
+BUILDERS = {"portfolio": portfolio, "workbench": workbench, "cabin": cabin, "refuge": refuge, "notice_board": notice_board, "notice_board_refuge": notice_board_refuge}

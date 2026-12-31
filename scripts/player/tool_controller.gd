@@ -7,7 +7,7 @@ extends Node3D
 signal message_changed(text: String)
 
 ## Huecos de la barra: uno por cada número del teclado.
-const SLOT_COUNT: int = 9
+const SLOT_COUNT: int = Toolbox.SLOT_COUNT
 const MIN_DISTANCE_M: float = 0.9
 const MAX_DISTANCE_M: float = 2.5
 const AIM_RAY_LENGTH: float = 30.0
@@ -24,6 +24,9 @@ const LINE_MARGIN_M: float = 0.12
 ## Lo que sobresale el círculo de la pala alrededor de un tocón.
 const STUMP_MARK_M: float = 0.15
 const STONE_MARK_M: float = 0.08
+## Altura máxima a la que se engancha el cable en un árbol, y tamaño de su marca.
+const ANCHOR_HEIGHT_M: float = 0.9
+const ANCHOR_MARK_M: float = 0.16
 ## Menos que esto no cuenta como sitio libre, para no dar paladas vacías.
 const MIN_FREE_KG: float = 0.01
 ## Partes en que avanza cada golpe de pico mientras se mantiene el clic.
@@ -45,14 +48,19 @@ const STUMP_DIG_STEP: float = 0.05
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
-## Herramienta de cada hueco. Un hueco sin herramienta es null o no está. El primero no
-## puede estar vacío.
+## Herramienta de cada hueco. Un hueco sin herramienta es null o no está. Al empezar son las
+## que tiene el jugador, y el primero no puede estar vacío.
 @export var tools: Array[ToolDefinition] = []
+## Todas las que existen, con las que se venden en el taller. Vacío si no se vende ninguna.
+@export var catalog: Array[ToolDefinition] = []
 @export var player: PlayerController
 @export var terrain: TerrainWorld
 
 ## Mochila.
 var inventory: MaterialInventory
+## Las que tiene el jugador y sus huecos. tools es siempre su lista de huecos.
+var toolbox: Toolbox
+var winch: Winch
 ## Palada que se lleva en las manos cuando no cabe en la mochila.
 var shovel: MaterialInventory
 var current: ToolDefinition
@@ -64,6 +72,7 @@ var aimed_obstacle: Obstacle
 var aimed_log: WoodLog
 ## Piedra pequeña elegida con el pico o con las manos.
 var aimed_stone: Stone
+var aimed_plank: Plank
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
 var aimed_normal: Vector3
@@ -93,15 +102,30 @@ var _applied: float = 0.0
 ## Se ha terminado de cortar o de romper algo: hace falta otro clic para seguir.
 var _done: bool = false
 var _message: String = ""
+## No se puede trabajar en target porque hay algo encima.
+var _is_under_vehicle: bool = false
 
 @onready var _marker: ToolMarker = $Marker
 
 
 func _ready() -> void:
 	hands = StoneHands.new(player, terrain)
+	toolbox = Toolbox.new(tools, catalog)
+	tools = toolbox.slots
+	toolbox.changed.connect(_keep_current)
 	current = tools[0]
 	_used = current
 	set_active(false)
+
+
+## La elegida tiene que seguir en la barra.
+func _keep_current() -> void:
+	if not tools.has(current):
+		cancel_use()
+		for tool: ToolDefinition in tools:
+			if tool != null:
+				current = tool
+				return
 
 
 func set_active(active: bool) -> void:
@@ -138,11 +162,9 @@ func get_tool(index: int) -> ToolDefinition:
 	return tools[index] if index >= 0 and index < tools.size() else null
 
 
+## Del jugador, aunque no esté en la barra.
 func find_tool(action: ToolDefinition.Action) -> ToolDefinition:
-	for tool: ToolDefinition in tools:
-		if tool != null and tool.action == action:
-			return tool
-	return null
+	return toolbox.find_owned(action)
 
 
 ## Empieza a usar la herramienta elegida. Se completa al pasar su duración, y stop_use la
@@ -197,10 +219,42 @@ func _use_hands() -> void:
 	_update_object()
 
 
+## Recoge la plancha señalada o pone otra. Es inmediato, una vez por clic.
+func _use_planks() -> void:
+	var at: Vector2 = _flatten(target)
+	if aimed_plank == null:
+		var problem: String = terrain.planks.get_place_problem(at, player.get_view_yaw()) if has_target \
+				else "Aquí no se puede poner"
+		if problem.is_empty():
+			terrain.planks.put_down(at, player.get_view_yaw())
+		_finish_instant(problem)
+	elif winch.vehicle.wheels.any(func(wheel: VehicleWheel) -> bool: return wheel.grounded and wheel.pressed == aimed_plank):
+		_finish_instant("El vehículo está encima")
+	else:
+		terrain.planks.pick_up(aimed_plank)
+		_finish_instant("")
+
+
+func _finish_instant(problem: String) -> void:
+	_done = true
+	if problem.is_empty() and current.action == ToolDefinition.Action.WINCH:
+		winch.release()
+		problem = winch.attach(aimed_obstacle, aimed_log, aimed_point)
+	last_result = _succeed() if problem.is_empty() else MutationResult.failure(problem)
+	_set_message(problem)
+	_update_object()
+
+
 func _start(tool: ToolDefinition) -> void:
-	if tool.action == ToolDefinition.Action.HANDS:
+	if tool.is_instant():
 		if _active and not _using:
-			_use_hands()
+			match tool.action:
+				ToolDefinition.Action.HANDS:
+					_use_hands()
+				ToolDefinition.Action.WINCH:
+					_finish_instant(winch.get_attach_problem(aimed_obstacle, aimed_log, aimed_point))
+				ToolDefinition.Action.PLANKS:
+					_use_planks()
 		return
 	var on_object: bool = tool.needs_object() or _digs_stump(tool)
 	if not _active or _using or not (has_target or on_object):
@@ -469,6 +523,7 @@ func _update_target() -> void:
 	target = feet + offset
 	var surface: SurfaceSample = terrain.service.get_surface_sample(target)
 	has_target = surface != null
+	_is_under_vehicle = false
 	if not has_target:
 		return
 	target.y = surface.height
@@ -477,6 +532,7 @@ func _update_target() -> void:
 			target + Vector3.UP * 0.02, VEHICLE_MASK | Place.BUILDING_LAYER)
 	above.hit_from_inside = true
 	has_target = space.intersect_ray(above).is_empty()
+	_is_under_vehicle = not has_target
 
 
 ## Busca lo que se quiere cortar o picar y el punto exacto: el que está bajo el cursor.
@@ -484,9 +540,14 @@ func _update_object() -> void:
 	aimed_obstacle = null
 	aimed_log = null
 	aimed_stone = null
+	aimed_plank = null
+	if current.action == ToolDefinition.Action.PLANKS:
+		aimed_plank = terrain.planks.find_at(_flatten(target)) if has_target or _is_under_vehicle else null
+		return
+	var anchoring: bool = current.action == ToolDefinition.Action.WINCH
 	var digging: bool = current.action == ToolDefinition.Action.EXTRACT
 	var by_hand: bool = current.action == ToolDefinition.Action.HANDS
-	if terrain.timber == null or not (digging or by_hand or current.needs_object()):
+	if terrain.timber == null or not (digging or by_hand or anchoring or current.needs_object()):
 		return
 	var forward: Vector3 = -player.camera.global_basis.z
 	var from: Vector3 = player.camera.global_position
@@ -498,6 +559,8 @@ func _update_object() -> void:
 	elif by_hand:
 		if not hands.is_holding():
 			_aim_at_stone(from, forward, INF)
+	elif anchoring:
+		_aim_at_anchor(from, forward)
 	elif current.action == ToolDefinition.Action.BREAK:
 		_aim_at_rock(from, forward)
 	else:
@@ -523,6 +586,23 @@ func _aim_at_stump(from: Vector3, forward: Vector3) -> void:
 	if near != null and near.state == Obstacle.State.STUMP and _is_near(near.position, near.radius):
 		aimed_obstacle = near
 		aimed_point = terrain.get_obstacle_ground(near)
+
+
+## Con el cabrestante vale un árbol, un tocón, un tronco o una roca.
+func _aim_at_anchor(from: Vector3, forward: Vector3) -> void:
+	_aim_at_wood(from, forward)
+	if aimed_log != null:
+		aimed_normal = (from - aimed_point).normalized()
+	elif aimed_obstacle != null:
+		var height: float = minf(aimed_along, ANCHOR_HEIGHT_M)
+		aimed_point += Vector3.UP * (height - aimed_along)
+		aimed_normal = (from - aimed_point).slide(Vector3.UP).normalized()
+		aimed_point += aimed_normal * aimed_obstacle.radius
+	else:
+		_aim_at_rock(from, forward)
+		if aimed_stone != null:
+			aimed_stone = null
+			aimed_obstacle = null
 
 
 func _aim_at_rock(from: Vector3, forward: Vector3) -> void:
@@ -644,9 +724,23 @@ func _draw_marker() -> void:
 	var eye: Vector3 = player.camera.global_position
 	var center: Vector3 = _use_target if _using else target
 	_marker.visible = true
-	if tool.action == ToolDefinition.Action.HANDS:
-		_draw_hands_marker(eye)
-		return
+	match tool.action:
+		ToolDefinition.Action.HANDS:
+			_draw_hands_marker(eye)
+			return
+		ToolDefinition.Action.WINCH:
+			_marker.visible = aimed_obstacle != null or aimed_log != null
+			if _marker.visible:
+				_marker.draw_circle(aimed_point, aimed_normal, ANCHOR_MARK_M, VALID_COLOR if winch.get_attach_problem(
+						aimed_obstacle, aimed_log, aimed_point).is_empty() else BLOCKED_COLOR, eye)
+			return
+		ToolDefinition.Action.PLANKS:
+			var at: Vector2 = aimed_plank.place if aimed_plank != null else _flatten(target)
+			var turn: float = aimed_plank.yaw if aimed_plank != null else player.get_view_yaw()
+			_marker.draw_box_on_ground(at, turn, Vector2(Plank.SIZE.x, Plank.SIZE.z), terrain.service,
+					VALID_COLOR if aimed_plank != null or (has_target and terrain.planks.get_place_problem(at, turn).is_empty())
+					else BLOCKED_COLOR, eye)
+			return
 	if _on_object if _using else _digs_stump(tool):
 		if not tool.needs_object():
 			var stump: Obstacle = _use_obstacle if _using else aimed_obstacle

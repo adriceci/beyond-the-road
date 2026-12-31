@@ -143,6 +143,10 @@ func _update_tool() -> void:
 		_tool_name.text = "Dejar la piedra"
 	elif tools.current.action == ToolDefinition.Action.HANDS and is_instance_valid(tools.aimed_stone):
 		_tool_name.text = "Coger la piedra"
+	elif tools.current.action == ToolDefinition.Action.WINCH:
+		_tool_name.text = "Enganchar el cable"
+	elif tools.current.action == ToolDefinition.Action.PLANKS:
+		_tool_name.text = "Poner una plancha" if tools.aimed_plank == null else "Recoger la plancha"
 	_ring.progress = tools.progress if tools.is_using() else -1.0
 	_detail.text = _get_detail()
 	_detail.visible = not _detail.text.is_empty()
@@ -151,6 +155,11 @@ func _update_tool() -> void:
 ## Lo que hace falta saber de lo que se está señalando, o una cadena vacía.
 func _get_detail() -> String:
 	var tools: ToolController = session.tools
+	if tools.current.action == ToolDefinition.Action.WINCH:
+		return "Cable: %.0f de %.0f m" % [session.winch.get_length(), Winch.MAX_LENGTH_M] \
+				if session.winch.is_attached() else ""
+	if tools.current.action == ToolDefinition.Action.PLANKS:
+		return "Llevas %d de %d" % [session.terrain.planks.get_left(), Planks.COUNT]
 	if session.carrier.is_holding():
 		return "Arrastras un tronco de %.0f kg" % session.carrier.held.mass
 	if tools.current.action == ToolDefinition.Action.BREAK and tools.aimed_obstacle != null:
@@ -198,6 +207,7 @@ func _get_actions() -> Array[PackedStringArray]:
 		SpikeSession.Mode.OBSERVING:
 			return observing_actions
 		SpikeSession.Mode.DRIVING:
+			_add_cable_actions(rows)
 			if session.can_exit_vehicle():
 				rows.append(PackedStringArray(["Bajar", "interact"]))
 			return rows
@@ -208,9 +218,10 @@ func _get_actions() -> Array[PackedStringArray]:
 		rows.append(PackedStringArray(["Depositar %s" % session.get_material_name(deposit_id), "deposit"]))
 	if session.get_carried_materials().size() > 1:
 		rows.append(PackedStringArray(["Cambiar a %s" % session.get_material_name(session.get_next_material()), "next_material"]))
+	_add_cable_actions(rows)
 	if holding:
 		rows.append(PackedStringArray(["Soltar el tronco", "drag_log"]))
-	elif not stone and session.carrier.can_grab(session.carrier.find_log()):
+	elif not stone and not session.winch.is_attached() and session.carrier.can_grab(session.carrier.find_log()):
 		rows.append(PackedStringArray(["Arrastrar el tronco", "drag_log"]))
 	if session.is_near_vehicle():
 		if session.cargo.get_free_capacity() > 0.0 and not (session.shovel.is_empty() and session.pack.is_empty()):
@@ -219,8 +230,16 @@ func _get_actions() -> Array[PackedStringArray]:
 			if session.pack.get_free_capacity() > 0.0:
 				rows.append(PackedStringArray(["Coger del vehículo", "unload_cargo"]))
 			rows.append(PackedStringArray(["Volcar detrás", "dump_cargo"]))
-		if session.get_near_board() == null:
+		if session.get_near_board() == null and session.get_near_bench() == null:
 			rows.append(PackedStringArray(["Subir", "interact"]))
 	if session.get_near_board() != null:
 		rows.append(PackedStringArray(["Mirar el tablón", "interact"]))
+	elif session.get_near_bench() != null:
+		rows.append(PackedStringArray(["Abrir el taller", "interact"]))
 	return rows
+
+
+func _add_cable_actions(rows: Array[PackedStringArray]) -> void:
+	if session.winch.is_attached():
+		rows.append(PackedStringArray(["Recoger cable", "winch"]))
+		rows.append(PackedStringArray(["Soltar el cable", "drag_log"]))

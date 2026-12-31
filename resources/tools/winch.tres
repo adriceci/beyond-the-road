@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ToolDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="1_tool"]
+[ext_resource type="Texture2D" path="res://resources/ui/icons/winch.svg" id="2_icon"]
+
+[resource]
+script = ExtResource("1_tool")
+tool_id = "winch"
+display_name = "Cabrestante"
+icon = ExtResource("2_icon")
+action = 7
+price = 600
+description = "Un cable de 20 m para sacar el vehículo del barro o arrastrar troncos. Engánchalo a un árbol o a una roca y recoge."

@@ -22,6 +22,10 @@
 [ext_resource type="Resource" path="res://resources/tools/chainsaw.tres" id="30_saw"]
 [ext_resource type="Resource" path="res://resources/tools/pickaxe.tres" id="32_pick"]
 [ext_resource type="Resource" path="res://resources/tools/hands.tres" id="38_hands"]
+[ext_resource type="Resource" path="res://resources/tools/winch.tres" id="39_winch"]
+[ext_resource type="Resource" path="res://resources/tools/planks.tres" id="40_planks"]
+[ext_resource type="Script" path="res://scripts/recovery/winch.gd" id="41_winch"]
+[ext_resource type="PackedScene" path="res://scenes/ui/garage.tscn" id="42_garage"]
 [ext_resource type="Script" path="res://scripts/player/log_carrier.gd" id="31_carrier"]
 [ext_resource type="Script" path="res://scripts/player/tool_marker.gd" id="33_marker"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="20_hud"]
@@ -126,7 +130,7 @@ terrain = NodePath("../Terrain")
 
 [node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("player", "terrain")]
 script = ExtResource("14_tools")
-tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("30_saw"), ExtResource("32_pick"), ExtResource("38_hands")])
+tools = Array[ExtResource("15_tooldef")]([ExtResource("16_shovel"), ExtResource("17_fill"), ExtResource("18_compactor"), ExtResource("19_rake"), ExtResource("30_saw"), ExtResource("32_pick"), ExtResource("38_hands"), ExtResource("39_winch"), ExtResource("40_planks")])
 player = NodePath("../TestPlayer")
 terrain = NodePath("../Terrain")
 
@@ -134,6 +138,11 @@ terrain = NodePath("../Terrain")
 script = ExtResource("33_marker")
 material_override = SubResource("RingMaterial_1")
 cast_shadow = 0
+
+[node name="Winch" type="Node3D" parent="." node_paths=PackedStringArray("vehicle", "terrain")]
+script = ExtResource("41_winch")
+vehicle = NodePath("../TestVehicle")
+terrain = NodePath("../Terrain")
 
 [node name="LogPusher" type="Node" parent="." node_paths=PackedStringArray("player")]
 script = ExtResource("37_pusher")
@@ -184,6 +193,8 @@ session = NodePath("..")
 [node name="PauseMenu" parent="." instance=ExtResource("34_menu")]
 
 [node name="ContractBoard" parent="." instance=ExtResource("35_board")]
+
+[node name="Garage" parent="." instance=ExtResource("42_garage")]
 
 [node name="Portfolio" parent="." node_paths=PackedStringArray("session") instance=ExtResource("36_portfolio")]
 session = NodePath("..")

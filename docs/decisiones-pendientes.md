@@ -8,3 +8,8 @@ Dudas surgidas mientras se desarrollaba sin supervisión en `nightwork`. **Lo qu
 | 2 | Las subramas se llaman `nightwork-fase-x` y no `nightwork/fase-x`. ¿Vale? | Sí. Git no permite que una rama y una carpeta de ramas se llamen igual | `nightwork` |
 | 3 | La prueba `test_c04_cutting_keeps_length_and_mass` falla desde antes. ¿La arreglo? | Sí, en un cambio aparte. No la he tocado porque dijiste «Ahora no» | `nightwork-fase-d6` |
 | 4 | Dibujar un frame está justo en el límite (4,49 de 4,5 ms). ¿Se baja la hierba? | No todavía: medir antes en un PC modesto | `nightwork-fase-d6` |
+| 5 | ¿Con qué herramientas se empieza una partida nueva? | Pala, motosierra y manos. La motosierra hace falta para el tronco del camino. Las demás se compran | `nightwork-fase-e` |
+| 6 | ¿Qué pasa con las herramientas de las partidas que ya existen? | Conservan las siete que tenían. Solo tienen que comprar el cabrestante y las planchas | `nightwork-fase-e` |
+| 7 | ¿Son buenos los precios (de 80 a 600 €)? | Sí para empezar: con los dos primeros encargos ya se compran dos o tres. Se ajustan después de jugar | `nightwork-fase-e` |
+| 8 | ¿El rescate con R se paga? | Sí: 80 €, con confirmación y nunca más de lo que se tenga. En la fase D se dijo que R desaparecería, pero sin él una partida podría quedar bloqueada | `nightwork-fase-e` |
+| 9 | ¿El taller va en un banco de trabajo al aire libre junto a la cabaña? | Sí. Un garaje con interior sería mucho más trabajo y no cambia lo que se hace en él | `nightwork-fase-e` |

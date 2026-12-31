@@ -13,7 +13,7 @@ static var driving_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Girar", "move_left", "move_right"]),
 	PackedStringArray(["Freno", "brake"]),
 	PackedStringArray(["Bajar, parado", "interact"]),
-	PackedStringArray(["Vehículo al inicio", "reset_vehicle"]),
+	PackedStringArray(["Pedir un rescate", "reset_vehicle"]),
 	PackedStringArray(["Mirar", "Ratón"]),
 ]
 static var walking_controls: Array[PackedStringArray] = [
@@ -31,9 +31,16 @@ static var walking_controls: Array[PackedStringArray] = [
 static var game_controls: Array[PackedStringArray] = [
 	PackedStringArray(["Guardar y cargar", "quick_save", "quick_load"]),
 	PackedStringArray(["Ver contratos", "portfolio"]),
+	PackedStringArray(["Recoger y soltar el cable", "winch", "drag_log"]),
 ]
 static var testing_controls: Array[PackedStringArray] = [PackedStringArray(["Modo de observación", "toggle_observer"])]
 const ROW_HEIGHT: float = 42.0
+
+## Lo que cuesta devolver el vehículo a la cabaña, o -1 si es gratis y no se pregunta.
+var rescue_cost: int = -1:
+	set(value):
+		rescue_cost = value
+		(%Reset as Button).text = "Vehículo al inicio" if value < 0 else "Pedir un rescate"
 
 var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 
@@ -50,7 +57,7 @@ func _ready() -> void:
 	_continue.pressed.connect(close)
 	(%Save as Button).pressed.connect(_choose.bind(save_requested.emit))
 	_load.pressed.connect(_ask_load)
-	(%Reset as Button).pressed.connect(_choose.bind(reset_requested.emit))
+	(%Reset as Button).pressed.connect(ask_rescue)
 	(%ShowControls as Button).pressed.connect(func() -> void: _show_page(_controls))
 	(%Quit as Button).pressed.connect(_ask_quit)
 	for button: Node in %Options.get_children():
@@ -98,6 +105,16 @@ func _choose(action: Callable) -> void:
 func _ask_load() -> void:
 	_ask("Se perderá lo que hayas hecho desde la última vez que guardaste.", {
 		"Cargar partida": load_requested.emit,
+	})
+
+
+func ask_rescue() -> void:
+	if rescue_cost < 0:
+		_choose(reset_requested.emit)
+		return
+	_ask("Una grúa llevará el vehículo a la cabaña, con su carga. %s" % (
+			"Cuesta %d €." % rescue_cost if rescue_cost > 0 else "Esta vez es gratis: no te queda dinero."), {
+		"Pedir el rescate": reset_requested.emit,
 	})
 
 

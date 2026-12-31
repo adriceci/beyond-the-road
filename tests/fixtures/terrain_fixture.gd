@@ -165,3 +165,12 @@ static func find_mismatches(world: TerrainWorld, points: int, tolerance: float) 
 			if physical_normal.dot(surface.normal) < 0.999:
 				problems.append("normal en %s" % from)
 	return problems
+
+
+## Pone en los siete primeros huecos las herramientas de la zona de pruebas, que en el valle
+## se compran.
+static func give_classic_tools(session: SpikeSession) -> void:
+	var ids := PackedStringArray(SaveVersionMigrator.FREE_TOOLS)
+	var slots: PackedStringArray = ids.duplicate()
+	slots.resize(Toolbox.SLOT_COUNT)
+	session.tools.toolbox.restore({"owned": ids, "slots": slots})

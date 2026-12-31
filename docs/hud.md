@@ -40,7 +40,9 @@ Guardar no detiene el juego: el aviso sale al terminar, en menos de medio segund
 
 ## Pendiente
 
-Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y el jugador elegirá en qué hueco va cada una. Hasta que exista esa progresión, todas están disponibles desde el principio.
+En el valle las herramientas se compran en el taller de la cabaña, donde también se elige en qué hueco va cada una (véase la [fase E](mvp-phase-e-garage.md)). En la zona de pruebas están todas desde el principio.
+
+Mientras hay un cable enganchado se ven sus dos teclas, V y X, también al volante.
 
 ## Dónde se cambia
 
@@ -50,7 +52,7 @@ Las herramientas se desbloquearán o se comprarán en los diferentes niveles, y 
 | Colores de aviso | `scripts/ui/hud_style.gd` |
 | Color de cada material en las barras | `ui_color` en `resources/materials/` |
 | Icono de cada herramienta | `icon` en `resources/tools/` |
-| Herramienta de cada hueco | `tools` en el nodo `Tools` de `scenes/spike/terrain_spike.tscn` |
+| Herramienta de cada hueco | `tools` en el nodo `Tools` de cada escena, solo al empezar |
 | Colocación | `scenes/ui/hud.tscn`, `scenes/ui/pause_menu.tscn` y `scenes/ui/contract_board.tscn` |
 | Texto y orden de los encargos | `resources/contracts/` y `contract_list` en `scenes/region/valley.tscn` |
 | Cabaña, refugio y tablón | `scenes/places/`; su sitio, en `scenes/region/valley.tscn` |

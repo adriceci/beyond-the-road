@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ToolDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="1_tool"]
+[ext_resource type="Texture2D" path="res://resources/ui/icons/planks.svg" id="2_icon"]
+
+[resource]
+script = ExtResource("1_tool")
+tool_id = "planks"
+display_name = "Planchas de tracción"
+icon = ExtResource("2_icon")
+action = 8
+price = 250
+description = "Dos planchas que se ponen delante de las ruedas para salir del barro. Se recogen y se vuelven a usar."

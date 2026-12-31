@@ -273,6 +273,7 @@ func _start() -> void:
 	_session = SCENE.instantiate()
 	tree.root.add_child(_session)
 	await _wait(20)
+	TerrainFixture.give_classic_tools(_session)
 
 
 func _finish() -> void:
