@@ -90,7 +90,7 @@ var aimed_log: WoodLog
 ## Piedra pequeña elegida con el pico o con las manos.
 var aimed_stone: Stone
 var aimed_plank: Plank
-var aimed_car: StrandedCar
+var aimed_car: RigidBody3D
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
 var aimed_normal: Vector3
@@ -668,12 +668,15 @@ func _get_aimed_body() -> RigidBody3D:
 
 ## Un coche atascado se engancha por el parachoques más cercano.
 func _aim_at_car(from: Vector3, forward: Vector3) -> bool:
-	for car: StrandedCar in terrain.cars.values():
+	var cars: Array = terrain.cars.values()
+	if terrain.van != null:
+		cars.append(terrain.van)
+	for car: RigidBody3D in cars:
 		var middle: Vector3 = car.to_global(Vector3.UP * 0.8)
 		var near: Vector3 = from + forward * maxf((middle - from).dot(forward), 0.0)
 		if near.distance_to(middle) < CAR_AIM_M and _is_near(_flatten(car.global_position), CAR_AIM_M):
 			aimed_car = car
-			aimed_point = car.get_hook(player.global_position)
+			aimed_point = car.call(&"get_hook", player.global_position)
 			aimed_normal = (from - aimed_point).normalized()
 			return true
 	return false

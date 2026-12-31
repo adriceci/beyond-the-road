@@ -69,6 +69,8 @@ var roadside: Roadside
 var drainage: Drainage
 ## Coches atascados, por encargo.
 var cars: Dictionary[String, StrandedCar] = {}
+## La furgoneta de suministros, o null si no hay ninguna de camino.
+var van: SupplyVan
 ## Qué partes tienen colisión y detalle.
 var zones: ZoneLoader
 ## Hunde lo que pisan las ruedas.

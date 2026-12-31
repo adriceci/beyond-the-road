@@ -99,6 +99,9 @@ var _next_save: String = ""
 var _load_thread: Thread
 var _opening: bool = false
 ## Medidas de los tramos que hay que arreglar, por encargo.
+## La furgoneta que recorre los caminos arreglados.
+var supplies := SupplyRuns.new()
+
 var _road_checks: Dictionary[String, RoadCheck] = {}
 
 @onready var terrain: TerrainWorld = $Terrain
@@ -201,6 +204,8 @@ func _ready() -> void:
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 	terrain.zones.followed = [vehicle, player]
+	supplies.setup(self)
+	add_child(supplies)
 	terrain.zones.update(true)
 
 
@@ -999,6 +1004,8 @@ func collect_payment(contract: ContractDefinition) -> bool:
 	if contracts.get_level() > before:
 		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower() + _describe_growth(contracts.get_level())
 	hud.show_message(text)
+	if first:
+		supplies.order(contract)
 	return true
 
 

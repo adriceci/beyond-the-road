@@ -32,6 +32,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"dirt": session.dirt.amount,
 		"weather": session.weather.to_dictionary(),
 		"map": session.region_map.to_dictionary(),
+		"supplies": session.supplies.to_dictionary(),
 		"regions": session.other_regions.duplicate(),
 		"fleet": session.fleet.to_dictionary(),
 		"walking": session.is_on_foot(),
@@ -134,6 +135,8 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		return "Los coches atascados no son válidos"
 	if not Weather.is_valid(state.get("weather")) or not state.get("dirt") is float:
 		return "El tiempo guardado no es válido"
+	if not SupplyRuns.is_valid(state.get("supplies", {})):
+		return "La furgoneta guardada no es válida"
 	if not RegionMap.is_valid(state.get("map")):
 		return "El mapa guardado no es válido"
 	if not Fleet.is_valid(state.get("fleet")):
@@ -195,6 +198,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.set_mode(SpikeSession.Mode.WALKING if state["walking"] else SpikeSession.Mode.DRIVING)
 	session.player.place(player["position"], player["yaw"])
 	session.leave_obstacles()
+	session.supplies.restore(state.get("supplies", {}))
 	session.world_restored.emit()
 
 

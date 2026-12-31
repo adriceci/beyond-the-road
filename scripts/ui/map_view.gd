@@ -58,6 +58,9 @@ func _draw() -> void:
 		_draw_dot(to_screen(Vector2(mark.x, mark.y)), RegionMap.MARK_COLORS[int(mark.z)], RegionMap.MARK_NAMES[int(mark.z)])
 	if map.marker.is_finite():
 		_draw_dot(to_screen(map.marker), RegionMap.MARK_COLORS[RegionMap.Mark.GOAL], "")
+	if session.supplies.van != null:
+		_draw_dot(to_screen(session.supplies.van.get_flat_position()), HudStyle.DANGER if session.supplies.van.state == SupplyVan.State.STUCK
+				else HudStyle.GOOD, "Furgoneta")
 	_draw_arrow(session.vehicle, HudStyle.DANGER, 10.0)
 	if session.is_on_foot():
 		_draw_arrow(session.player, HudStyle.LIGHT, 7.0, session.player.get_view_yaw())
