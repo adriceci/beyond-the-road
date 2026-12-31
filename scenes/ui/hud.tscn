@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/condition_view.gd" id="90_condition"]
 [ext_resource type="Script" path="res://scripts/ui/spike_hud.gd" id="1_hud"]
@@ -9,9 +9,13 @@
 [ext_resource type="Script" path="res://scripts/ui/work_ring.gd" id="6_ring"]
 [ext_resource type="Script" path="res://scripts/ui/destination_mark.gd" id="7_mark"]
 [ext_resource type="Script" path="res://scripts/ui/money_view.gd" id="8_money"]
+[ext_resource type="Script" path="res://scripts/ui/dashboard.gd" id="9_dashboard"]
+[ext_resource type="Script" path="res://scripts/ui/speed_dial.gd" id="10_dial"]
 
-[sub_resource type="StyleBoxEmpty" id="FaultsBox"]
-content_margin_top = 12.0
+[sub_resource type="StyleBoxFlat" id="DashBox"]
+bg_color = Color(0.11, 0.094, 0.078, 0.82)
+corner_radius_top_left = 14
+corner_radius_bottom_left = 14
 
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -35,7 +39,7 @@ grow_horizontal = 0
 mouse_filter = 2
 theme = ExtResource("2_theme")
 theme_type_variation = &"Notice"
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 19
 horizontal_alignment = 2
 
 [node name="Screen" type="Control" parent="."]
@@ -84,7 +88,7 @@ theme_override_constants/separation = 6
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Outlined"
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 18
 
 [node name="PortfolioKey" type="HBoxContainer" parent="Screen/Contract"]
 unique_name_in_owner = true
@@ -99,23 +103,23 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -28.0
-offset_top = 78.0
+offset_top = 72.0
 offset_right = -28.0
-offset_bottom = 78.0
+offset_bottom = 72.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 8
 
 [node name="Loads" type="PanelContainer" parent="Screen"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(330, 0)
+custom_minimum_size = Vector2(264, 0)
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 28.0
 offset_top = -28.0
-offset_right = 358.0
+offset_right = 292.0
 offset_bottom = -28.0
 grow_vertical = 0
 mouse_filter = 2
@@ -124,7 +128,7 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 13
+theme_override_constants/separation = 10
 
 [node name="Center" type="VBoxContainer" parent="Screen"]
 layout_mode = 1
@@ -165,7 +169,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Outlined"
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 17
 horizontal_alignment = 1
 
 [node name="Detail" type="Label" parent="Screen/Center/Tool"]
@@ -209,64 +213,72 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 script = ExtResource("4_actions")
 
-[node name="Condition" type="PanelContainer" parent="Screen/Right"]
+[node name="Repair" type="PanelContainer" parent="Screen/Right"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(330, 0)
 layout_mode = 2
 size_flags_horizontal = 8
 mouse_filter = 2
+
+[node name="RepairCondition" type="HBoxContainer" parent="Screen/Right/Repair"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
 script = ExtResource("90_condition")
+show_kits = true
 
-[node name="Drive" type="PanelContainer" parent="Screen/Right"]
+[node name="Drive" type="Control" parent="Screen/Right"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(330, 0)
+custom_minimum_size = Vector2(430, 196)
 layout_mode = 2
 size_flags_horizontal = 8
 mouse_filter = 2
+script = ExtResource("9_dashboard")
 
-[node name="Row" type="HBoxContainer" parent="Screen/Right/Drive"]
-layout_mode = 2
+[node name="Back" type="Panel" parent="Screen/Right/Drive"]
+layout_mode = 0
+offset_top = 68.0
+offset_right = 332.0
+offset_bottom = 196.0
 mouse_filter = 2
+theme_override_styles/panel = SubResource("DashBox")
 
-[node name="WheelGauge" type="Control" parent="Screen/Right/Drive/Row"]
+[node name="WheelGauge" type="Control" parent="Screen/Right/Drive"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 140)
-layout_mode = 2
+layout_mode = 0
+offset_left = 4.0
+offset_top = 76.0
+offset_right = 80.0
+offset_bottom = 188.0
 mouse_filter = 2
 script = ExtResource("5_gauge")
 
-[node name="Numbers" type="VBoxContainer" parent="Screen/Right/Drive/Row"]
-layout_mode = 2
-size_flags_horizontal = 3
+[node name="Condition" type="HBoxContainer" parent="Screen/Right/Drive"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 90.0
+offset_top = 84.0
+offset_right = 226.0
+offset_bottom = 119.0
 mouse_filter = 2
-theme_override_constants/separation = -6
-alignment = 1
+theme_override_constants/separation = 8
+script = ExtResource("90_condition")
 
-[node name="Speed" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
+[node name="GroundLamps" type="HBoxContainer" parent="Screen/Right/Drive"]
 unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"Speed"
-text = "0"
-horizontal_alignment = 2
+layout_mode = 0
+offset_left = 90.0
+offset_top = 146.0
+offset_right = 226.0
+offset_bottom = 174.0
+mouse_filter = 2
+theme_override_constants/separation = 8
 
-[node name="Unit" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
-layout_mode = 2
-text = "km/h"
-horizontal_alignment = 2
-
-[node name="Grip" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
+[node name="SpeedDial" type="Control" parent="Screen/Right/Drive"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
-layout_mode = 2
-theme_type_variation = &"Heading"
-text = "Firme"
-horizontal_alignment = 2
-vertical_alignment = 2
-
-[node name="Faults" type="Label" parent="Screen/Right/Drive/Row/Numbers"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_type_variation = &"Strong"
-theme_override_styles/normal = SubResource("FaultsBox")
-horizontal_alignment = 2
+layout_mode = 0
+offset_left = 234.0
+offset_right = 430.0
+offset_bottom = 196.0
+mouse_filter = 2
+script = ExtResource("10_dial")

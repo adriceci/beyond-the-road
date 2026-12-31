@@ -2,13 +2,8 @@ class_name WheelGauge
 extends Control
 ## El vehículo visto desde arriba, con cada rueda del color de lo que le cuesta avanzar.
 
-const NAMES: Dictionary[int, String] = {
-	WheelGrip.Grip.AIRBORNE: "Sin apoyo",
-	WheelGrip.Grip.FIRM: "Firme",
-	WheelGrip.Grip.SOFT: "Blando",
-	WheelGrip.Grip.SINKING: "Se hunde",
-	WheelGrip.Grip.SLIPPING: "Patina",
-}
+## Alto del dibujo a tamaño natural. Se ajusta al del control.
+const DRAWN_HEIGHT: float = 140.0
 ## Rapidez con la que sigue a los datos, para que no parpadee.
 const SMOOTHING: float = 8.0
 const WHEEL_PX := Vector2(17.0, 34.0)
@@ -62,7 +57,8 @@ static func get_color(grip: WheelGrip.Grip) -> Color:
 
 
 func _draw() -> void:
-	var middle: Vector2 = size * 0.5
+	draw_set_transform(size * 0.5, 0.0, Vector2.ONE * size.y / DRAWN_HEIGHT)
+	var middle := Vector2.ZERO
 	var axle := Vector2(32.0, 39.0)
 	var frame := Color(HudStyle.LIGHT, 0.45)
 	for side: float in [-1.0, 1.0]:

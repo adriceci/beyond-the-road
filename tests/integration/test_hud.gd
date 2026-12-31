@@ -78,6 +78,26 @@ func test_wheel_states() -> void:
 	check(WheelGrip.classify(false, 0.0, 0.0) == WheelGrip.Grip.AIRBORNE, "en el aire")
 
 
+func test_gear_names() -> void:
+	check(SpeedDial.get_gear_name(0.0, 0.0, 0) == "N", "parado")
+	check(SpeedDial.get_gear_name(0.0, 1.0, 0) == "1", "al arrancar")
+	check(SpeedDial.get_gear_name(8.0, 0.0, 1) == "2", "rodando sin acelerar")
+	check(SpeedDial.get_gear_name(0.0, -1.0, 0) == "R" and SpeedDial.get_gear_name(-3.0, 1.0, 0) == "R", "marcha atrás")
+
+
+func test_ground_lamps() -> void:
+	await _start()
+	var dashboard: Dashboard = _session.hud.get_node("%Drive")
+	check(dashboard.get_lamp(Dashboard.Lamp.BRAKE).is_lit(), "parado, freno puesto")
+	check(not dashboard.get_lamp(Dashboard.Lamp.SLIP).is_lit(), "parado no patina")
+	Input.action_press("move_forward")
+	await _wait(60)
+	check(not dashboard.get_lamp(Dashboard.Lamp.BRAKE).is_lit(), "en marcha se quita")
+	check(dashboard.dial.speed_kmh > 1.0 and dashboard.dial.gear == "1", "%.1f km/h en %s" % [dashboard.dial.speed_kmh, dashboard.dial.gear])
+	Input.action_release("move_forward")
+	await _finish()
+
+
 func test_menu_pauses_and_resumes() -> void:
 	await _start()
 	var menu: PauseMenu = _session.menu

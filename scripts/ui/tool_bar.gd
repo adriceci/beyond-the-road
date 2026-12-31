@@ -3,8 +3,8 @@ extends HBoxContainer
 ## Barra de herramientas: un hueco por cada número del teclado. Los que no tienen
 ## herramienta se ven vacíos.
 
-const SLOT_PX: float = 66.0
-const ICON_PX: float = 40.0
+const SLOT_PX: float = 52.0
+const ICON_PX: float = 32.0
 
 var _selected: StyleBoxFlat = _make_box(HudStyle.LIGHT)
 var _filled: StyleBoxFlat = _make_box(Color.TRANSPARENT)
@@ -15,17 +15,17 @@ var _icons: Array[TextureRect] = []
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", 5)
 	for i: int in ToolController.SLOT_COUNT:
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(SLOT_PX, SLOT_PX)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var number: Label = HudStyle.make_label(str(i + 1), &"Small")
-		number.position = Vector2(7.0, 2.0)
+		number.position = Vector2(5.0, 1.0)
 		slot.add_child(number)
 		var icon := TextureRect.new()
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.position = Vector2(17.0, 18.0)
+		icon.position = Vector2(13.0, 15.0)
 		icon.size = Vector2(ICON_PX, ICON_PX)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(icon)

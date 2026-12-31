@@ -1,42 +1,45 @@
 class_name ConditionView
-extends PanelContainer
-## Cómo está el vehículo: una barra por rueda y otra por cada parte mecánica, y los repuestos
-## que se llevan. El color avisa: claro si está bien, ámbar si está dañado y rojo si está muy mal.
+extends HBoxContainer
+## Testigos de las piezas del vehículo: motor, transmisión, suspensión y neumáticos. Se
+## encienden en ámbar si la pieza está dañada y en rojo si está muy mal. La barra de debajo
+## enseña lo que le queda; la de los neumáticos tiene un tramo por rueda.
 
-const LABEL_PX: float = 118.0
-const BAR_PX := Vector2(150.0, 10.0)
-const GAP: float = 4.0
+const ICONS: Dictionary[int, Texture2D] = {
+	VehicleCondition.Part.ENGINE: preload("res://resources/ui/icons/lamp_engine.svg"),
+	VehicleCondition.Part.TRANSMISSION: preload("res://resources/ui/icons/lamp_transmission.svg"),
+	VehicleCondition.Part.SUSPENSION: preload("res://resources/ui/icons/lamp_suspension.svg"),
+	VehicleCondition.Part.TIRES: preload("res://resources/ui/icons/lamp_tires.svg"),
+}
+const KIT_ICONS: Dictionary[int, Texture2D] = {
+	Repairs.Kit.TIRE: ICONS[VehicleCondition.Part.TIRES],
+	Repairs.Kit.MECHANIC: preload("res://resources/ui/icons/lamp_wrench.svg"),
+}
+
+## A pie se ven también los repuestos que se llevan, que es cuando se gastan.
+@export var show_kits: bool = false
 
 var _session: SpikeSession
-var _bars: Dictionary[int, Control] = {}
-var _kits: Label
+var _lamps: Dictionary[int, Telltale] = {}
+var _kits: Dictionary[int, Label] = {}
 ## Lo que se está viendo, para no dibujar si no ha cambiado.
 var _shown: Array = []
 
 
 func setup(session: SpikeSession) -> void:
 	_session = session
-	var rows := VBoxContainer.new()
-	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.add_theme_constant_override("separation", 0)
-	add_child(rows)
-	for part: int in VehicleCondition.Part.values():
-		var row := HBoxContainer.new()
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var label: Label = HudStyle.make_label(VehicleCondition.NAMES[part], &"Small")
-		label.custom_minimum_size.x = LABEL_PX
-		row.add_child(label)
-		var bar := Control.new()
-		bar.custom_minimum_size = BAR_PX
-		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.draw.connect(_draw_bar.bind(bar, part))
-		row.add_child(bar)
-		rows.add_child(row)
-		_bars[part] = bar
-	_kits = HudStyle.make_label("", &"Small")
-	rows.add_child(_kits)
+	for part: int in ICONS:
+		_lamps[part] = Telltale.new(ICONS[part], not show_kits, true)
+		add_child(_lamps[part])
+	if not show_kits:
+		return
+	add_child(VSeparator.new())
+	for kit: int in KIT_ICONS:
+		var icon := Telltale.new(KIT_ICONS[kit])
+		icon.light(HudStyle.LIGHT)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		add_child(icon)
+		_kits[kit] = HudStyle.make_label("", &"Strong")
+		add_child(_kits[kit])
 
 
 func update() -> void:
@@ -44,10 +47,25 @@ func update() -> void:
 	if state == _shown:
 		return
 	_shown = state
-	_kits.text = "Repuestos: %d de neumático · %d mecánico%s" % [_session.repairs.kits[Repairs.Kit.TIRE],
-		_session.repairs.kits[Repairs.Kit.MECHANIC], "" if _session.repairs.kits[Repairs.Kit.MECHANIC] == 1 else "s"]
-	for bar: Control in _bars.values():
-		bar.queue_redraw()
+	for part: int in _lamps:
+		var values: PackedFloat32Array = get_values(part as VehicleCondition.Part)
+		var colors := PackedColorArray()
+		for value: float in values:
+			colors.append(get_color(part as VehicleCondition.Part, value))
+		_lamps[part].set_bars(values, colors)
+		match _session.vehicle.condition.get_severity(part as VehicleCondition.Part):
+			VehicleCondition.Severity.NONE:
+				_lamps[part].turn_off()
+			VehicleCondition.Severity.WARNING:
+				_lamps[part].light(HudStyle.WARNING)
+			VehicleCondition.Severity.DANGER:
+				_lamps[part].light(HudStyle.DANGER)
+	for kit: int in _kits:
+		_kits[kit].text = "×%d" % _session.repairs.kits[kit]
+
+
+func get_lamp(part: VehicleCondition.Part) -> Telltale:
+	return _lamps[part]
 
 
 ## Los valores de la barra de una parte, de 0 a 1. Las ruedas van por separado: delante
@@ -62,17 +80,3 @@ static func get_color(part: VehicleCondition.Part, value: float) -> Color:
 	if value <= 0.0 or (not tire and value < VehicleCondition.BROKEN):
 		return HudStyle.DANGER
 	return HudStyle.WARNING if value < (VehicleCondition.TIRE_WORN if tire else VehicleCondition.WORN) else HudStyle.LIGHT
-
-
-func _draw_bar(bar: Control, part: VehicleCondition.Part) -> void:
-	var values: PackedFloat32Array = get_values(part)
-	var width: float = (bar.size.x - GAP * (values.size() - 1)) / values.size()
-	for i: int in values.size():
-		var box := Rect2(i * (width + GAP), 0.0, width, bar.size.y)
-		var color: Color = get_color(part, values[i])
-		bar.draw_rect(box, Color(color, 0.25))
-		if values[i] > 0.0:
-			bar.draw_rect(Rect2(box.position, Vector2(maxf(box.size.x * values[i], 2.0), box.size.y)), color)
-		else:
-			# Pinchada o destrozada: se ve tachada, además de en rojo.
-			bar.draw_line(box.position, box.end, color, 3.0)

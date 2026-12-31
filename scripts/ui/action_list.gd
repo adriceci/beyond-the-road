@@ -19,7 +19,7 @@ func show_actions(rows: Array[PackedStringArray]) -> void:
 		line.add_theme_constant_override("separation", 8)
 		line.add_child(HudStyle.make_label(row[0], &"Outlined"))
 		for source: String in row.slice(1):
-			line.add_child(InputGlyph.create(source))
+			line.add_child(InputGlyph.create(source, HudStyle.PLAY_SCALE))
 		add_child(line)
 
 
