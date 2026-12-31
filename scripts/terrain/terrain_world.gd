@@ -67,6 +67,8 @@ var roadside: Roadside
 var drainage: Drainage
 ## Coches atascados, por encargo.
 var cars: Dictionary[String, StrandedCar] = {}
+## Qué partes tienen colisión y detalle.
+var zones: ZoneLoader
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -80,9 +82,12 @@ var _chunks: Dictionary[Vector2i, TerrainChunk] = {}
 var _forest: Forest
 var _forest_map: ObstacleMap
 var _generated: Array[TerrainChunkData] = []
-var _grid_mesh: ArrayMesh
+## La malla con todas las muestras y las que se usan de lejos.
+var _grids: Array[ArrayMesh] = []
 var _clutter: MultiMesh
 var _grass: MultiMesh
+## Con la mitad de matas, para lo que no está al lado.
+var _thin_grass: MultiMesh
 ## Trabajo repartido entre los núcleos que aún no ha terminado, o -1.
 var _group: int = -1
 var _dirty_ids: Array[Vector2i] = []
@@ -140,10 +145,15 @@ func _start_build() -> void:
 	materials = MaterialService.new(service, deformation)
 	press = GroundPress.new(service, deformation)
 	drainage = Drainage.new(self)
-	_grid_mesh = TerrainMeshBuilder.build_grid(resolution, sample_spacing)
+	_grids.clear()
+	for step: int in [1, 2, 4, 8]:
+		# Los mundos de prueba pueden ser muy pequeños.
+		_grids.append(TerrainMeshBuilder.build_grid(resolution, sample_spacing, step if (resolution - 1) % 8 == 0 else 1))
+	zones = ZoneLoader.new(self)
 	_clutter = TerrainClutter.build(resolution)
 	if grass_per_cell > 0 and generator.grass_cover > 0.0:
 		_grass = TerrainGrass.build(resolution, grass_per_cell)
+		_thin_grass = TerrainGrass.build(resolution, ceili(grass_per_cell * 0.5))
 	_generated.resize(chunk_ids.size())
 	generator.prepare()
 
@@ -163,6 +173,14 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	drainage.advance(delta)
 	refresh()
+	if not zones.followed.is_empty():
+		zones.update()
+
+
+func _process(_delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null and not zones.followed.is_empty():
+		zones.update_detail(camera.global_position)
 
 
 ## Lleva los cambios pendientes a la malla, a la colisión y a la hierba.
@@ -463,5 +481,6 @@ func _load_chunk(data: TerrainChunkData) -> void:
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, _grid_mesh, _clutter, _grass, palette, generator.grass_tint)
+	chunk.setup(data, _grids, _clutter, _grass, palette, generator.grass_tint)
+	chunk.thin_grass = _thin_grass
 	_chunks[id] = chunk

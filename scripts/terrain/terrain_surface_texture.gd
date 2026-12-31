@@ -18,6 +18,8 @@ const CLUTTER_MAX_MOISTURE: float = 0.5
 
 var texture: ImageTexture
 var material_texture: ImageTexture
+## Hay, o ha habido, piedras o terrones sueltos en el chunk.
+var has_clutter: bool = false
 ## Null mientras no haga falta.
 var extra_texture: ImageTexture
 
@@ -115,6 +117,7 @@ func _write_weights(write: int, data: TerrainChunkData, index: int, cover: float
 	if data.loose_depth[index] >= CLUTTER_MIN_LOOSE_M and (surface == GRAVEL_CHANNEL
 			or (surface < CHANNELS and data.surface_moisture[index] < CLUTTER_MAX_MOISTURE)):
 		_weights[write + CLUTTER_CHANNEL] = 255
+		has_clutter = true
 
 
 func _add_weight(write: int, channel: int, amount: int) -> void:

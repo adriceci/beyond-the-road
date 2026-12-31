@@ -180,7 +180,8 @@ func _physics_process(_delta: float) -> void:
 	if not _watch.monitoring:
 		return
 	for body: Node3D in _watch.get_overlapping_bodies():
-		if not body is RigidBody3D:
+		# Un coche que se acaba de quitar sigue en la lista un momento.
+		if not body is RigidBody3D or not body.is_inside_tree():
 			continue
 		var velocity: Vector3 = (body as RigidBody3D).linear_velocity
 		var toward: Vector3 = (global_position - body.global_position).slide(Vector3.UP).normalized()

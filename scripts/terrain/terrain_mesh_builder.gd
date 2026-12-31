@@ -6,7 +6,9 @@ extends RefCounted
 ## El orden de los vértices es el de las muestras: el shader depende de ello.
 
 
-static func build_grid(resolution: int, spacing: float) -> ArrayMesh:
+## Con step mayor que 1 los triángulos saltan muestras por dentro, pero el borde las usa todas:
+## así no quedan rendijas con el chunk de al lado, tenga el detalle que tenga.
+static func build_grid(resolution: int, spacing: float, step: int = 1) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	vertices.resize(resolution * resolution)
 	var half: float = (resolution - 1) * spacing * 0.5
@@ -17,10 +19,36 @@ static func build_grid(resolution: int, spacing: float) -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_INDEX] = _build_indices(resolution)
+	arrays[Mesh.ARRAY_INDEX] = _build_indices(resolution) if step == 1 else _build_coarse_indices(resolution, step)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+static func _build_coarse_indices(n: int, step: int) -> PackedInt32Array:
+	var indices := PackedInt32Array()
+	var last: int = n - 1
+	for z: int in range(0, last, step):
+		for x: int in range(0, last, step):
+			var i00: int = z * n + x
+			if x > 0 and z > 0 and x + step < last and z + step < last:
+				indices.append_array([i00, i00 + step, i00 + step * n,
+						i00 + step, i00 + step * n + step, i00 + step * n])
+				continue
+			# Abanico desde el centro de la celda, con todas las muestras del lado que da fuera.
+			var ring := PackedInt32Array()
+			for i: int in range(0, step, 1 if z == 0 else step):
+				ring.append(i00 + i)
+			for i: int in range(0, step, 1 if x + step == last else step):
+				ring.append(i00 + step + i * n)
+			for i: int in range(0, step, 1 if z + step == last else step):
+				ring.append(i00 + step * n + step - i)
+			for i: int in range(0, step, 1 if x == 0 else step):
+				ring.append(i00 + (step - i) * n)
+			var center: int = i00 + (n + 1) * (step / 2)
+			for i: int in ring.size():
+				indices.append_array([center, ring[i], ring[(i + 1) % ring.size()]])
+	return indices
 
 
 ## Dos triángulos por celda, con la diagonal descrita en SurfaceQueryService.

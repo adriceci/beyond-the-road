@@ -14,11 +14,19 @@ const DEFAULTS: Dictionary[String, Variant] = {
 ## Hasta dónde llegan las sombras, su tamaño, y desde dónde se deja de ver la hierba.
 const SHADOWS: Dictionary[int, float] = {Quality.LOW: 25.0, Quality.MEDIUM: 40.0, Quality.HIGH: 60.0}
 const SHADOW_SIZE: Dictionary[int, int] = {Quality.LOW: 1024, Quality.MEDIUM: 2048, Quality.HIGH: 4096}
-const GRASS: Dictionary[int, float] = {Quality.LOW: 18.0, Quality.MEDIUM: 40.0, Quality.HIGH: 0.0}
+const GRASS: Dictionary[int, float] = {Quality.LOW: 14.0, Quality.MEDIUM: 22.0, Quality.HIGH: 30.0}
+## La distancia a un chunk se mide desde su centro: hasta su esquina hay esto más.
+const CHUNK_MARGIN_M: float = 12.0
+## Hasta dónde llega el suelo con todo el detalle, respecto a la calidad alta.
+const DETAIL: Dictionary[int, float] = {Quality.LOW: 0.45, Quality.MEDIUM: 0.7, Quality.HIGH: 1.0}
 const GRASS_GROUP: StringName = &"grass"
 const MIN_SCALE: float = 0.5
 
 static var _values: Dictionary[String, Variant] = {}
+
+
+static func get_detail_factor() -> float:
+	return DETAIL[get_value("quality")]
 
 
 static func load_saved() -> void:
@@ -74,4 +82,8 @@ static func apply_quality(sun: DirectionalLight3D, environment: Environment) -> 
 	environment.ssao_enabled = quality == Quality.HIGH
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZE[quality], true)
 	for grass: Node in sun.get_tree().get_nodes_in_group(GRASS_GROUP):
-		(grass as GeometryInstance3D).visibility_range_end = GRASS[quality]
+		var view := grass as GeometryInstance3D
+		view.visibility_range_end = GRASS[quality] + CHUNK_MARGIN_M
+		var material := view.material_override as ShaderMaterial
+		material.set_shader_parameter("fade_end", GRASS[quality])
+		material.set_shader_parameter("fade_start", GRASS[quality] * 0.66)

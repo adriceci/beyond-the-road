@@ -192,6 +192,8 @@ func _ready() -> void:
 	board.complete_all_requested.connect(complete_all)
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
+	terrain.zones.followed = [vehicle, player]
+	terrain.zones.update(true)
 
 
 func _process(delta: float) -> void:

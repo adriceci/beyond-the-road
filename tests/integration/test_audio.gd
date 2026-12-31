@@ -181,7 +181,7 @@ func test_contract_sounds() -> void:
 	var refuge: Place = _session.places[1]
 	var contract: ContractDefinition = null
 	for item: ContractDefinition in _session.contract_list:
-		if item.destination == refuge.place_id:
+		if item.destination == refuge.place_id and item.level == 0:
 			contract = item
 	_session.contracts.accept(contract)
 	await _wait(3)

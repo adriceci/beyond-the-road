@@ -33,6 +33,9 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
 | MVP, fase G, sonido | Motor, suelo, herramientas, bosque, avisos y volúmenes | Terminada. Falta que la escuches |
 | MVP, fase G, cierre | Vallas y señales que se rompen y encargo de arreglar el camino | Terminada. Falta tu evaluación manual |
+| Después del MVP | Regiones, clima, cinco vehículos y sus mejoras, reputación, mapa y opciones | Desarrollado en `nightwork`. Falta tu evaluación manual |
+
+Al empezar se elige una partida o se crea una nueva. Con la reputación se abren otras cuatro regiones: se viaja desde el mapa (M), con el vehículo aparcado en la zona de un sitio.
 
 El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tramos de barro con su desvío, un derrumbe de grava, un tronco cruzado y una subida con piedras. Está en `scenes/region/valley.tscn`.
 
@@ -63,6 +66,11 @@ Al conducir:
 | Espacio | Freno |
 | E | Bajar (con el vehículo parado) |
 | R | Pedir un rescate: el vehículo vuelve a la cabaña por 80 € |
+| Z | Tracción: trasera, a las cuatro o reductora |
+| B | Bloquear el diferencial |
+| N | Desinflar o inflar los neumáticos, parado |
+| L | Luces |
+| M | Mapa de expedición. También a pie |
 | V, X | Con el cable enganchado: recoger (mantener) y soltarlo. También a pie |
 | C | Entrar y salir del modo de observación |
 
@@ -82,6 +90,8 @@ A pie:
 | Planchas | Pone una plancha en el suelo o recoge la señalada |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también se empuja andando contra él: va hacia donde andas y gira si le das por un extremo |
+| I | Inspeccionar el suelo |
+| J | Poner o quitar el gato, junto a una rueda |
 | H (mantener) | Reparar el vehículo parado con un kit |
 | Clic (mantener) | Usar la herramienta donde está la marca verde. Al soltar se para donde esté |
 | Clic derecho | Depositar, con cualquier herramienta: primero la palada en mano y luego la mochila |
@@ -90,6 +100,8 @@ A pie:
 | T | Volcar 100 kg detrás del vehículo |
 | E | Subir al vehículo, mirar el tablón o abrir el taller, lo que esté más cerca |
 | Esc | Menú de pausa |
+
+Las teclas se cambian en Opciones. También se puede jugar con mando.
 
 Con la mochila llena aún se puede llevar una palada en las manos. Con la pala también llena no se puede excavar hasta depositar.
 
