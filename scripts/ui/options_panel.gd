@@ -4,9 +4,14 @@ extends PanelContainer
 
 ## Ha cambiado algo que afecta a lo que se dibuja.
 signal changed
+## Se quiere medir el rendimiento. Hace falta un mundo delante.
+signal measure_requested
 
 const ROW_HEIGHT: float = 42.0
 const LIST_HEIGHT: float = 560.0
+
+## Hay una región cargada en la que medir.
+var can_measure: bool = false
 
 ## Acción que espera una tecla, o vacía.
 var waiting: String = ""
@@ -57,9 +62,13 @@ func show_tab(index: int) -> void:
 		0:
 			_add_switch("Pantalla completa", "fullscreen")
 			_add_switch("Sincronizar con el monitor", "vsync")
-			_add_choice("Calidad", "quality")
+			_add_choice("Calidad", "quality", GameSettings.QUALITY_NAMES)
+			_add_choice("Hierba", "grass", GameSettings.GRASS_NAMES)
+			_add_switch("Sombras", "shadows")
 			_add_slider("Resolución del dibujo", "scale", GameSettings.MIN_SCALE, 1.0, 0.05)
-			_notice.text = "Si el juego va lento, baja primero la calidad y después la resolución."
+			if can_measure:
+				_rows.add_child(_make_button("Medir y recomendar", measure_requested.emit))
+			_notice.text = "Si el juego va lento, baja primero la calidad, luego la hierba y después la resolución."
 		1:
 			_add_switch("Brújula y hora", "compass")
 			_add_switch("Minimapa al conducir", "minimap")
@@ -72,6 +81,25 @@ func show_tab(index: int) -> void:
 				InputSetup.reset()
 				show_tab(2)))
 			_notice.text = "Elige una y pulsa la tecla nueva. El mando funciona solo con conectarlo."
+
+
+## Lo que se ha medido, con un botón para ponerlo.
+func show_result(times: Dictionary[int, float]) -> void:
+	show_tab(0)
+	var best: Vector2 = PerformanceTest.recommend(times)
+	var title: String = "Poner calidad %s" % GameSettings.QUALITY_NAMES[int(best.x)].to_lower()
+	if best.y < 1.0:
+		title += " y resolución al %d %%" % roundi(best.y * 100.0)
+	var button: Button = _make_button(title, func() -> void:
+		GameSettings.set_value("scale", best.y)
+		_set_value("quality", int(best.x))
+		show_tab(0)
+		_notice.text = "Hecho.")
+	button.name = "Recommended"
+	_rows.add_child(button)
+	_notice.text = "%s Recomendado: %s. Si te sobra, sube lo que quieras." % [PerformanceTest.describe(times),
+			"calidad " + GameSettings.QUALITY_NAMES[int(best.x)].to_lower()]
+	button.grab_focus.call_deferred()
 
 
 ## Antes que nadie, para que la tecla elegida no haga nada más.
@@ -122,11 +150,11 @@ func _add_switch(title: String, key: String) -> void:
 	_add_line(title).add_child(button)
 
 
-func _add_choice(title: String, key: String) -> void:
-	var button: Button = _make_button(GameSettings.QUALITY_NAMES[GameSettings.get_value(key)], Callable())
+func _add_choice(title: String, key: String, names: Dictionary[int, String]) -> void:
+	var button: Button = _make_button(names[GameSettings.get_value(key)], Callable())
 	button.pressed.connect(func() -> void:
-		_set_value(key, posmod(int(GameSettings.get_value(key)) - 1, GameSettings.QUALITY_NAMES.size()))
-		button.text = GameSettings.QUALITY_NAMES[GameSettings.get_value(key)])
+		_set_value(key, posmod(int(GameSettings.get_value(key)) - 1, names.size()))
+		button.text = names[GameSettings.get_value(key)])
 	_add_line(title).add_child(button)
 
 

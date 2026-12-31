@@ -126,7 +126,7 @@ func test_options_are_kept() -> void:
 	_session.menu.open(false)
 	var panel: OptionsPanel = _session.menu.get_node("%Settings")
 	_session.menu._show_page(panel)
-	check(panel.visible and panel.get_rows().size() == 4, "página de imagen")
+	check(panel.visible and panel.get_rows().size() == 7, "página de imagen")
 	(panel.get_rows()[2].get_child(1) as Button).pressed.emit()
 	check(GameSettings.get_value("quality") == GameSettings.Quality.HIGH and is_equal_approx(sun.directional_shadow_max_distance, 60.0), "cambia al momento")
 	_session.menu.close()
@@ -195,6 +195,35 @@ func test_first_steps_are_guided() -> void:
 	_session.contracts.collect(_session.contract_list[0])
 	check(wanted.call("paid") and not wanted.call("arrive"), "y qué hacer con lo ganado")
 	await _close()
+
+
+func test_measures_and_recommends() -> void:
+	var quick: Dictionary[int, float] = {GameSettings.Quality.HIGH: 5.0, GameSettings.Quality.MEDIUM: 4.0, GameSettings.Quality.LOW: 3.0}
+	check(PerformanceTest.recommend(quick) == Vector2(GameSettings.Quality.HIGH, 1.0), "si va bien, alta")
+	quick[GameSettings.Quality.HIGH] = 15.0
+	check(PerformanceTest.recommend(quick) == Vector2(GameSettings.Quality.MEDIUM, 1.0), "justa no vale: media")
+	quick.assign({GameSettings.Quality.HIGH: 60.0, GameSettings.Quality.MEDIUM: 40.0, GameSettings.Quality.LOW: 25.0})
+	var slow: Vector2 = PerformanceTest.recommend(quick)
+	check(slow.x == GameSettings.Quality.LOW and slow.y >= 0.5 and slow.y < 0.75, "si ni la baja llega, menos resolución: %s" % slow)
+	_use_test_settings()
+	await _open()
+	GameSettings.set_value("quality", GameSettings.Quality.MEDIUM)
+	_session.menu.open(true)
+	await _session.menu.measure(0.1)
+	check(_session.menu.visible and tree.paused, "vuelve al menú, en pausa")
+	check(GameSettings.get_value("quality") == GameSettings.Quality.MEDIUM and GameSettings.is_on("vsync"), "sin cambiar nada")
+	var panel: OptionsPanel = _session.menu.get_node("%Settings")
+	(panel.find_child("Recommended", true, false) as Button).pressed.emit()
+	check(GameSettings.get_value("quality") != GameSettings.Quality.MEDIUM or GameSettings.get_value("scale") <= 1.0, "se pone con un botón")
+	GameSettings.set_value("grass", 0)
+	_session.apply_options()
+	check(tree.get_nodes_in_group(GameSettings.GRASS_GROUP).all(func(view: Node) -> bool: return not (view as GeometryInstance3D).visible), "sin hierba")
+	GameSettings.set_value("grass", 2)
+	_session.apply_options()
+	check((tree.get_first_node_in_group(GameSettings.GRASS_GROUP) as GeometryInstance3D).visible, "y vuelve")
+	_session.menu.close()
+	await _close()
+	_use_test_settings()
 
 
 ## Cerrar la ventana no pierde nada: queda en el guardado automático.
