@@ -84,6 +84,76 @@ func test_temporary_crossing_accepts_planks_and_logs() -> void:
 	await _close()
 
 
+## Trozos puestos en fila sobre el barro: valen para los encargos y aguantan el vehículo.
+func test_log_road_makes_mud_firm() -> void:
+	await _open(3)
+	var contract: ContractDefinition = _find("road")
+	var road: RegionGenerator = _session.terrain.generator
+	var check_road := RoadCheck.new(_session.terrain, contract.road_stretch)
+	var before: float = check_road.get_share()
+	var forest: Timber = _session.terrain.timber
+	var laid: Array[WoodLog] = []
+	var z: float = contract.road_stretch.x + 0.2
+	while z > contract.road_stretch.y - 0.4:
+		var at: Vector2 = road.get_road_point(z)
+		var wood: WoodLog = forest.add_log(Obstacle.Kind.WIDE_FIR, 1.0, 2.2, false, Transform3D(Basis(), Vector3(60.0, 20.0, 0.0)))
+		wood.stuck = true
+		var place: Variant = LogRoad.find_place(wood, at, Vector2.UP, _session.terrain)
+		if not place is Transform3D:
+			check(false, "en %.1f: %s" % [z, place])
+			break
+		LogRoad.lay(wood, place, _session.terrain)
+		laid.append(wood)
+		await _wait(1)
+		z = wood.global_position.z - wood.radius * 2.0
+	await _wait(RoadCheck.WAIT_TICKS)
+	check(before < contract.required_share and check_road.get_share() >= contract.required_share,
+			"firme con %d troncos: de %.2f a %.2f" % [laid.size(), before, check_road.get_share()])
+	var gap: float = 0.0
+	for i: int in range(1, laid.size()):
+		gap = maxf(gap, laid[i].get_flat_distance(Vector2(laid[i - 1].global_position.x, laid[i - 1].global_position.z)) - laid[i].radius)
+	check(gap < 0.05, "pegados: %.2f" % gap)
+	var heights := PackedFloat32Array()
+	for wood: WoodLog in laid:
+		heights.append(wood.global_position.y)
+	# Pasa el vehículo por encima.
+	var start: Vector2 = road.get_road_point(contract.road_stretch.x + 5.0)
+	_session.vehicle.reset_to(Vector3(start.x, road.get_height(start), start.y), 0.0)
+	_session.set_mode(SpikeSession.Mode.DRIVING)
+	_session.set_physics_process(false)
+	for i: int in 900:
+		var ahead: Vector3 = _session.vehicle.global_position
+		var target: Vector2 = road.get_road_point(ahead.z - 5.0)
+		var local: Vector3 = _session.vehicle.to_local(Vector3(target.x, ahead.y, target.y))
+		_session.vehicle.steering = clampf(atan2(local.x, -local.z) * 1.8, -1.0, 1.0)
+		_session.vehicle.throttle = 0.9 if _session.vehicle.get_forward_speed() < 3.0 else 0.0
+		await tree.physics_frame
+		if ahead.z < contract.road_stretch.y - 3.0:
+			break
+	check(_session.vehicle.global_position.z < contract.road_stretch.y - 3.0, "cruza: %.1f" % _session.vehicle.global_position.z)
+	_session.set_physics_process(true)
+	_session.vehicle.throttle = 0.0
+	var sunk: float = 0.0
+	for i: int in laid.size():
+		sunk = maxf(sunk, heights[i] - laid[i].global_position.y)
+	check(sunk < 0.12, "se hunden poco: %.2f" % sunk)
+	# Se guardan puestos, y se pueden sacar.
+	var state: Dictionary = ForestSerializer.capture(_session.terrain)
+	check(ForestSerializer.is_valid(state), "vale para guardar")
+	ForestSerializer.restore(_session.terrain, state)
+	var kept: Array[WoodLog] = LogRoad.get_near(check_road.center, 30.0, _session.terrain)
+	check(kept.size() == laid.size(), "siguen puestos %d" % kept.size())
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	_session.player.place(kept[0].global_position + Vector3(0.0, 0.3, 0.9), 0.0)
+	await _wait(5)
+	check(_session.carrier.grab() and not _session.carrier.held.bedded, "se saca otra vez")
+	await _wait(20)
+	var count: int = LogRoad.get_near(check_road.center, 30.0, _session.terrain).size()
+	check(_session.carrier.find_bed() is Transform3D, "hay sitio: %s" % _session.carrier.find_bed())
+	check(_session.lay_log() and LogRoad.get_near(check_road.center, 30.0, _session.terrain).size() == count + 1, "y se asienta a mano")
+	await _close()
+
+
 func test_origin_and_firewood() -> void:
 	await _open(5)
 	var scree: ContractDefinition = _find("scree")

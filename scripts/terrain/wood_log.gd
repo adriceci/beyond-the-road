@@ -37,6 +37,12 @@ var stuck: bool = false:
 		stuck = value
 		freeze = value
 
+## Puesto en un camino de troncos (LogRoad). También está encajado, pero se puede volver a sacar.
+var bedded: bool = false:
+	set(value):
+		bedded = value
+		stuck = value
+
 var _moving: float = 0.0
 var _resting: float = 0.0
 var _hold: int = 0

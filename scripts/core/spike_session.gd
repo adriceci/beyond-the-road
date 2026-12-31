@@ -340,6 +340,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				garage.open(self)
 			elif get_mendable() != null:
 				mend_fence()
+			elif carrier.find_bed() != null:
+				lay_log()
 			else:
 				enter_vehicle()
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
@@ -670,6 +672,14 @@ func mend_fence() -> bool:
 	var count: int = SiteWork.mend_with(wood, _flatten(player.global_position), terrain)
 	player.animator.gesture(&"cargo_load", Vector3(piece.place.x, player.global_position.y, piece.place.y))
 	hud.show_message("Repuesta" if count == 1 else "Has repuesto %d tramos" % count)
+	return true
+
+
+## Asienta el tronco que se lleva en un camino de troncos.
+func lay_log() -> bool:
+	if not carrier.lay_down():
+		return false
+	player.animator.gesture(&"cargo_dump", player.global_position + player.global_basis.z * -1.0)
 	return true
 
 

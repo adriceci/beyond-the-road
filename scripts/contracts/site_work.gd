@@ -62,7 +62,7 @@ static func get_logs_in_way(contract: ContractDefinition, terrain: TerrainWorld)
 		return result
 	var generator: RegionGenerator = terrain.generator
 	for wood: WoodLog in terrain.timber.logs:
-		if wood.mass >= SMALL_KG and _is_in_way(wood, contract.clear_stretch, generator):
+		if wood.mass >= SMALL_KG and not wood.bedded and _is_in_way(wood, contract.clear_stretch, generator):
 			result.append(wood)
 	return result
 

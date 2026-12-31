@@ -269,6 +269,8 @@ func _get_actions() -> Array[PackedStringArray]:
 	_add_cable_actions(rows)
 	if session.get_mendable() != null:
 		rows.append(PackedStringArray(["Reponer lo roto con este tronco", "interact"]))
+	elif holding and session.carrier.find_bed() is Transform3D:
+		rows.append(PackedStringArray(["Asentar el tronco atravesado", "interact"]))
 	if holding:
 		rows.append(PackedStringArray(["Soltar el tronco", "drag_log"]))
 	elif not stone and not session.winch.is_attached() and session.carrier.can_grab(session.carrier.find_log()):
