@@ -71,6 +71,7 @@ static func _add_expansion(state: Dictionary) -> void:
 	if contracts is Dictionary and contracts.get("done") is PackedStringArray:
 		contracts["reputation"] = contracts["done"].size()
 	state["cars"] = {}
+	state["regions"] = {}
 	state["lights"] = false
 	state["dirt"] = 0.0
 	var weather := Weather.new(Climate.new(), GroundWeather.new())

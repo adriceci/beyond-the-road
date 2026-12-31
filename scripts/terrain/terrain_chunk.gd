@@ -17,6 +17,8 @@ var _resolution: int
 var _collision: TerrainCollisionBuilder
 
 var _collision_changed: bool = false
+## El suelo ya usa la textura de la nieve, la arena y el asfalto.
+var _has_extra: bool = false
 
 var _mesh_instance: MeshInstance3D
 var _clutter: MultiMeshInstance3D
@@ -27,7 +29,7 @@ var _water: MeshInstance3D
 ## grid_mesh, clutter y grass son la malla plana, las piedras y la hierba comunes a todos
 ## los chunks. Sin grass no se dibuja hierba. El nodo puede estar fuera del árbol.
 func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, grass: MultiMesh,
-		palette: MaterialPalette) -> void:
+		palette: MaterialPalette, grass_tint: Color = Color.WHITE) -> void:
 	_mesh_instance = $Mesh
 	_clutter = $Clutter
 	_grass = $Grass
@@ -45,7 +47,8 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 
 	var colors := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
 	for material: MaterialDefinition in palette.materials + [palette.rock]:
-		colors[palette.get_channel(material.material_id)] = material.surface_color
+		if palette.get_channel(material.material_id) < colors.size():
+			colors[palette.get_channel(material.material_id)] = material.surface_color
 	for shader_material: ShaderMaterial in [_mesh_instance.material_override,
 			_clutter.material_override, _grass.material_override, _water.material_override]:
 		shader_material.set_shader_parameter("surface_state", _surface.texture)
@@ -55,6 +58,7 @@ func setup(data: TerrainChunkData, grid_mesh: ArrayMesh, clutter: MultiMesh, gra
 		shader_material.set_shader_parameter("resolution", data.resolution)
 		shader_material.set_shader_parameter("spacing", data.sample_spacing)
 		shader_material.set_shader_parameter("grid_origin", data.chunk_id * (data.resolution - 1))
+		shader_material.set_shader_parameter("grass_tint", grass_tint)
 
 	if palette.water != null:
 		(_water.material_override as ShaderMaterial).set_shader_parameter("water_color", palette.water.surface_color)
@@ -110,6 +114,11 @@ func prepare(terrain: TerrainService, data: TerrainChunkData, regions: Array) ->
 func upload() -> void:
 	var start: int = Time.get_ticks_usec()
 	_surface.upload()
+	if _surface.extra_texture != null and not _has_extra:
+		_has_extra = true
+		var ground: ShaderMaterial = _mesh_instance.material_override
+		ground.set_shader_parameter("extra_materials", _surface.extra_texture)
+		ground.set_shader_parameter("has_extra", true)
 	last_mesh_ms += (Time.get_ticks_usec() - start) / 1000.0
 	if _collision_changed:
 		start = Time.get_ticks_usec()

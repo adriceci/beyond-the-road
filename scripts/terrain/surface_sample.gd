@@ -40,4 +40,4 @@ func get_friction() -> float:
 
 
 func _get_friction(definition: MaterialDefinition, wetness: float) -> float:
-	return definition.friction * (1.0 - 0.6 * definition.moisture_sensitivity * wetness)
+	return definition.friction * (1.0 - 0.6 * maxf(definition.moisture_sensitivity, 0.0) * wetness)

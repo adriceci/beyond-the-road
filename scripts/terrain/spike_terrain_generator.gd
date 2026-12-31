@@ -38,6 +38,8 @@ const POOL_FREEBOARD_M: float = 0.03
 @export_group("Hierba")
 ## Hierba fuera del camino, de 0 a 1. Con 0 no hay.
 @export_range(0.0, 1.0, 0.01) var grass_cover: float = 0.0
+## Multiplica el color de la hierba: más amarilla en lo seco.
+@export var grass_tint: Color = Color.WHITE
 
 @export_group("Desvíos")
 ## Pasos firmes por el bosque para rodear el barro. Cada uno es una lista de puntos (X, Z)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "lost_scout"
+title = "Más allá del camino"
+description = "Nadie ha vuelto de la estación desde que cerraron la carretera. Llega y mira si queda alguien."
+destination = "refuge"
+reward = 900
+level = 4
+reputation = 3

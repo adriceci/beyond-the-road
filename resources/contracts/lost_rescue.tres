@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "lost_rescue"
+title = "La última expedición"
+description = "Su vehículo sigue en el segundo banco de arena. Sácalo y avisa en la estación."
+destination = "refuge"
+reward = 1600
+level = 4
+reputation = 4
+stranded_at = Vector3(-10.9571, -166, 20)
+pull_out_m = "8.0"

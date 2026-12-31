@@ -15,6 +15,10 @@ uniform vec3 material_colors[3] : source_color;
 uniform int resolution = 129;
 uniform float spacing = 0.25;
 uniform vec3 grass_color : source_color = vec3(0.36, 0.41, 0.2);
+uniform vec3 grass_tint : source_color = vec3(1.0);
+// Parte visible de nieve, arena y asfalto, si el chunk tiene.
+uniform sampler2D extra_materials : filter_nearest, repeat_disable, hint_default_black;
+uniform bool has_extra = false;
 // Cuadrícula de 1 m del modo observador.
 uniform float grid_strength : hint_range(0.0, 1.0) = 0.0;
 // El tiempo (ver GroundWeather y WeatherView).
@@ -25,6 +29,7 @@ global uniform float weather_rain;
 
 varying vec3 state;
 varying vec3 weights;
+varying vec3 extra;
 varying vec2 ground;
 varying float hollow;
 varying float grass;
@@ -132,6 +137,55 @@ Ground get_gravel(vec3 base, vec2 p, float footprint, float firmness, float loos
 	return result;
 }
 
+// Nieve: ondulada por el viento donde está virgen; gris y prieta en las rodadas.
+Ground get_snow(vec2 p, float footprint, float firmness, float loose) {
+	Ground result;
+	vec2 bend = vec2(noise(p * 0.4), noise(p * 0.4 + 19.0)) * 2.0;
+	float broad = noise(p * 0.22 + bend * 0.4);
+	vec3 waves = noise_slope(vec2(p.x * 0.8 + bend.x * 0.4, p.y * 2.2)) * get_detail(0.5, footprint);
+	vec3 grit = noise_slope(p * 21.0) * get_detail(0.05, footprint);
+	float packed = smoothstep(0.35, 0.8, firmness) * (1.0 - loose);
+	vec3 clods = get_clods(p, footprint, 0.09);
+	vec3 color = mix(tone(0.80, 0.85, 0.92), tone(0.92, 0.94, 0.97), broad * 0.6 + waves.z * 0.4);
+	color = mix(color, tone(0.66, 0.71, 0.78) * mix(0.92, 1.06, grit.z), packed * 0.75);
+	color *= mix(1.0, clamp(clods.z, 0.85, 1.05), loose * 0.7);
+	result.color = color;
+	result.tilt = -waves.xy * 0.10 * (1.0 - packed) - grit.xy * mix(0.04, 0.09, packed) + clods.xy * loose * 0.6;
+	result.roughness = mix(0.82, 0.55, packed);
+	return result;
+}
+
+// Arena: rizos del viento donde está suelta o sin pisar.
+Ground get_sand(vec2 p, float footprint, float moisture, float firmness, float loose) {
+	Ground result;
+	vec2 bend = vec2(noise(p * 0.5), noise(p * 0.5 + 41.0)) * 1.8;
+	float broad = noise(p * 0.3 + bend * 0.5);
+	float seen = get_detail(0.16, footprint) * (1.0 - smoothstep(0.6, 0.85, firmness) * (1.0 - loose));
+	float phase = dot(p, vec2(7.0, 20.0)) + noise(p * 1.4) * 7.0;
+	vec3 grit = noise_slope(p * 34.0) * get_detail(0.03, footprint);
+	vec3 color = mix(tone(0.72, 0.60, 0.42), tone(0.86, 0.75, 0.55), broad * 0.7 + 0.15 + 0.15 * sin(phase) * seen);
+	result.color = color * mix(0.9, 1.1, grit.z) * mix(1.0, 0.55, smoothstep(0.2, 0.8, moisture));
+	result.tilt = vec2(0.33, 0.94) * cos(phase) * -0.16 * seen - grit.xy * 0.06;
+	result.roughness = mix(0.95, 0.6, smoothstep(0.4, 0.9, moisture));
+	return result;
+}
+
+// Asfalto viejo: árido fino, parches y grietas. Levantado se ve en trozos.
+Ground get_asphalt(vec2 p, float footprint, float moisture, float loose) {
+	Ground result;
+	float broad = noise(p * 0.35 + 7.0);
+	vec3 grit = noise_slope(p * 46.0) * get_detail(0.025, footprint);
+	Piece slab = find_piece(p * 0.75 + (vec2(noise(p * 2.3), noise(p * 2.3 + 9.0)) - 0.5) * 0.5);
+	float crack = (1.0 - smoothstep(0.012, 0.04, slab.edge)) * step(0.3, noise(p * 0.5 + 60.0)) * get_detail(0.06, footprint);
+	vec3 clods = get_clods(p, footprint, 0.11);
+	vec3 color = mix(tone(0.25, 0.26, 0.28), tone(0.37, 0.37, 0.38), broad * 0.7 + slab.id * 0.3);
+	color *= mix(0.8, 1.2, grit.z) * mix(1.0, 0.4, crack);
+	result.color = color * mix(1.0, clods.z, loose) * mix(1.0, 0.7, moisture);
+	result.tilt = -grit.xy * 0.08 + clods.xy * loose;
+	result.roughness = mix(0.9, 0.45, moisture);
+	return result;
+}
+
 void vertex() {
 	ivec2 texel = ivec2(VERTEX_ID % resolution, VERTEX_ID / resolution) + ivec2(1);
 	vec4 center = texelFetch(surface_state, texel, 0);
@@ -143,6 +197,7 @@ void vertex() {
 	NORMAL = normalize(vec3(left - right, 2.0 * spacing, up - down));
 	state = center.gba;
 	weights = texelFetch(surface_materials, texel, 0).rgb;
+	extra = has_extra ? texelFetch(extra_materials, texel, 0).rgb : vec3(0.0);
 	grass = texelFetch(grass_map, texel - ivec2(1), 0).r;
 	// Los huecos reciben menos luz del cielo: así se leen los surcos en sombra.
 	hollow = ((left + right + up + down) * 0.25 - center.r) / spacing;
@@ -188,10 +243,29 @@ void fragment() {
 	float far = smoothstep(16.0, 30.0, length(VERTEX));
 	float turf = grass * mix(0.72, 0.95, far);
 	tilt += mix(dry.tilt * (1.0 - turf), wet.tilt, mud) * weights.r;
-	earth = mix(earth, grass_color * mix(0.8, 1.15, patches) * mix(0.8, 1.1, clods), turf);
+	earth = mix(earth, grass_color * grass_tint * mix(0.8, 1.15, patches) * mix(0.8, 1.1, clods), turf);
 
 	vec3 rock = material_colors[2] * mix(0.8, 1.1, noise(ground * 4.0));
 	vec3 color = earth * weights.r + gravel * weights.g + rock * weights.b;
+	float extra_roughness = 0.0;
+	if (extra.r > 0.0) {
+		Ground snow = get_snow(ground, footprint, firmness, loose);
+		color += snow.color * extra.r;
+		tilt += snow.tilt * extra.r;
+		extra_roughness += snow.roughness * extra.r;
+	}
+	if (extra.g > 0.0) {
+		Ground sand = get_sand(ground, footprint, moisture, firmness, loose);
+		color += sand.color * extra.g;
+		tilt += sand.tilt * extra.g;
+		extra_roughness += sand.roughness * extra.g;
+	}
+	if (extra.b > 0.0) {
+		Ground asphalt = get_asphalt(ground, footprint, moisture, loose);
+		color += asphalt.color * extra.b;
+		tilt += asphalt.tilt * extra.b;
+		extra_roughness += asphalt.roughness * extra.b;
+	}
 	color *= 1.0 - clamp(hollow * 1.1, -0.12, 0.35);
 
 	vec2 cell = ground;
@@ -213,7 +287,8 @@ void fragment() {
 	tilt *= 1.0 - 0.8 * white;
 
 	ALBEDO = color * (1.0 - line * grid_strength);
-	ROUGHNESS = earth_roughness * weights.r + mix(0.9, 0.6, moisture) * weights.g + 0.85 * weights.b;
+	ROUGHNESS = earth_roughness * weights.r + mix(0.9, 0.6, moisture) * weights.g + 0.85 * weights.b
+			+ extra_roughness;
 	ROUGHNESS = mix(ROUGHNESS * mix(1.0, 0.6, weather_rain), 0.8, white);
 	SPECULAR = 0.4;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz);

@@ -7,7 +7,9 @@ extends RefCounted
 const RESALE: float = 0.5
 const PRICE_STEP: int = 5
 ## Euros por cada 100 kg. Poco: el dinero de verdad está en los encargos.
-const EURO_PER_100_KG: Dictionary[int, float] = {1: 3.0, 2: 12.0}
+const EURO_PER_100_KG: Dictionary[int, float] = {1: 3.0, 2: 12.0, 4: 8.0, 5: 20.0}
+## Estos se compran siempre; los demás solo salen en la lista si se lleva alguno.
+const ALWAYS: Array[int] = [1, 2]
 const WOOD_EURO_PER_100_KG: float = 15.0
 
 var _session: SpikeSession
@@ -50,7 +52,7 @@ func sell_kit(kit: Repairs.Kit) -> bool:
 
 ## Materiales que se compran, en su orden.
 func get_materials() -> Array[int]:
-	return EURO_PER_100_KG.keys()
+	return EURO_PER_100_KG.keys().filter(func(id: int) -> bool: return id in ALWAYS or get_stock(id) > 0.0)
 
 
 ## Lo que hay para vender de un material: en la mochila, en la pala y en el vehículo si está

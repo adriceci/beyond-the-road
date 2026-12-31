@@ -15,6 +15,8 @@ const WALL_FOOT_M: float = 3.0
 const BUMP_CELL_M: float = 4.0
 ## Un bache se nota hasta esta cantidad de radios.
 const BUMP_REACH: float = 2.5
+## Una capa más fina que esto no se pone.
+const MIN_PATCH_M: float = 0.005
 
 @export_group("Camino")
 ## Puntos (X, Z) por los que pasa. Las curvas se redondean.
@@ -44,6 +46,12 @@ const BUMP_REACH: float = 2.5
 ## Claros sin árboles: X, Z y radio.
 @export var clearings: Array[Vector3] = []
 
+@export_group("Otros materiales")
+## Nieve, arena, asfalto o grava sobre la tierra, de abajo arriba.
+@export var patches: Array[GroundPatch] = []
+## Sitios donde asoma la roca: X, Z y radio. Ahí no hay árboles.
+@export var outcrops: Array[Vector3] = []
+
 ## Baches que alcanzan cada celda de BUMP_CELL_M. Mirarlos todos en cada muestra sería lento.
 var _bump_cells: Dictionary[Vector2i, Array] = {}
 var _path: PackedVector2Array
@@ -53,6 +61,8 @@ var _heights: PackedFloat32Array
 ## Tramos de barro (posición en el camino, longitud, humedad y compactación) y de tierra blanda.
 var _puddles: Array[Vector4] = []
 var _soft: Array[Vector2] = []
+## Los tramos de cada capa, como posición y longitud en el camino.
+var _patch_ranges: Array[Array] = []
 
 
 func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChunkData:
@@ -70,8 +80,12 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 	plain.area = area
 	plain.layers.append(TerrainLayer.create(material,
 			soil_depth * area * material.get_density(ground_compaction), ground_compaction, ground_moisture))
+	for patch: GroundPatch in patches:
+		if patch.everywhere:
+			_lay(plain, patch, Vector2(patch.depth, patch.compaction))
 	_fill(data, plain)
 	var plain_depth: float = plain.get_height()
+	var covered: bool = plain.layers.size() > 1
 	for i: int in data.heights.size():
 		var grid: Vector2i = chunk_id * (resolution - 1) + data.get_sample_coords(i)
 		var point: Vector2 = Vector2(grid) * spacing - Vector2.ONE * data.get_size() * 0.5
@@ -82,8 +96,11 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 		var wet: Vector2 = _get_wetness(point)
 		var detour: float = 1.0 - smoothstep(-0.4, DETOUR_EDGE_M, detour_distances[i] - detour_width * 0.5)
 		data.grass[i] = roundi(_get_grass(point, lane, maxf(mud.x, wet.x), detour_distances[i]) * 255.0)
-		if lane <= 0.0 and mud.x <= 0.0 and gravel <= 0.0 and detour <= 0.0 and wet.x <= 0.0:
+		if lane <= 0.0 and mud.x <= 0.0 and gravel <= 0.0 and detour <= 0.0 and wet.x <= 0.0 \
+				and not _is_patched(point):
 			data.heights[i] = data.bedrock[i] + plain_depth
+			if covered:
+				data.bury_grass(i, material.material_id)
 			continue
 		var soft: float = _get_softness(alongs[i])
 		var compaction: float = lerpf(ground_compaction, detour_compaction, detour)
@@ -98,10 +115,18 @@ func generate(chunk_id: Vector2i, resolution: int, spacing: float) -> TerrainChu
 		column.layers.append(TerrainLayer.create(material,
 				soil_depth * area * material.get_density(compaction), compaction,
 				lerpf(moisture, mud.y, mud.x)))
+		var bare: float = _get_bareness(point)
+		if bare > 0.0:
+			# La roca sube lo que la tierra pierde: la superficie no se mueve.
+			column.bedrock += _thin(column, soil_depth * bare)
+			data.bedrock[i] = column.bedrock
+		var open: float = _get_openness(point)
+		for n: int in patches.size():
+			_lay(column, patches[n], patches[n].get_state(point, lane, alongs[i], _patch_ranges[n], open) * Vector2(1.0 - bare, 1.0))
 		if gravel > 0.0:
 			column.add_loose(landslide_material, gravel * area * landslide_material.loose_density, 0.1)
 		data.write_column(i, column)
-		data.bury_grass(i, materials.keys()[0])
+		data.bury_grass(i, material.material_id)
 	add_pools(data)
 	return data
 
@@ -152,6 +177,9 @@ func is_reserved(point: Vector2, margin: float, paths: Array[PackedVector2Array]
 			return true
 	if is_pool(point):
 		return true
+	for rock: Vector3 in outcrops:
+		if point.distance_to(Vector2(rock.x, rock.y)) < rock.z + margin:
+			return true
 	if _get_path_distance(point, paths, detour_width + margin) < detour_width * 0.5 + margin:
 		return true
 	var place: Vector2 = _locate(point)
@@ -206,6 +234,68 @@ func prepare() -> void:
 		_puddles.append(Vector4(_get_along(mud_stretches[i].x), mud_stretches[i].y, state.x, state.y))
 	for stretch: Vector2 in soft_stretches:
 		_soft.append(Vector2(_get_along(stretch.x), stretch.y))
+	for patch: GroundPatch in patches:
+		var ranges: Array[Vector2] = []
+		for stretch: Vector2 in patch.stretches:
+			ranges.append(Vector2(_get_along(stretch.x), stretch.y))
+		_patch_ranges.append(ranges)
+
+
+## Pone una capa en una columna. state es su grosor y su compactación.
+func _lay(column: TerrainColumn, patch: GroundPatch, state: Vector2) -> void:
+	if state.x < MIN_PATCH_M:
+		return
+	if not patch.on_top:
+		_thin(column, minf(state.x, soil_depth))
+	column.layers.append(TerrainLayer.create(patch.material,
+			state.x * column.area * patch.material.get_density(state.y), state.y, patch.moisture))
+
+
+## Quita grosor de la capa de abajo. Devuelve lo que ha quitado.
+static func _thin(column: TerrainColumn, depth: float) -> float:
+	if column.layers.is_empty():
+		return 0.0
+	var soil: TerrainLayer = column.layers[0]
+	var before: float = column.get_depth(soil)
+	if before - depth < MIN_PATCH_M:
+		column.layers.remove_at(0)
+		return before
+	soil.mass = (before - depth) * column.area * soil.material.get_density(soil.compaction)
+	return depth
+
+
+## De 0 a 1: lo cerca que está de una roca que asoma.
+func _get_bareness(point: Vector2) -> float:
+	var result: float = 0.0
+	for rock: Vector3 in outcrops:
+		var offset := point - Vector2(rock.x, rock.y)
+		if absf(offset.x) > rock.z * 1.3 or absf(offset.y) > rock.z * 1.3:
+			continue
+		var edge: float = 1.0 + 0.16 * sin(offset.angle() * 3.0 + rock.x) + 0.08 * sin(offset.angle() * 8.0)
+		result = maxf(result, 1.0 - smoothstep(0.72, 1.0, offset.length() / (rock.z * edge)))
+	return result
+
+
+## 0 en los claros, que están limpios de nieve, y 1 fuera.
+func _get_openness(point: Vector2) -> float:
+	var result: float = 1.0
+	for clearing: Vector3 in clearings:
+		result = minf(result, smoothstep(clearing.z * 0.7, clearing.z * 1.1, point.distance_to(Vector2(clearing.x, clearing.y))))
+	return result
+
+
+## Indica si aquí hay algo distinto de las capas que lo cubren todo.
+func _is_patched(point: Vector2) -> bool:
+	for rock: Vector3 in outcrops:
+		if point.distance_squared_to(Vector2(rock.x, rock.y)) < rock.z * rock.z * 1.6:
+			return true
+	for patch: GroundPatch in patches:
+		if patch.everywhere and _get_openness(point) < 1.0:
+			return true
+		for spot: Vector3 in patch.spots:
+			if point.distance_squared_to(Vector2(spot.x, spot.y)) < spot.z * spot.z * 1.6:
+				return true
+	return false
 
 
 func _get_along(z: float) -> float:

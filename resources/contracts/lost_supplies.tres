@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "lost_supplies"
+title = "Víveres para la estación"
+description = "Sí que queda alguien. Lleva 500 kg de cajas a la estación; los bancos de arena están donde siempre."
+destination = "refuge"
+reward = 1500
+level = 4
+repeatable = true
+reputation = 3
+required_kg = "500.0"
+material_id = 100
+provided = true

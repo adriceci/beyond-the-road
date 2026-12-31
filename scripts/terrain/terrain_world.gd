@@ -463,5 +463,5 @@ func _load_chunk(data: TerrainChunkData) -> void:
 	chunk.name = "Chunk_%d_%d" % [id.x, id.y]
 	chunk.position = service.get_chunk_origin(id)
 	add_child(chunk)
-	chunk.setup(data, _grid_mesh, _clutter, _grass, palette)
+	chunk.setup(data, _grid_mesh, _clutter, _grass, palette, generator.grass_tint)
 	_chunks[id] = chunk

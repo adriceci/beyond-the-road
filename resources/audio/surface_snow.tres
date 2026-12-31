@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SurfaceAudio" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/surface_audio.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+roll = &"ground_roll_snow"
+slip = &"ground_slip_snow"
+step = &"player_step_snow"
+dig = &"tool_dig_snow"
+drop = &"tool_drop_snow"
+rake = &"tool_rake_earth"
+dump = &"tool_dump_earth"
+packed_level = 0.6

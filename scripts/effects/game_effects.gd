@@ -7,7 +7,7 @@ extends Node3D
 const BURST_COPIES: int = 2
 const BURST_KINDS: Array[ParticleKind.Kind] = [ParticleKind.Kind.EARTH, ParticleKind.Kind.MUD,
 	ParticleKind.Kind.GRAVEL, ParticleKind.Kind.WOOD, ParticleKind.Kind.ROCK, ParticleKind.Kind.LEAVES,
-	ParticleKind.Kind.DUST]
+	ParticleKind.Kind.DUST, ParticleKind.Kind.SNOW, ParticleKind.Kind.SAND]
 ## Tras empezar un golpe de herramienta, parte de él en la que toca el suelo.
 const HIT_SHARE: float = 0.5
 const LOG_SPEED: float = 0.4
@@ -160,7 +160,7 @@ func _throw_material(material: MaterialDefinition, moisture: float, at: Vector3,
 
 
 func _raise_dust(surface: SurfaceSample, at: Vector3, speed: float, share: float) -> void:
-	if surface != null and surface.water_depth <= 0.01 and surface.moisture < 0.4:
+	if surface != null and surface.water_depth <= 0.01 and surface.moisture < 0.4 and not surface.material.is_snow:
 		burst(ParticleKind.Kind.DUST, at + Vector3.UP * 0.1, Vector3.UP, speed, share)
 
 

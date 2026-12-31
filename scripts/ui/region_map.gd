@@ -79,7 +79,7 @@ func _get_color(point: Vector2) -> Color:
 		return LAWN.darkened(0.25)
 	if surface.water_depth > 0.03:
 		return WATER
-	var color: Color = surface.material.surface_color.lerp(Color(0.24, 0.16, 0.1), surface.moisture * 0.6 * surface.material.moisture_sensitivity)
+	var color: Color = surface.material.surface_color.lerp(Color(0.24, 0.16, 0.1), surface.moisture * 0.6 * absf(surface.material.moisture_sensitivity))
 	var service: TerrainService = session.terrain.service
 	color = color.lerp(LAWN, 0.85 * service.get_grass(Vector2i(service.world_to_grid(point).round())))
 	color = color.lerp(Color.WHITE, surface.snow * 0.8)

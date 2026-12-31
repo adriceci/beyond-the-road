@@ -168,7 +168,7 @@ func get_grip(wheel: VehicleWheel) -> float:
 	if material.is_snow:
 		return tires[Ground.SNOW]
 	var grip: float = lerpf(tires[Ground.ROAD], tires[Ground.MUD],
-			clampf(wheel.surface.moisture * material.moisture_sensitivity * 1.6, 0.0, 1.0))
+			clampf(wheel.surface.moisture * maxf(material.moisture_sensitivity, 0.0) * 1.6, 0.0, 1.0))
 	return lerpf(grip, tires[Ground.SNOW], maxf(wheel.surface.snow, wheel.surface.frost * wheel.surface.moisture))
 
 

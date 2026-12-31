@@ -1,16 +1,19 @@
-[gd_resource type="Resource" script_class="MaterialPalette" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="MaterialPalette" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/materials/material_palette.gd" id="1_palette"]
 [ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="2_def"]
 [ext_resource type="Resource" path="res://resources/materials/earth.tres" id="3_earth"]
 [ext_resource type="Resource" path="res://resources/materials/rock.tres" id="4_rock"]
 [ext_resource type="Resource" path="res://resources/materials/gravel.tres" id="5_gravel"]
+[ext_resource type="Resource" path="res://resources/materials/snow.tres" id="8_snow"]
+[ext_resource type="Resource" path="res://resources/materials/sand.tres" id="9_sand"]
+[ext_resource type="Resource" path="res://resources/materials/asphalt.tres" id="10_asphalt"]
 [ext_resource type="Resource" path="res://resources/materials/supplies.tres" id="6_supplies"]
 [ext_resource type="Resource" path="res://resources/materials/water.tres" id="7_water"]
 
 [resource]
 script = ExtResource("1_palette")
 rock = ExtResource("4_rock")
-materials = Array[ExtResource("2_def")]([ExtResource("3_earth"), ExtResource("5_gravel")])
+materials = Array[ExtResource("2_def")]([ExtResource("3_earth"), ExtResource("5_gravel"), ExtResource("8_snow"), ExtResource("9_sand"), ExtResource("10_asphalt")])
 water = ExtResource("7_water")
 goods = Array[ExtResource("2_def")]([ExtResource("6_supplies")])

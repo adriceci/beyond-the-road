@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "forest_road"
+title = "El camino se deshace"
+description = "El primer barro del camino se traga hasta a los tractores. Déjalo firme: con grava, drenando el charco o con las dos cosas."
+destination = "cabin"
+reward = 720
+level = 1
+reputation = 3
+reward_upgrade = "tires_mud"
+required_share = 0.75
+road_stretch = Vector2(-41, -51)

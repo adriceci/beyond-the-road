@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "forest_supplies"
+title = "Comida para el aserradero"
+description = "Los del aserradero llevan dos semanas a base de latas. Súbeles 400 kg de cajas; te las cargamos aquí."
+destination = "refuge"
+reward = 560
+level = 1
+repeatable = true
+reputation = 2
+required_kg = "400.0"
+material_id = 100
+provided = true

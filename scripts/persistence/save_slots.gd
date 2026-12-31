@@ -32,6 +32,12 @@ static func read_summary(saves: SaveGameService, slot: String) -> Dictionary:
 	return data if data is Dictionary else {}
 
 
+## Región en la que se guardó, o vacío si no se sabe.
+static func get_region(saves: SaveGameService, slot: String) -> String:
+	var region: Variant = read_summary(saves, slot).get("region", "")
+	return region if region is String and RegionCatalog.has(region) else ""
+
+
 ## Una línea para la lista: dónde, cuánto dinero y cuándo.
 static func describe(saves: SaveGameService, slot: String) -> String:
 	if not saves.has_save(slot):

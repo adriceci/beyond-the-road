@@ -31,6 +31,7 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"lights": session.lights.is_on,
 		"dirt": session.dirt.amount,
 		"weather": session.weather.to_dictionary(),
+		"regions": session.other_regions.duplicate(),
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -131,6 +132,8 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		return "Los coches atascados no son válidos"
 	if not Weather.is_valid(state.get("weather")) or not state.get("dirt") is float:
 		return "El tiempo guardado no es válido"
+	if not RegionArchive.is_valid(state.get("regions")):
+		return "Las otras regiones guardadas no son válidas"
 	if not Roadside.is_valid(state.get("roadside")):
 		return "Las vallas guardadas no son válidas"
 
@@ -176,6 +179,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.lights.is_on = state["lights"]
 	session.dirt.amount = state["dirt"]
 	session.weather.restore(state["weather"])
+	session.other_regions = state["regions"].duplicate()
 	var body: TestVehicleController = session.vehicle
 	body.chassis_mass = vehicle["chassis_mass"]
 	body.set_cargo_mass(session.cargo.get_total_mass())

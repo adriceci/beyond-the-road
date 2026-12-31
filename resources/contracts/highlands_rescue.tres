@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "highlands_rescue"
+title = "Colgado en la curva"
+description = "Un todoterreno se ha quedado cruzado en la curva de la roca. Sácalo del paso y avisa en el mirador."
+destination = "lookout"
+reward = 820
+level = 2
+reputation = 3
+reward_upgrade = "tires_rock"
+stranded_at = Vector3(-18.7, -66, 30)
+pull_out_m = "6.0"

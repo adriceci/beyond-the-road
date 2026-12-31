@@ -26,8 +26,9 @@ extends Resource
 @export_group("Resistencia")
 ## Presión que soporta sin ceder, en seco y con compactación 1.
 @export_range(1.0, 1000.0, 1.0, "suffix:kPa") var bearing_strength_kpa: float = 100.0
-## Parte de la resistencia que se pierde con humedad 1 (de 0 a 1).
-@export_range(0.0, 1.0, 0.01) var moisture_sensitivity: float = 0.7
+## Parte de la resistencia que se pierde con humedad 1. Negativa si mojado aguanta más, como
+## la arena.
+@export_range(-1.0, 1.0, 0.01) var moisture_sensitivity: float = 0.7
 ## Fracción del asentamiento pendiente que se completa por pasada de rueda.
 @export_range(0.0, 1.0, 0.01) var compaction_rate: float = 0.4
 
@@ -64,4 +65,4 @@ func get_strength_kpa(compaction: float, moisture: float) -> float:
 
 ## Color aproximado para objetos que llevan este material, como la pala.
 func get_visible_color(moisture: float) -> Color:
-	return surface_color.darkened(0.7 * moisture_sensitivity * moisture)
+	return surface_color.darkened(0.7 * absf(moisture_sensitivity) * moisture)

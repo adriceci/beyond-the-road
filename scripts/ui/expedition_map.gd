@@ -107,6 +107,8 @@ func refresh() -> void:
 	for contract: ContractDefinition in session.contracts.active:
 		var place: Place = session.find_place(contract.destination)
 		_add_text("%s · %s" % [contract.title, place.get_short_name() if place != null else ""])
+	if RegionCatalog.has(session.terrain.world_id):
+		_add_regions()
 	side.add_child(HSeparator.new())
 	_add_text("Clic para poner o quitar la marca. Rueda para acercar y arrastrar para mover.", 0.7)
 	var close_button := Button.new()
@@ -114,6 +116,30 @@ func refresh() -> void:
 	close_button.pressed.connect(close)
 	side.add_child(close_button)
 	close_button.grab_focus.call_deferred()
+
+
+## Las demás regiones y lo que falta para ir a cada una.
+func _add_regions() -> void:
+	side.add_child(HSeparator.new())
+	side.add_child(HudStyle.make_label("Viajar", &"Heading"))
+	for id: String in RegionCatalog.LIST:
+		if id == session.terrain.world_id:
+			continue
+		var region: Dictionary = RegionCatalog.LIST[id]
+		var problem: String = session.get_travel_problem(id)
+		var button := Button.new()
+		button.text = region["name"]
+		button.tooltip_text = region["text"]
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.disabled = not problem.is_empty()
+		button.pressed.connect(_travel.bind(id))
+		side.add_child(button)
+		_add_text(problem if button.disabled else region["text"], 0.7)
+
+
+func _travel(id: String) -> void:
+	close()
+	session.travel(id)
 
 
 func _add_text(text: String, alpha: float = 1.0) -> void:

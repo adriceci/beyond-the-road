@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MaterialDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/materials/material_definition.gd" id="1_def"]
+[ext_resource type="Resource" path="res://resources/audio/surface_snow.tres" id="a_snow"]
+
+[resource]
+script = ExtResource("1_def")
+material_id = 3
+display_name = "Nieve"
+surface_color = Color(0.86, 0.9, 0.95, 1)
+ui_color = Color(0.86, 0.91, 0.96, 1)
+loose_density = 180.0
+dense_density = 480.0
+bearing_strength_kpa = 130.0
+moisture_sensitivity = 0.4
+compaction_rate = 0.65
+repose_degrees = 40.0
+plastic_flow = 0.01
+shear_rate = 0.03
+friction = 0.42
+is_snow = true
+audio = ExtResource("a_snow")

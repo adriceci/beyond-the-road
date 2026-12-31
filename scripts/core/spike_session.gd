@@ -74,6 +74,8 @@ var shovel: MaterialInventory
 var _tool_button: StringName = &""
 var saves := SaveGameService.new()
 var contracts := ContractBook.new()
+## Las demás regiones en las que se ha estado, comprimidas (ver RegionArchive).
+var other_regions: Dictionary = {}
 
 ## Modo al que se vuelve al dejar de observar.
 ## Repuestos y reparaciones en el campo.
@@ -999,7 +1001,7 @@ func autosave() -> void:
 ## Lo que se lee de esta partida en la lista de huecos.
 func get_summary() -> Dictionary:
 	var now: Dictionary = Time.get_datetime_dict_from_system()
-	return {"place": region_name, "money": contracts.money,
+	return {"place": region_name, "region": terrain.world_id, "money": contracts.money,
 		"date": "%02d/%02d/%d %02d:%02d" % [now["day"], now["month"], now["year"], now["hour"], now["minute"]]}
 
 
@@ -1043,6 +1045,10 @@ func open_game(slot: String) -> void:
 	if not saves.has_save(slot):
 		hud.show_message(saves.load_slot(slot).error)
 		return
+	var region: String = SaveSlots.get_region(saves, slot)
+	if RegionCatalog.has(terrain.world_id) and not region.is_empty() and region != terrain.world_id:
+		GameStart.replace(self, region, slot, {})
+		return
 	_opening = true
 	get_tree().paused = true
 	var screen: LoadingScreen = LOADING_SCREEN.instantiate()
@@ -1067,6 +1073,89 @@ func open_game(slot: String) -> void:
 	await screen.close()
 	screen.queue_free()
 	_opening = false
+	var saved: String = result.state.get("world_id", "")
+	if not result.ok and saved != terrain.world_id and RegionCatalog.has(saved):
+		GameStart.replace(self, saved, slot, {})
+
+
+## Lo que impide irse a otra región, o vacío.
+func get_travel_problem(world_id: String) -> String:
+	if not RegionCatalog.has(world_id) or not RegionCatalog.has(terrain.world_id):
+		return "No hay camino"
+	if contracts.get_level() < RegionCatalog.LIST[world_id]["level"]:
+		return "Hace falta la reputación «%s»" % ContractBook.LEVEL_NAMES[RegionCatalog.LIST[world_id]["level"]]
+	if not places.any(func(place: Place) -> bool: return place.is_in_zone(vehicle.global_position)):
+		return "Aparca antes en la zona marcada de un sitio"
+	if mode != Mode.DRIVING:
+		return "Sube antes al vehículo"
+	if terrain.planks.get_left() < Planks.COUNT:
+		return "Recoge antes las planchas que has dejado puestas"
+	if winch.is_attached():
+		return "Suelta antes el cabrestante"
+	return ""
+
+
+## Se va a otra región con el vehículo y todo lo que lleva. Esta queda como está.
+func travel(world_id: String) -> GameStart:
+	if world_id == terrain.world_id or not get_travel_problem(world_id).is_empty() or _opening:
+		return null
+	while is_saving():
+		_finish_save()
+	wheel_deformation.flush()
+	return GameStart.replace(self, world_id, save_slot, WorldSnapshot.capture(self))
+
+
+## Llega de otra región. state es la partida tal como estaba al salir de ella.
+func arrive(state: Dictionary, report: Callable) -> void:
+	_opening = true
+	get_tree().paused = true
+	var fresh: Dictionary = {} if (state["regions"] as Dictionary).has(terrain.world_id) else WorldSnapshot.capture(self)
+	var chunks: Array[TerrainChunkData] = []
+	var result: SaveResult = await _unpack_in_background(state, fresh, chunks)
+	if not result.ok and fresh.is_empty():
+		# Lo guardado de esta región no vale: mejor empezarla de nuevo que perder el resto.
+		push_warning(result.error)
+		fresh = WorldSnapshot.capture(self)
+		chunks.clear()
+		result = await _unpack_in_background(state, fresh, chunks)
+	if result.ok:
+		if fresh.is_empty():
+			WorldSnapshot.place_terrain(self, chunks)
+			await terrain.refresh_gradually(get_tree(), report)
+		WorldSnapshot.place_rest(self, result.state)
+		set_mode(Mode.DRIVING)
+		respawn_vehicle()
+	else:
+		hud.show_message(result.error)
+	get_tree().paused = false
+	_opening = false
+
+
+func _unpack_in_background(state: Dictionary, fresh: Dictionary, chunks: Array[TerrainChunkData]) -> SaveResult:
+	_load_thread = Thread.new()
+	_load_thread.start(_unpack_region.bind(state, fresh, chunks))
+	while _load_thread.is_alive():
+		await get_tree().process_frame
+	var result: SaveResult = _load_thread.wait_to_finish()
+	_load_thread = null
+	return result
+
+
+## Guarda comprimida la región que se deja y monta la partida de esta. Se ejecuta en otro hilo.
+func _unpack_region(state: Dictionary, fresh: Dictionary, chunks: Array[TerrainChunkData]) -> SaveResult:
+	var regions: Dictionary = (state["regions"] as Dictionary).duplicate()
+	var world: Dictionary = fresh
+	if fresh.is_empty():
+		world = RegionArchive.unpack(regions[terrain.world_id])
+		if world.is_empty():
+			return SaveResult.failure("La región guardada no es válida")
+	else:
+		world["book"] = {"active": PackedStringArray(), "done": PackedStringArray(), "delivered": {}}
+	regions.erase(terrain.world_id)
+	regions[state["world_id"]] = RegionArchive.pack(state)
+	var arrival: Dictionary = RegionArchive.arrive(state, world, regions)
+	var error: String = WorldSnapshot.check(self, arrival, chunks)
+	return SaveResult.success(arrival) if error.is_empty() else SaveResult.failure(error)
 
 
 ## Lee y comprueba una partida sin cambiar nada. Se ejecuta en otro hilo.
@@ -1075,7 +1164,9 @@ func _read_game(slot: String, chunks: Array[TerrainChunkData]) -> SaveResult:
 	if result.ok:
 		var error: String = WorldSnapshot.check(self, result.state, chunks)
 		if not error.is_empty():
-			return SaveResult.failure(error)
+			var failed: SaveResult = SaveResult.failure(error)
+			failed.state = result.state
+			return failed
 	return result
 
 
