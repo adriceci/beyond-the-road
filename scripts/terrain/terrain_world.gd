@@ -50,6 +50,8 @@ var obstacles := ObstacleMap.new()
 var timber: Timber
 ## Piedras pequeñas. Null si no hay bosque.
 var stones: Stones
+## Planchas de tracción puestas.
+var planks: Planks
 ## Hunde lo que pisan las ruedas.
 var press: GroundPress
 
@@ -87,6 +89,10 @@ func _ready() -> void:
 		plant(_forest_map)
 	if closed_border:
 		_close_border()
+	planks = Planks.new()
+	planks.name = "Planks"
+	add_child(planks)
+	planks.setup(self)
 	refresh()
 
 
@@ -185,15 +191,21 @@ func _prepare_chunk(i: int) -> void:
 	_chunks[id].prepare(service, service.get_chunk_data(id), _dirty_regions[id])
 
 
-## Los troncos que estaban quietos notan que su suelo ha cambiado.
+## Lo que está apoyado nota que su suelo ha cambiado: troncos, piedras y planchas.
 func _wake_timber() -> void:
+	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
+	var bridged: bool = planks != null and not planks.planks.is_empty()
+	if not (loose or bridged):
+		return
 	for id: Vector2i in _dirty_ids:
-		if timber != null and not (timber.logs.is_empty() and stones.stones.is_empty()):
-			for region: Rect2i in _dirty_regions[id]:
-				var from: Vector2 = service.grid_to_world(region.position)
-				var area := Rect2(from, Vector2(region.size) * sample_spacing)
+		for region: Rect2i in _dirty_regions[id]:
+			var from: Vector2 = service.grid_to_world(region.position)
+			var area := Rect2(from, Vector2(region.size) * sample_spacing)
+			if loose:
 				timber.wake(area)
 				stones.settle(area)
+			if bridged:
+				planks.settle(area)
 
 
 ## Sustituye los datos de un chunk, por ejemplo por los de una partida. Después hay que

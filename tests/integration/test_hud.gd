@@ -11,6 +11,8 @@ func test_bar_has_nine_slots_and_the_wheel_skips_empty_ones() -> void:
 	await _start()
 	await _tap("interact")
 	var tools: ToolController = _session.tools
+	tools.tools[7] = null
+	tools.tools[8] = null
 	check((_session.hud.get_node("%ToolBar") as ToolBar).get_child_count() == 9, "nueve huecos")
 	await _tap("next_tool")
 	check(tools.current == tools.tools[1], "hacia arriba, la siguiente")
@@ -101,7 +103,7 @@ func test_every_control_is_listed() -> void:
 			check(line.get_child_count() >= 2, "%s: fila con texto y tecla" % path)
 			if line.get_child_count() > 0:
 				listed.append((line.get_child(0) as Label).text)
-	check(listed.size() == 19, "%d controles" % listed.size())
+	check(listed.size() == 20, "%d controles" % listed.size())
 	check(listed.has("Arrastrar tronco") and listed.has("Freno"), "controles: %s" % listed)
 	_session.set_mode(SpikeSession.Mode.OBSERVING)
 	await _wait(2)

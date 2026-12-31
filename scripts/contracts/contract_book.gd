@@ -92,6 +92,14 @@ func collect(contract: ContractDefinition) -> int:
 	return payment
 
 
+## Paga con el dinero disponible. Devuelve false sin cambios si no llega.
+func spend(amount: int) -> bool:
+	if amount < 0 or amount > money:
+		return false
+	money -= amount
+	return true
+
+
 func to_dictionary() -> Dictionary:
 	var ids := PackedStringArray()
 	for contract: ContractDefinition in active:

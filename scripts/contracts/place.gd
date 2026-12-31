@@ -7,6 +7,8 @@ extends Node3D
 const BUILDING_LAYER: int = 32
 ## Distancia desde la que se lee el tablón.
 const BOARD_REACH_M: float = 2.6
+## Medidas de la planta del banco de trabajo.
+const BENCH_SIZE := Vector2(1.9, 0.8)
 
 @export var place_id: String = ""
 ## Con artículo, para usarlo en frases: «la cabaña».
@@ -21,6 +23,8 @@ const BOARD_REACH_M: float = 2.6
 @onready var building: Node3D = $Building
 @onready var board: Node3D = $Board
 @onready var zone: Decal = $Zone
+## Banco de trabajo del taller, o null si aquí no hay.
+@onready var bench: Node3D = get_node_or_null("Workbench")
 
 
 func settle(generator: SpikeTerrainGenerator) -> void:
@@ -32,6 +36,8 @@ func settle(generator: SpikeTerrainGenerator) -> void:
 			top = maxf(top, _get_height(generator, building.global_transform * corner))
 	building.global_position.y = top
 	board.global_position.y = _get_height(generator, board.global_position)
+	if bench != null:
+		bench.global_position.y = _get_height(generator, bench.global_position)
 	zone.global_position.y = _get_height(generator, zone.global_position)
 	zone.size = Vector3(zone_size.x, zone.size.y, zone_size.y)
 
@@ -44,13 +50,18 @@ func is_at_board(point: Vector3) -> bool:
 	return get_board_distance(point) <= BOARD_REACH_M
 
 
-## «de la cabaña», «del refugio».
 ## Sin artículo y con mayúscula, como en un letrero.
 func get_short_name() -> String:
 	var short: String = display_name.substr(display_name.find(" ") + 1)
 	return short.left(1).to_upper() + short.substr(1)
 
 
+## INF si aquí no hay banco de trabajo.
+func get_bench_distance(point: Vector3) -> float:
+	return _flatten(bench.global_position).distance_to(_flatten(point)) if bench != null else INF
+
+
+## «de la cabaña», «del refugio».
 func get_name_with_of() -> String:
 	return "d" + display_name if display_name.begins_with("el ") else "de " + display_name
 
@@ -60,8 +71,10 @@ func is_in_zone(point: Vector3) -> bool:
 	return _is_inside(zone, zone_size, point)
 
 
-## Indica si el punto cae en la construcción, con un margen alrededor.
+## Indica si el punto cae en la construcción o en el banco, con un margen alrededor.
 func is_in_building(point: Vector3, margin: float) -> bool:
+	if bench != null and _is_inside(bench, BENCH_SIZE + Vector2.ONE * margin * 2.0, point):
+		return true
 	return _is_inside(building, footprint + Vector2.ONE * margin * 2.0, point)
 
 

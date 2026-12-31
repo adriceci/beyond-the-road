@@ -26,6 +26,20 @@ func draw_on_ground(center: Vector3, radius: float, terrain: TerrainService, col
 	_draw_ribbon(points, color, eye)
 
 
+## Rectángulo apoyado en el terreno. size es el ancho y el largo.
+func draw_box_on_ground(center: Vector2, yaw: float, size: Vector2, terrain: TerrainService, color: Color,
+		eye: Vector3) -> void:
+	var points := PackedVector3Array()
+	var corners: Array[Vector2] = [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]
+	for i: int in 4:
+		for n: int in 8:
+			var at: Vector2 = center + (corners[i].lerp(corners[(i + 1) % 4], n / 8.0) * size).rotated(-yaw)
+			var surface: SurfaceSample = terrain.get_surface_sample(Vector3(at.x, 0.0, at.y))
+			points.append(Vector3(at.x, (surface.height if surface != null else 0.0) + 0.04, at.y))
+	points.append(points[0])
+	_draw_ribbon(points, color, eye)
+
+
 ## Círculo sobre una superficie cualquiera. Se inclina hacia la cámara para que no se vea de
 ## canto en una pared de lado.
 func draw_circle(center: Vector3, normal: Vector3, radius: float, color: Color, eye: Vector3) -> void:

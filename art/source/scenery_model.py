@@ -305,7 +305,38 @@ def _fence(name, broken):
     return root
 
 
+def traction_plank():
+    """Plancha de tracción de 1,5 x 0,38 m, tumbada a lo largo de Y y con tacos por arriba."""
+    root = empty("TractionPlank")
+    kit = MeshKit()
+    kit.box((0, 0, 0.018), (0.38, 1.36, 0.022), "ToolOrange", bevel=0.005)
+    for s in (-1, 1):
+        kit.box((s * 0.175, 0, 0.028), (0.03, 1.40, 0.036), "ToolOrange", bevel=0.006)
+        kit.box((0, s * 0.715, 0.026), (0.34, 0.07, 0.018), "ToolOrange", bevel=0.005, rot=Matrix.Rotation(-s * 0.16, 3, "X"))
+        kit.box((0, s * 0.60, 0.031), (0.14, 0.05, 0.006), "SteelDark")
+    for i in range(11):
+        for x in ((-0.10, 0.0, 0.10) if i % 2 else (-0.05, 0.05)):
+            kit.box((x, -0.50 + i * 0.10, 0.036), (0.055, 0.035, 0.020), "ToolOrange", taper=(0.6, 0.6))
+    kit.build("Plank", parent=root)
+    return root
+
+
+def winch():
+    """Cabrestante para el enganche delantero. El origen es el punto por donde sale el cable (-Y es hacia el vehículo)."""
+    root = empty("Winch")
+    kit = MeshKit()
+    kit.box((0, -0.10, 0.0), (0.50, 0.03, 0.17), "SteelDark", bevel=0.006)
+    kit.rod((-0.13, -0.05, 0), (0.13, -0.05, 0), 0.055, "Steel", sides=12)
+    for s in (-1, 1):
+        kit.rod((s * 0.13, -0.05, 0), (s * 0.15, -0.05, 0), 0.075, "SteelDark", sides=12)
+        kit.box((s * 0.20, -0.05, 0), (0.10, 0.12, 0.13), "ToolOrange", bevel=0.012)
+    kit.box((0, 0.015, 0), (0.24, 0.02, 0.07), "SteelDark", bevel=0.006)
+    kit.build("WinchMesh", parent=root)
+    return root
+
+
 BUILDERS = {
+    "traction_plank": traction_plank, "winch": winch,
     "fir_slim": fir_slim, "fir_wide": fir_wide, "fir_dead": fir_dead, "bush": bush, "grass_tuft": grass_tuft,
     "stump": stump, "log": log,
     "rock_a": lambda: _rock("RockA", 11, 7, False), "rock_b": lambda: _rock("RockB", 23, 6, True), "rock_c": lambda: _rock("RockC", 37, 8, False, 0.06),

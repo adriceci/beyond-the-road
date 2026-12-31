@@ -19,6 +19,8 @@ static func capture(session: SpikeSession) -> Dictionary:
 		"inventories": inventories,
 		"forest": ForestSerializer.capture(session.terrain),
 		"contracts": session.contracts.to_dictionary(),
+		"tools": session.tools.toolbox.to_dictionary(),
+		"planks": session.terrain.planks.to_array(),
 		"walking": session.is_on_foot(),
 		"vehicle": {
 			"transform": vehicle.global_transform,
@@ -97,6 +99,8 @@ static func check(session: SpikeSession, state: Dictionary, chunks: Array[Terrai
 		return "El bosque guardado no es válido"
 	if not session.contracts.is_valid(state.get("contracts")):
 		return "Los encargos guardados no son válidos"
+	if not Toolbox.is_valid(state.get("tools")) or not Planks.is_valid(state.get("planks")):
+		return "Las herramientas guardadas no son válidas"
 
 	return ""
 
@@ -109,6 +113,7 @@ static func place_terrain(session: SpikeSession, chunks: Array[TerrainChunkData]
 		session.terrain.replace_chunk(data)
 	session.carrier.release()
 	session.tools.hands.release()
+	session.winch.release()
 
 
 ## Último paso: el bosque, lo que se lleva, el vehículo y el personaje.
@@ -121,6 +126,8 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	for inventory: MaterialInventory in terrain.materials.get_inventories():
 		inventory.restore(inventories[inventory.inventory_id])
 	session.contracts.restore(state["contracts"])
+	session.tools.toolbox.restore(state["tools"])
+	terrain.planks.restore(state["planks"])
 	var body: TestVehicleController = session.vehicle
 	body.chassis_mass = vehicle["chassis_mass"]
 	body.set_cargo_mass(session.cargo.get_total_mass())
@@ -130,7 +137,7 @@ static func place_rest(session: SpikeSession, state: Dictionary) -> void:
 	session.leave_obstacles()
 
 
-## Huella del terreno, los inventarios, el bosque y los encargos, para comparar dos estados.
+## Huella de todo lo que no se mueve solo, para comparar dos estados.
 static func get_digest(state: Dictionary) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
@@ -140,5 +147,6 @@ static func get_digest(state: Dictionary) -> String:
 			context.update(var_to_bytes(chunk[key]))
 	context.update(var_to_bytes(state["inventories"]))
 	context.update(var_to_bytes(state["forest"]))
-	context.update(var_to_bytes(state["contracts"]))
+	for key: String in ["contracts", "tools", "planks"]:
+		context.update(var_to_bytes(state[key]))
 	return context.finish().hex_encode()

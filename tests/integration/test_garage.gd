@@ -1,0 +1,156 @@
+extends TestCase
+## Fase E: el taller, los huecos de la barra y el rescate.
+
+const SCENE: PackedScene = preload("res://scenes/region/valley.tscn")
+
+var _session: SpikeSession
+
+
+## E-01 y E-02: se empieza con lo justo y se compra con lo que se gana.
+func test_e01_buy_a_tool() -> void:
+	await _open_at_bench()
+	var box: Toolbox = _session.tools.toolbox
+	check(box.to_dictionary()["owned"] == PackedStringArray(["shovel", "shovel_fill", "chainsaw", "hands"]), "las del principio")
+	check(_texts().has("Abrir el taller"), "%s" % _texts())
+	await _tap("interact")
+	check(_session.garage.visible and tree.paused and not _session.hud.visible, "se abre y detiene el juego")
+	check(_session.garage.get_node("%Rows").get_child_count() == 9, "nueve herramientas")
+	var compactor: ToolDefinition = _find("compactor")
+	await _press("compactor")
+	check(_buttons().is_empty(), "sin dinero no hay botón: %s" % _buttons())
+	check(not _session.buy_tool(compactor), "ni se puede")
+	_session.contracts.money = 150
+	await _press("compactor")
+	check(_buttons() == PackedStringArray(["Comprar por 120 €"]), "%s" % _buttons())
+	await _press_detail(0)
+	check(box.owns(compactor) and _session.contracts.money == 30, "comprado")
+	check(box.slots[4] == compactor, "en el primer hueco libre")
+	check(not _session.buy_tool(compactor) and _session.contracts.money == 30, "una sola vez")
+	await _tap("interact")
+	check(not _session.garage.visible and not tree.paused, "la misma tecla lo cierra")
+	await _finish()
+
+
+## E-03: se cambian de hueco sin perder ninguna.
+func test_e03_slots() -> void:
+	await _open_at_bench()
+	var box: Toolbox = _session.tools.toolbox
+	var hands: ToolDefinition = _find("hands")
+	await _tap("interact")
+	await _press("hands")
+	(_session.garage.get_node("%DetailRows/Slots").get_child(0) as Button).pressed.emit()
+	await _wait(3)
+	check(box.slots[0] == hands and box.slots[3].tool_id == "shovel", "se cambian el sitio")
+	for id: String in ["shovel_fill", "chainsaw", "shovel"]:
+		check(box.unassign(_find(id)), "se quita %s" % id)
+	check(not box.unassign(hands), "la última no")
+	check(_session.tools.current == hands, "la elegida sigue en la barra")
+	check(_session.tools.find_tool(ToolDefinition.Action.DEPOSIT) != null, "el botón derecho sigue depositando")
+	await _finish()
+
+
+## E-04: se guarda, y una partida anterior conserva las que tenía.
+func test_e04_saves() -> void:
+	await _open_at_bench()
+	var box: Toolbox = _session.tools.toolbox
+	_session.contracts.money = 500
+	_session.buy_tool(_find("rake"))
+	box.assign(_find("rake"), 8)
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	box.unassign(_find("rake"))
+	check(WorldSnapshot.restore(_session, state).is_empty(), "se carga")
+	check(box.slots[8] == _find("rake") and _session.contracts.money == 420, "como estaba")
+	var old: Dictionary = WorldSnapshot.capture(_session)
+	old.erase("tools")
+	old.erase("planks")
+	check(SaveVersionMigrator.migrate(old, 12).is_empty() and WorldSnapshot.restore(_session, old).is_empty(), "versión 12")
+	check(box.owns(_find("pickaxe")) and box.slots[6] == _find("hands") and not box.owns(_find("winch")), "las siete de siempre")
+	state["tools"]["slots"][0] = "winch"
+	check(not WorldSnapshot.restore(_session, state).is_empty(), "un hueco con algo que no se tiene no vale")
+	await _finish()
+
+
+## E-10: la grúa cobra, pero nunca más de lo que hay.
+func test_e10_rescue() -> void:
+	await _open_at_bench()
+	_session.contracts.money = 100
+	for left: int in [20, 0]:
+		_session.vehicle.reset_to(Vector3(0.0, 1.0, -20.0), 0.0)
+		await _wait(5)
+		await _tap("reset_vehicle")
+		check(_session.menu.visible and _session.vehicle.position.z < -10.0, "antes pregunta")
+		(_session.menu.get_node("%Answers").get_child(0) as Button).pressed.emit()
+		await _wait(10)
+		check(_session.vehicle.position.z > 0.0 and _session.contracts.money == left, "quedan %d €" % _session.contracts.money)
+		check(_session.is_near_vehicle(), "y quien va a pie, al lado")
+	await _finish()
+
+
+func _find(id: String) -> ToolDefinition:
+	for tool: ToolDefinition in _session.tools.toolbox.catalog:
+		if tool.tool_id == id:
+			return tool
+	return null
+
+
+func _press(id: String) -> void:
+	(_session.garage.get_node("%Rows").get_node(id) as Button).pressed.emit()
+	await _wait(3)
+
+
+func _press_detail(index: int) -> void:
+	for item: Node in _session.garage.get_node("%DetailRows").get_children():
+		if item is Button:
+			if index == 0:
+				(item as Button).pressed.emit()
+				break
+			index -= 1
+	await _wait(3)
+
+
+func _buttons() -> PackedStringArray:
+	var result := PackedStringArray()
+	for item: Node in _session.garage.get_node("%DetailRows").get_children():
+		if item is Button:
+			result.append((item as Button).text)
+	return result
+
+
+func _texts() -> PackedStringArray:
+	return (_session.hud.get_node("%Actions") as ActionList).get_texts()
+
+
+func _open_at_bench() -> void:
+	_session = SCENE.instantiate()
+	_session.saves = SaveGameService.new("user://test_garage")
+	tree.root.add_child(_session)
+	await _wait(30)
+	await _tap("interact")
+	var bench: Node3D = _session.places[0].bench
+	var front: Vector3 = -bench.global_basis.z
+	var point: Vector3 = bench.global_position + front * 1.3
+	point.y = _session.terrain.service.get_surface_sample(point).height
+	_session.player.place(point, atan2(front.x, front.z))
+	await _wait(5)
+
+
+func _finish() -> void:
+	tree.paused = false
+	_session.queue_free()
+	await _wait(3)
+
+
+func _tap(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await _wait(3)
+	event = InputEventAction.new()
+	event.action = action
+	Input.parse_input_event(event)
+	await _wait(3)
+
+
+func _wait(ticks: int) -> void:
+	await TerrainFixture.wait_ticks(tree, ticks)

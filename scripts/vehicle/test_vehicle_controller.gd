@@ -57,6 +57,9 @@ var steering: float = 0.0
 ## De 0 a 1.
 var brake: float = 0.0
 
+## Un cable tira de él: no se pone solo el freno de estacionamiento.
+var towed: bool = false
+
 var terrain: TerrainService
 var wheels: Array[VehicleWheel] = []
 
@@ -114,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	var opposes: bool = throttle * speed < 0.0 and absf(speed) > 0.5
 	var brake_command: float = maxf(brake, absf(throttle)) if opposes else brake
 	# Freno de estacionamiento automático: sin mandos y casi parado, no rueda.
-	if absf(throttle) < 0.01 and absf(speed) < 0.3:
+	if absf(throttle) < 0.01 and absf(speed) < 0.3 and not towed:
 		brake_command = 1.0
 	var drive_force: float = 0.0
 	if not opposes:
@@ -186,6 +189,8 @@ func _update_contact(wheel: VehicleWheel, compression: float, drive_force: float
 	if terrain != null and not wheel.on_wood:
 		wheel.surface = terrain.get_surface_sample(wheel.contact_point)
 	var friction: float = WOOD_FRICTION if wheel.on_wood else 0.8
+	if wheel.pressed is Plank:
+		friction = Plank.FRICTION
 	var rolling_resistance: float = 0.015
 	if wheel.surface != null:
 		friction = wheel.surface.get_friction()
