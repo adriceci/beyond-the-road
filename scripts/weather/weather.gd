@@ -25,6 +25,8 @@ const SKY_SECONDS := Vector2(200.0, 480.0)
 const BLEND_SECONDS: float = 40.0
 ## Los tiempos que se deciden por adelantado. Son los que salen en la previsión.
 const PLANNED: int = 2
+## Si salen varios iguales seguidos se decide alguno más, para saber cuándo cambia de verdad.
+const MAX_PLANNED: int = 8
 ## Lo que el suelo se moja y se seca por segundo, y lo que cuaja y se funde la nieve.
 const SOAK_SPEED: float = 0.0032
 const DRY_SPEED: float = 0.0009
@@ -46,6 +48,8 @@ var clouds: float = 0.0
 var rain: float = 0.0
 var fog: float = 0.0
 var temperature: float = 14.0
+## Cuánto hay de las nubes de cada clima, de 0 a 1. Entre todas suman 1.
+var cloud_shares: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0]
 
 var _sky_left: float = 300.0
 ## Lo que viene después, en orden: qué cielo (x) y cuántos segundos dura (y).
@@ -93,6 +97,8 @@ func advance(delta: float) -> void:
 	clouds = move_toward(clouds, look.x, delta / BLEND_SECONDS)
 	rain = move_toward(rain, look.y, delta / BLEND_SECONDS)
 	fog = move_toward(fog, look.z, delta / BLEND_SECONDS)
+	for kind: int in cloud_shares.size():
+		cloud_shares[kind] += ((1.0 if kind == sky else 0.0) - cloud_shares[kind]) * (1.0 - exp(-delta * 3.0 / BLEND_SECONDS))
 	temperature = lerpf(temperature, _get_wanted_temperature(), 1.0 - exp(-delta / 60.0))
 	_change_ground(delta)
 
@@ -104,7 +110,8 @@ func set_sky(value: Kind) -> void:
 
 
 func _plan() -> void:
-	while _planned.size() < PLANNED:
+	while _planned.size() < PLANNED or (_planned.size() < MAX_PLANNED
+			and _planned.all(func(next: Vector2) -> bool: return int(next.x) == sky)):
 		_planned.append(Vector2(_pick_sky(), _random.randf_range(SKY_SECONDS.x, SKY_SECONDS.y)))
 
 
@@ -119,6 +126,17 @@ func get_forecast() -> Array[Vector2]:
 			result[-1].y = end
 		else:
 			result.append(Vector2(next.x, end))
+	return result
+
+
+## Lo que hay ahora y el siguiente cambio: hora a la que empieza (x), qué cielo (y) y qué
+## temperatura habrá (z). Si no se espera ningún cambio, solo lo de ahora.
+func get_slots() -> Array[Vector3]:
+	var result: Array[Vector3] = [Vector3(hour, sky, temperature)]
+	var parts: Array[Vector2] = get_forecast()
+	if parts.size() > 1:
+		var look: Vector3 = LOOKS[int(parts[1].x)]
+		result.append(Vector3(parts[0].y, parts[1].x, _get_usual_temperature(parts[0].y, look.x, look.y)))
 	return result
 
 
@@ -143,7 +161,13 @@ func settle() -> void:
 	clouds = look.x
 	rain = look.y
 	fog = look.z
+	_settle_clouds()
 	temperature = _get_wanted_temperature()
+
+
+func _settle_clouds() -> void:
+	for kind: int in cloud_shares.size():
+		cloud_shares[kind] = 1.0 if kind == sky else 0.0
 
 
 ## Pasan las horas sin jugarlas, por ejemplo al viajar o al dormir.
@@ -170,9 +194,13 @@ func _pick_sky() -> Kind:
 
 
 func _get_wanted_temperature() -> float:
+	return _get_usual_temperature(hour, clouds, rain)
+
+
+func _get_usual_temperature(at: float, cloudy: float, rainy: float) -> float:
 	# Lo más caliente es a las tres de la tarde.
-	var swing: float = cos((hour - 15.0) / 24.0 * TAU) * climate.daily_swing
-	return climate.temperature + swing * (1.0 - 0.6 * clouds) - 3.0 * rain
+	var swing: float = cos((at - 15.0) / 24.0 * TAU) * climate.daily_swing
+	return climate.temperature + swing * (1.0 - 0.6 * cloudy) - 3.0 * rainy
 
 
 func _change_ground(delta: float) -> void:
@@ -210,7 +238,7 @@ static func is_valid(state: Variant) -> bool:
 
 ## Las partidas anteriores a la previsión no lo traen: se decide al cargar.
 static func _is_valid_plan(plan: Variant) -> bool:
-	if not plan is PackedVector2Array or plan.size() > PLANNED:
+	if not plan is PackedVector2Array or plan.size() > MAX_PLANNED:
 		return false
 	for next: Vector2 in plan:
 		if not LOOKS.has(int(next.x)) or not (next.y > 0.0 and next.y <= SKY_SECONDS.y):
@@ -230,6 +258,7 @@ func restore(state: Dictionary) -> void:
 	clouds = look.x
 	rain = look.y
 	fog = look.z
+	_settle_clouds()
 	ground.wetness = state["wetness"]
 	ground.snow = state["snow"]
 	ground.frost = clampf(inverse_lerp(FROST.x, FROST.y, temperature), 0.0, 1.0)

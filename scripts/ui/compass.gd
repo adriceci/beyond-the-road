@@ -14,15 +14,14 @@ var heading: float = 0.0
 var marks: Array[Vector2] = []
 
 var _colors: Array[Color] = []
-var _text: Label
+var _weather := WeatherRow.new(&"Outlined", 26.0)
 
 
 func _ready() -> void:
-	_text = HudStyle.make_label("", &"Outlined")
-	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_text.position.y = 26.0
-	_text.size.x = size.x
-	add_child(_text)
+	_weather.alignment = BoxContainer.ALIGNMENT_CENTER
+	_weather.position.y = 26.0
+	_weather.size.x = size.x
+	add_child(_weather)
 
 
 func show_view(session: SpikeSession, marker: Vector2) -> void:
@@ -40,7 +39,7 @@ func show_view(session: SpikeSession, marker: Vector2) -> void:
 		_add_mark(at - here, HudStyle.WARNING if place == destination else HudStyle.LIGHT)
 	if marker.is_finite():
 		_add_mark(marker - here, HudStyle.INFO)
-	_text.text = "%s · %s · %.0f °C" % [session.weather.get_clock(), Weather.NAMES[session.weather.sky], session.weather.temperature]
+	_weather.show_slot(Vector3(session.weather.hour, session.weather.sky, session.weather.temperature))
 	queue_redraw()
 
 

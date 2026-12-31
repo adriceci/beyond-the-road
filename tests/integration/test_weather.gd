@@ -59,6 +59,32 @@ func test_cold_snows_and_freezes() -> void:
 
 
 ## Lo que dice la previsión es lo que pasa, también después de guardar y cargar.
+## Cada clima tiene sus nubes, y al cambiar pasan de unas a otras sin saltos.
+func test_clouds_follow_the_weather() -> void:
+	var weather := Weather.new(Climate.new(), GroundWeather.new())
+	weather.running = true
+	var view := CloudView.new()
+	var seen: Array[Vector4] = []
+	for kind: int in Weather.NAMES:
+		weather.set_sky(kind as Weather.Kind)
+		weather.settle()
+		view.refresh(weather, 0.1, Vector3.UP)
+		check(view.amounts.is_equal_approx(CloudView.LAYERS[kind]), "las suyas: %s" % Weather.NAMES[kind])
+		check(not seen.has(view.amounts), "distintas de las demás")
+		seen.append(view.amounts)
+	weather.set_sky(Weather.Kind.CLEAR)
+	weather.settle()
+	weather.set_sky(Weather.Kind.STORM)
+	var last: float = CloudView.LAYERS[Weather.Kind.CLEAR].z
+	for i: int in 120:
+		weather.advance(0.5)
+		view.refresh(weather, 0.5, Vector3.UP)
+		check(view.amounts.z >= last - 0.0001 and view.amounts.z - last < 0.06, "poco a poco")
+		last = view.amounts.z
+	check(last > 0.95, "acaban siendo las de tormenta: %.2f" % last)
+	view.free()
+
+
 func test_forecast_comes_true() -> void:
 	var weather := _create()
 	weather.set_sky(Weather.Kind.STORM)
@@ -77,7 +103,15 @@ func test_forecast_comes_true() -> void:
 			weather.advance(1.0)
 		check(weather.sky == int(said[i + 1].x), "llega %s" % Weather.NAMES[int(said[i + 1].x)])
 		check(absf(angle_difference(weather.hour * TAU / 24.0, said[i].y * TAU / 24.0)) < 0.02, "a su hora: %.2f y %.2f" % [weather.hour, said[i].y])
-	check(ContractBoard.describe_forecast(weather).begins_with("Ahora: "), "se lee en el tablón")
+	var slots: Array[Vector3] = weather.get_slots()
+	check(slots.size() == 2 and int(slots[0].y) == weather.sky and int(slots[1].y) != weather.sky, "ahora y el siguiente cambio: %s" % [slots])
+	check(is_equal_approx(slots[1].x, weather.get_forecast()[0].y), "a la hora a la que cambia")
+	var row := WeatherRow.new()
+	row.show_slot(Vector3(14.0, Weather.Kind.CLOUDY, 12.0))
+	check(row.get_text() == "14:00 (Nublado) 12 °C" and row.icon.texture != null, "se lee: %s" % row.get_text())
+	row.show_slot(Vector3(2.5, Weather.Kind.RAIN, -3.0))
+	check(row.get_text() == "02:30 (Nieve) -3 °C", "con frío nieva: %s" % row.get_text())
+	row.free()
 	saved.erase("planned")
 	check(Weather.is_valid(saved), "una partida anterior también vale")
 	other.restore(saved)

@@ -121,8 +121,11 @@ func refresh() -> void:
 			child.queue_free()
 	_title.text = session.region_name
 	side.add_child(_title)
-	side.add_child(HudStyle.make_label("Día %d · %s · %s · %.0f °C" % [session.weather.day, session.weather.get_clock(),
-			Weather.NAMES[session.weather.sky], session.weather.temperature]))
+	_add_text("Día %d" % session.weather.day)
+	for slot: Vector3 in session.weather.get_slots():
+		var weather := WeatherRow.new()
+		weather.show_slot(slot)
+		side.add_child(weather)
 	_add_text("Has recorrido el %d %% de la región" % floori(map.get_seen_share() * 100.0), 0.7)
 	side.add_child(HSeparator.new())
 	side.add_child(HudStyle.make_label("En curso", &"Heading"))

@@ -42,6 +42,7 @@ var _sky: ProceduralSkyMaterial
 var _rain: GPUParticles3D
 var _snow: GPUParticles3D
 var _sky_wait: float = 0.0
+var _clouds := CloudView.new()
 
 
 func setup(value: Weather) -> void:
@@ -54,6 +55,8 @@ func setup(value: Weather) -> void:
 	world.environment = _environment
 	_rain = _make_fall(DROPS, Vector3(0.012, 0.42, 0.012), Color(0.75, 0.82, 0.9, 0.38), 13.0, 0.9)
 	_snow = _make_fall(FLAKES, Vector3(0.035, 0.035, 0.035), Color(0.95, 0.97, 1.0, 0.9), 1.7, 6.0)
+	add_child(_clouds)
+	_clouds.refresh(weather, 0.0, sun.global_basis.z)
 	_tell_shaders()
 
 
@@ -69,6 +72,7 @@ func _process(delta: float) -> void:
 	if not weather.running:
 		return
 	_light_up()
+	_clouds.refresh(weather, delta, sun.global_basis.z)
 	_sky_wait -= delta
 	if _sky_wait <= 0.0:
 		# Cambiar el cielo rehace la luz de ambiente: basta con un par de veces por segundo.
