@@ -7,7 +7,11 @@ const PARTS: Array[String] = ["Chassis", "DoorLeft", "DoorRight", "Tailgate", "B
 const MUD_MOISTURE: float = 0.5
 ## Metros de barro hasta estar cubierto del todo; con las ruedas patinando salpica más.
 const FULL_M: float = 220.0
-const RAIN_WASH: float = 0.004
+## Lo que se lleva la lluvia más fuerte por segundo: una tormenta lo limpia en un minuto y una
+## lluvia normal, en menos de dos.
+const RAIN_WASH: float = 0.018
+## Parte del barro que no llega a pegarse mientras llueve, porque va cayendo.
+const RAIN_RINSE: float = 0.9
 const WATER_WASH: float = 0.02
 
 @export var vehicle: TestVehicleController
@@ -50,6 +54,6 @@ func _physics_process(delta: float) -> void:
 		if wheel.surface.water_depth > 0.03:
 			change -= WATER_WASH * share
 		elif wheel.surface.moisture > MUD_MOISTURE and wheel.surface.material.moisture_sensitivity > 0.4:
-			change += (wheel.ground_speed + absf(wheel.slip.y)) / FULL_M * share
+			change += (wheel.ground_speed + absf(wheel.slip.y)) / FULL_M * share * (1.0 - RAIN_RINSE * smoothstep(0.0, 0.5, rain))
 	if not is_zero_approx(change):
 		amount += change

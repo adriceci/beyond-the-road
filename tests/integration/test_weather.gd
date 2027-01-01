@@ -180,6 +180,13 @@ func test_mud_sticks_to_the_vehicle() -> void:
 	vehicle.throttle = 1.0
 	await TerrainFixture.wait_ticks(tree, 180)
 	check(dirt.amount > 0.01, "se ensucia: %.3f" % dirt.amount)
+	# Con lluvia se limpia, también rodando por el barro.
+	for rain: float in [Weather.LOOKS[Weather.Kind.RAIN].y, Weather.LOOKS[Weather.Kind.STORM].y]:
+		vehicle.reset_to(Vector3(0.0, vehicle.global_position.y, 10.0), 0.0)
+		dirt.amount = 1.0
+		dirt.rain = rain
+		await TerrainFixture.wait_ticks(tree, 180)
+		check(dirt.amount < 0.98, "la lluvia lo limpia en marcha: %.3f" % dirt.amount)
 	await TerrainFixture.free_nodes(tree, [vehicle, world])
 
 

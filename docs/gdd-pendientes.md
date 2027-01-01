@@ -49,7 +49,7 @@ Tampoco se han escuchado los sonidos nuevos: están generados por cálculo, como
 | 7.3 | Nieve, arena y asfalto | Hecho: son materiales del terreno, se excavan y se depositan |
 | 14.4 | Cargar y descargar zonas al moverse | Hecho para la colisión y el detalle de la malla. Los datos de la región siguen en memoria ([ADR-0013](decisions/ADR-0013-zones.md)) |
 | 17.1 | Niebla y atardeceres | Hecho |
-| 17.1 | Barro en el vehículo | Hecho: se pega al rodar y lo limpian la lluvia y los charcos |
+| 17.1 | Barro en el vehículo | Hecho: se pega al rodar y lo limpian los charcos y la lluvia, también en marcha |
 
 ## Encargos y progresión (apartados 4 y 15)
 
