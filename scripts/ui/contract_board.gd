@@ -29,6 +29,9 @@ var _session: SpikeSession
 var _tearing: bool = false
 var _tween: Tween
 
+## Lo que hace ahora y el siguiente cambio.
+var _forecast: Array[WeatherRow] = [WeatherRow.new(), WeatherRow.new()]
+
 @onready var _surface: Control = %Surface
 @onready var _title: Label = %Title
 @onready var _sheets: Control = %Sheets
@@ -40,6 +43,19 @@ var _tween: Tween
 
 func _ready() -> void:
 	visible = false
+	var note := PanelContainer.new()
+	note.name = "Forecast"
+	note.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	note.offset_right = -30.0
+	note.offset_top = 14.0
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 2)
+	for row: WeatherRow in _forecast:
+		lines.add_child(row)
+	note.add_child(lines)
+	_surface.add_child(note)
+	_surface.move_child(note, _sheets.get_index())
 
 
 func _exit_tree() -> void:
@@ -53,6 +69,11 @@ func open(place: Place, session: SpikeSession) -> void:
 	_title.text = "Contratos %s" % place.get_name_with_of() if place.gives_contracts \
 			else "Entregas en %s" % place.display_name
 	_page = 0
+	var slots: Array[Vector3] = session.weather.get_slots()
+	_forecast[0].show_slot(slots[0])
+	_forecast[1].visible = slots.size() > 1
+	if slots.size() > 1:
+		_forecast[1].show_slot(slots[1])
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -126,7 +147,7 @@ func _show_board(notice: String) -> void:
 	_notice.text = notice
 	for i: int in list.size():
 		_pin(list[i], i, list.size())
-	if not _place.gives_contracts:
+	if _place.place_id != "cabin":
 		_add_complete_all()
 	if pages > 1:
 		_add_answer("Más hojas (%d de %d)" % [_page + 1, pages], func() -> void:
@@ -144,7 +165,8 @@ func _get_list() -> Array[ContractDefinition]:
 	if not _place.gives_contracts:
 		return _session.get_active_for(_place)
 	var book: ContractBook = _session.contracts
-	var list: Array[ContractDefinition] = book.get_offered()
+	var list: Array[ContractDefinition] = book.get_offered().filter(func(contract: ContractDefinition) -> bool:
+		return contract.giver == _place.place_id or _ends_here(contract))
 	if list.size() <= SHEETS_PER_PAGE:
 		return list
 	return list.filter(func(contract: ContractDefinition) -> bool:
@@ -172,7 +194,7 @@ func _get_hint(list: Array[ContractDefinition]) -> String:
 ## De las hojas que ya se han arrancado solo queda la tira de arriba.
 func _pin(contract: ContractDefinition, index: int, count: int) -> void:
 	var item: Control
-	if _place.gives_contracts and _session.contracts.get_state(contract) != ContractBook.State.OPEN and not _ends_here(contract):
+	if _place.gives_contracts and contract.giver == _place.place_id and _session.contracts.get_state(contract) != ContractBook.State.OPEN and not _ends_here(contract):
 		item = TornScrap.new()
 	else:
 		var sheet: OrderSheet = OrderSheet.create_pinned(contract)
@@ -230,10 +252,9 @@ func _fill_detail() -> void:
 func _add_delivery(carried: float) -> void:
 	var book: ContractBook = _session.contracts
 	var collect: Callable = _deliver.bind(collect_requested)
-	if not _session.is_road_ready(opened):
-		_detail.add_text("El tramo todavía no aguanta un vehículo.")
-	elif not _session.is_car_out(opened):
-		_detail.add_text("El coche sigue atascado.")
+	var problem: String = SiteWork.get_problem(opened, _session)
+	if not problem.is_empty():
+		_detail.add_text(problem)
 	elif opened.required_kg <= 0.0:
 		_detail.add_action("Terminar y cobrar %d €" % opened.reward, collect)
 	elif book.get_missing(opened) - carried <= ContractBook.MIN_MISSING_KG:

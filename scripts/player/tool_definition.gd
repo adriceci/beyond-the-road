@@ -2,7 +2,7 @@ class_name ToolDefinition
 extends Resource
 ## Herramienta que usa el personaje. Los valores son de prueba.
 
-enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS, WINCH, PLANKS }
+enum Action { EXTRACT, DEPOSIT, COMPACT, LEVEL, SAW, BREAK, HANDS, WINCH, PLANKS, PROBE }
 
 @export var tool_id: String = ""
 @export var display_name: String = ""
@@ -42,4 +42,5 @@ func needs_object() -> bool:
 
 ## Actúa de golpe, una vez por clic, en lugar de trabajar mientras se mantiene.
 func is_instant() -> bool:
-	return action == Action.HANDS or action == Action.WINCH or action == Action.PLANKS
+	return action == Action.HANDS or action == Action.WINCH or action == Action.PLANKS \
+			or action == Action.PROBE

@@ -9,6 +9,12 @@ const MOUSE_SENSITIVITY: float = 0.003
 const MIN_PITCH: float = -1.3
 const MAX_PITCH: float = 0.5
 const TURN_SPEED: float = 12.0
+## Kilos a la espalda desde los que corre menos, y desde los que ya no puede correr.
+const FULL_RUN_KG: float = 40.0
+const NO_RUN_KG: float = 60.0
+## Con la mochila llena, en kilos, parte de la velocidad que le queda.
+const HEAVY_KG: float = 120.0
+const HEAVY_FACTOR: float = 0.55
 ## Dónde lleva una piedra, respecto a los pies.
 const STONE_PLACE := Vector3(0.0, 0.95, -0.5)
 
@@ -25,6 +31,8 @@ var running: bool = false
 var using_tool: bool = false
 ## Parte de la velocidad normal, menor que 1 al arrastrar algo. Entonces no se corre.
 var speed_factor: float = 1.0
+## Lo que pesa el material que lleva en la mochila y en la pala, en kilos.
+var load_kg: float = 0.0
 ## Sitio al que mira mientras trabaja o hace un gesto, o infinito.
 var look_point: Vector3 = Vector3.INF
 ## Velocidad que le marca lo que empuja, para girar los dos a la vez. Cero si va libre.
@@ -103,6 +111,19 @@ func jump() -> bool:
 	return true
 
 
+## Arrastrando algo o muy cargado no se corre.
+func can_run() -> bool:
+	return speed_factor >= 1.0 and load_kg < NO_RUN_KG
+
+
+## A lo que anda o corre ahora, en m/s. El peso frena poco a poco.
+func get_speed() -> float:
+	var speed: float = walk_speed * speed_factor
+	if running and can_run():
+		speed = lerpf(run_speed, walk_speed, clampf(inverse_lerp(FULL_RUN_KG, NO_RUN_KG, load_kg), 0.0, 1.0))
+	return speed * lerpf(1.0, HEAVY_FACTOR, clampf(load_kg / HEAVY_KG, 0.0, 1.0))
+
+
 ## Lleva el cuerpo físico a su sitio de golpe. Si no, el motor recorre el salto en un solo
 ## paso, a cientos de m/s, y lanza lo que toque, como el vehículo del que se acaba de bajar.
 func _teleport_body() -> void:
@@ -169,7 +190,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	var input: Vector2 = _get_input()
 	var direction: Vector3 = _yaw.global_basis * Vector3(input.x, 0.0, input.y)
-	var target: Vector3 = direction * (run_speed if running and speed_factor >= 1.0 else walk_speed * speed_factor)
+	var target: Vector3 = direction * get_speed()
 	if not guide.is_zero_approx() and direction.length() > 0.1:
 		target = guide
 		direction = guide.normalized()
@@ -205,4 +226,4 @@ func _update_state(input: Vector2) -> void:
 	elif input.length() < 0.1:
 		state = State.IDLE
 	else:
-		state = State.RUNNING if running else State.WALKING
+		state = State.RUNNING if running and can_run() else State.WALKING

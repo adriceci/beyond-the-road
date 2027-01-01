@@ -36,6 +36,9 @@ var place: Vector2
 var yaw: float
 ## Largo de una rama.
 var length: float = LENGTH_M
+## Una rama lleva las hojas y el material de su árbol.
+var broad: bool = false
+var paint: Material
 var is_broken: bool = false
 ## Hacia dónde cayó, en radianes. Solo cuenta en una señal.
 var fall_yaw: float = 0.0
@@ -47,8 +50,11 @@ var _slope: float = 0.0
 var _tween: Tween
 
 
-static func create(what: Kind, at: Vector2, turn: float, reach: float = LENGTH_M) -> Breakable:
+static func create(what: Kind, at: Vector2, turn: float, reach: float = LENGTH_M,
+		material: Material = null, wide_leaves: bool = false) -> Breakable:
 	var result := Breakable.new()
+	result.paint = material
+	result.broad = wide_leaves
 	result.kind = what
 	result.length = reach
 	result.place = at
@@ -140,7 +146,8 @@ func _show_model() -> void:
 		_model.queue_free()
 	if kind == Kind.BRANCH:
 		var view := MeshInstance3D.new()
-		view.mesh = BranchMesh.build()
+		view.mesh = BranchMesh.build(broad)
+		view.material_override = paint
 		view.scale = Vector3(length, 1.0 + length * 0.3, length)
 		view.position.y = BRANCH_HEIGHT_M
 		_model = view

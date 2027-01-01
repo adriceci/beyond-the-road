@@ -6,11 +6,11 @@
 [resource]
 script = ExtResource("1_tool")
 tool_id = "shovel"
-display_name = "Pala: excavar"
+display_name = "Pala"
 icon = ExtResource("2_icon")
 action = 0
 price = 0
-description = "Excava tierra, barro o grava y la guarda en la mochila."
+description = "Excava tierra, barro o grava y la guarda en la mochila. El material se echa al suelo con el botón derecho del ratón, con cualquier herramienta."
 weight_kg = 2.5
 volume_l = 8.0
 radius = 0.5

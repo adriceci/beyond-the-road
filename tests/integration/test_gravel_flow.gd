@@ -29,6 +29,7 @@ func test_dig_gravel_and_repair_mud() -> void:
 	await _park(Vector2(-9.0, -10.0), -PI * 0.5)
 	await _tap("interact")
 	check(_session.mode == SpikeSession.Mode.WALKING, "baja")
+	_session.tools.select(1)
 	var foot := Vector3(-11.6, 0, -10)
 	foot.y = _session.terrain.service.get_surface_sample(foot).height
 	_session.player.place(foot, PI * 0.5)

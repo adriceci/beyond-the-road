@@ -2,7 +2,9 @@ class_name Obstacle
 extends RefCounted
 ## Árbol o roca. Su sitio siempre se calcula igual; solo cambia su estado.
 
-enum Kind { SLIM_FIR, WIDE_FIR, ROCK }
+## Abeto alto, abeto ancho y árbol de hoja ancha; los THIN son los mismos con pocas ramas y
+## hojas. Los troncos caídos guardan este número: los nuevos van al final.
+enum Kind { SLIM_FIR, WIDE_FIR, ROCK, LEAFY, SLIM_THIN, WIDE_THIN, LEAFY_THIN }
 ## Masa de una roca de tamaño 1, en kg.
 const ROCK_MASS_KG: float = 400.0
 ## Un tocón más alto choca con la carrocería.

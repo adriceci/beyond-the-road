@@ -23,8 +23,49 @@ func test_map_and_marker() -> void:
 	check(screen.view.to_world(Vector2(200.0, 100.0)).distance_to(before) < 0.01, "se acerca a lo señalado")
 	screen.toggle_marker(screen.view.to_screen(spot))
 	check(not map.marker.is_finite(), "y la quita")
+	for kind: RegionMap.Mark in [RegionMap.Mark.MUD, RegionMap.Mark.DANGER]:
+		screen.pen = kind
+		screen.toggle_marker(screen.view.to_screen(Vector2(3.0 + kind * 10.0, -100.0)))
+	check(map.marks.size() == 2 and int(map.marks[1].z) == RegionMap.Mark.DANGER and not map.marker.is_finite(), "varias, cada una de su clase")
+	screen.toggle_marker(screen.view.to_screen(Vector2(13.0, -100.0)))
+	check(map.marks.size() == 1 and int(map.marks[0].z) == RegionMap.Mark.DANGER, "un clic encima la quita")
 	screen.close()
 	check(not tree.paused, "sigue el juego")
+	await _close()
+
+
+## Empieza en blanco, se dibuja por donde se pasa y se guarda con la partida.
+func test_map_is_drawn_while_exploring() -> void:
+	await _open()
+	var map: RegionMap = _session.region_map
+	map.finish()
+	var car: Vector3 = _session.vehicle.global_position
+	check(map.is_seen(Vector2(car.x, car.z)) and not map.is_seen(Vector2(0.0, -150.0)), "solo lo de alrededor")
+	var share: float = map.get_seen_share()
+	check(share > 0.02 and share < 0.2, "al empezar, %.2f" % share)
+	check(map._draw_seen().get_pixel(2, 50).r == 0.0, "lo demás, sin ver")
+	var blank: Color = map.paper.get_image().get_pixel(5, 100)
+	check(blank.is_equal_approx(Color8(roundi(Paper.SHEET.r8), roundi(Paper.SHEET.g8), roundi(Paper.SHEET.b8))), "y ahí se ve el papel: %s" % blank)
+	check(map._image.get_size() == Vector2i(80, 320) * RegionMap.DETAIL, "cuatro puntos por metro")
+	while map._next < map._pending.size():
+		map._refine(50.0)
+	map._show()
+	check(map._pending.is_empty() and map._image.get_size() == Vector2i(map.texture.get_size()), "lo visto, con detalle")
+	map.reveal(Vector2(0.0, -150.0), 20.0)
+	check(map.is_seen(Vector2(0.0, -150.0)) and map.is_seen(Vector2(17.0, -150.0)) and not map.is_seen(Vector2(0.0, -174.0)), "se apunta un círculo")
+	map.add_mark(Vector2(4.0, -40.0), RegionMap.Mark.MUD)
+	map.marker = Vector2(1.0, -9.0)
+	var state: Dictionary = WorldSnapshot.capture(_session)
+	var before: PackedByteArray = map._draw_seen().get_data()
+	map.restore({"all": true})
+	check(is_equal_approx(map.get_seen_share(), 1.0) and map.marks.is_empty(), "una partida anterior lo tiene entero")
+	check(WorldSnapshot.restore(_session, state).is_empty(), "se recupera")
+	check(map._draw_seen().get_data() == before and map.marks.size() == 1 and map.marker == Vector2(1.0, -9.0), "igual que estaba")
+	check(not RegionMap.is_valid({"seen": PackedByteArray(), "marks": PackedVector3Array([Vector3(0.0, 0.0, 9.0)]), "marker": Vector2.INF}), "una marca desconocida no vale")
+	_session.portfolio.open()
+	_session.portfolio.open_map()
+	check(_session.expedition_map.visible and not _session.portfolio.visible and tree.paused, "se abre desde el portafolios")
+	_session.expedition_map.close()
 	await _close()
 
 
@@ -91,7 +132,7 @@ func test_options_are_kept() -> void:
 	_session.menu.open(false)
 	var panel: OptionsPanel = _session.menu.get_node("%Settings")
 	_session.menu._show_page(panel)
-	check(panel.visible and panel.get_rows().size() == 4, "página de imagen")
+	check(panel.visible and panel.get_rows().size() == 7, "página de imagen")
 	(panel.get_rows()[2].get_child(1) as Button).pressed.emit()
 	check(GameSettings.get_value("quality") == GameSettings.Quality.HIGH and is_equal_approx(sun.directional_shadow_max_distance, 60.0), "cambia al momento")
 	_session.menu.close()
@@ -126,6 +167,88 @@ func test_keys_and_pad() -> void:
 	InputSetup.reset()
 	check(InputSetup.get_key("traction") == KEY_Z, "vuelve a las de fábrica")
 	AudioSettings.path = "user://settings.cfg"
+
+
+## El primer encargo enseña lo básico, por orden y solo esa vez.
+func test_first_steps_are_guided() -> void:
+	_use_test_settings()
+	await _open(false)
+	var tips: Tips = _session.hud.get_node("%Tips")
+	var wanted: Callable = func(id: String) -> bool:
+		var tip: Array = tips._get_tips()[id]
+		return tip[2] and not tip[3]
+	_session.set_mode(SpikeSession.Mode.WALKING)
+	_session.player.place(Vector3(2.0, 0.6, 14.0), 0.0)
+	await _wait(5)
+	check(wanted.call("walk") and not wanted.call("gas"), "a pie, cómo andar")
+	_session.contracts.accept(_session.contract_list[0])
+	_session.set_mode(SpikeSession.Mode.DRIVING)
+	await _wait(5)
+	check(wanted.call("gas") and not wanted.call("walk"), "al subir, cómo conducir")
+	var road: RegionGenerator = _session.terrain.generator
+	var before: Vector2 = road.get_road_point(-126.0)
+	_session.vehicle.reset_to(Vector3(before.x, road.get_height(before), before.y), 0.0)
+	await _wait(5)
+	check(wanted.call("trunk"), "el tronco")
+	before = road.get_road_point(-166.0)
+	_session.vehicle.reset_to(Vector3(before.x, road.get_height(before), before.y), 0.0)
+	_session.vehicle.linear_velocity = Vector3(0.0, 0.0, -4.0)
+	await _wait(2)
+	check(wanted.call("mud") and not wanted.call("trunk"), "el barro")
+	_session.vehicle.reset_to(_session.find_place("refuge").zone.global_position, 0.0)
+	await _wait(10)
+	check(wanted.call("arrive"), "la llegada")
+	_session.contracts.collect(_session.contract_list[0])
+	check(wanted.call("paid") and not wanted.call("arrive"), "y qué hacer con lo ganado")
+	await _close()
+
+
+func test_measures_and_recommends() -> void:
+	var quick: Dictionary[int, float] = {GameSettings.Quality.HIGH: 5.0, GameSettings.Quality.MEDIUM: 4.0, GameSettings.Quality.LOW: 3.0}
+	check(PerformanceTest.recommend(quick) == Vector2(GameSettings.Quality.HIGH, 1.0), "si va bien, alta")
+	quick[GameSettings.Quality.HIGH] = 15.0
+	check(PerformanceTest.recommend(quick) == Vector2(GameSettings.Quality.MEDIUM, 1.0), "justa no vale: media")
+	quick.assign({GameSettings.Quality.HIGH: 60.0, GameSettings.Quality.MEDIUM: 40.0, GameSettings.Quality.LOW: 25.0})
+	var slow: Vector2 = PerformanceTest.recommend(quick)
+	check(slow.x == GameSettings.Quality.LOW and slow.y >= 0.5 and slow.y < 0.75, "si ni la baja llega, menos resolución: %s" % slow)
+	_use_test_settings()
+	await _open()
+	GameSettings.set_value("quality", GameSettings.Quality.MEDIUM)
+	_session.menu.open(true)
+	await _session.menu.measure(0.1)
+	check(_session.menu.visible and tree.paused, "vuelve al menú, en pausa")
+	check(GameSettings.get_value("quality") == GameSettings.Quality.MEDIUM and GameSettings.is_on("vsync"), "sin cambiar nada")
+	var panel: OptionsPanel = _session.menu.get_node("%Settings")
+	(panel.find_child("Recommended", true, false) as Button).pressed.emit()
+	check(GameSettings.get_value("quality") != GameSettings.Quality.MEDIUM or GameSettings.get_value("scale") <= 1.0, "se pone con un botón")
+	GameSettings.set_value("grass", 0)
+	_session.apply_options()
+	check(tree.get_nodes_in_group(GameSettings.GRASS_GROUP).all(func(view: Node) -> bool: return not (view as GeometryInstance3D).visible), "sin hierba")
+	GameSettings.set_value("grass", 2)
+	_session.apply_options()
+	check((tree.get_first_node_in_group(GameSettings.GRASS_GROUP) as GeometryInstance3D).visible, "y vuelve")
+	_session.menu.close()
+	await _close()
+	_use_test_settings()
+
+
+## Cerrar la ventana no pierde nada: queda en el guardado automático.
+func test_closing_the_window_saves() -> void:
+	await _open()
+	check(not tree.auto_accept_quit, "la sesión decide cuándo se sale")
+	var slot: String = _session.get_autosave_slot()
+	DirAccess.remove_absolute(_session.saves.get_path(slot))
+	_session.leave()
+	check(not FileAccess.file_exists(_session.saves.get_path(slot)), "las pruebas no guardan solas")
+	_session.autosave_enabled = true
+	_session.contracts.money = 432
+	_session.leave()
+	check(not _session.is_saving() and _session.saves.has_save(slot), "guardado y escrito")
+	_session.autosave_enabled = false
+	_session.contracts.money = 0
+	check(_session.load_game(slot).ok and _session.contracts.money == 432, "se recupera")
+	await _close()
+	check(tree.auto_accept_quit, "sin sesión se cierra como siempre")
 
 
 func test_tips_and_paint() -> void:

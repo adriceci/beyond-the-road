@@ -61,12 +61,16 @@ var timber: Timber
 var stones: Stones
 ## Planchas de tracción puestas.
 var planks: Planks
+## Varillas clavadas para sondear el suelo.
+var probes: GroundProbes
 ## Vallas y señales.
 var roadside: Roadside
 ## Vacía los charcos a los que se les cava una salida.
 var drainage: Drainage
 ## Coches atascados, por encargo.
 var cars: Dictionary[String, StrandedCar] = {}
+## La furgoneta de suministros, o null si no hay ninguna de camino.
+var van: SupplyVan
 ## Qué partes tienen colisión y detalle.
 var zones: ZoneLoader
 ## Hunde lo que pisan las ruedas.
@@ -113,6 +117,10 @@ func _ready() -> void:
 	planks.name = "Planks"
 	add_child(planks)
 	planks.setup(self)
+	probes = GroundProbes.new()
+	probes.name = "Probes"
+	add_child(probes)
+	probes.setup(self)
 	roadside = Roadside.new()
 	roadside.name = "Roadside"
 	add_child(roadside)
@@ -235,7 +243,8 @@ func _wake_timber() -> void:
 	var loose: bool = timber != null and not (timber.logs.is_empty() and stones.stones.is_empty())
 	var bridged: bool = planks != null and not planks.planks.is_empty()
 	var fenced: bool = roadside != null and not roadside.pieces.is_empty()
-	if not (loose or bridged or fenced or drainage.has_pools()):
+	var probed: bool = probes != null and probes.get_child_count() > 0
+	if not (loose or bridged or fenced or probed or drainage.has_pools()):
 		return
 	for id: Vector2i in _dirty_ids:
 		for region: Rect2i in _dirty_regions[id]:
@@ -247,6 +256,8 @@ func _wake_timber() -> void:
 				stones.settle(area)
 			if bridged:
 				planks.settle(area)
+			if probed:
+				probes.forget(area)
 			if fenced:
 				roadside.settle(area)
 
@@ -309,6 +320,8 @@ func plant(map: ObstacleMap) -> void:
 	_forest.name = "Forest"
 	add_child(_forest)
 	_forest.setup(obstacles)
+	if forest_generator != null:
+		_forest.set_look(forest_generator)
 	settle_forest()
 	timber = Timber.new()
 	timber.name = "Timber"
@@ -322,6 +335,11 @@ func plant(map: ObstacleMap) -> void:
 	add_child(stones)
 	stones.setup(service, _forest.log_material)
 	_scatter_stones()
+
+
+## Material de los troncos y las ramas sueltas.
+func get_wood_material() -> Material:
+	return _forest.log_material if _forest != null else null
 
 
 ## Deja el bosque como al empezar.
@@ -344,17 +362,23 @@ func _scatter_stones() -> void:
 
 func _drop_trunks() -> void:
 	for trunk: Vector4 in fallen_trunks:
-		# Sigue la pendiente entre sus dos extremos y apoya en el punto más alto.
-		var left: float = _get_height(trunk.x - trunk.z * 0.4, trunk.y)
-		var slope: float = (_get_height(trunk.x + trunk.z * 0.4, trunk.y) - left) / (trunk.z * 0.8)
-		var top: float = -INF
-		for i: int in 17:
-			var along: float = trunk.z * (i / 16.0 - 0.5)
-			top = maxf(top, _get_height(trunk.x + along, trunk.y) - slope * along)
-		var wood: WoodLog = timber.add_log(Obstacle.Kind.WIDE_FIR, trunk.w / ForestGenerator.TRUNK_RADIUS_M, trunk.z,
-				false, Transform3D(Basis(Vector3.BACK, atan(slope) - PI * 0.5),
-				Vector3(trunk.x, top + trunk.w - TRUNK_SINK_M, trunk.y)))
-		wood.stuck = true
+		drop_trunk(trunk)
+
+
+## Deja un tronco atravesado y encajado en el suelo: X, Z, largo y radio.
+func drop_trunk(trunk: Vector4) -> WoodLog:
+	# Sigue la pendiente entre sus dos extremos y apoya en el punto más alto.
+	var left: float = _get_height(trunk.x - trunk.z * 0.4, trunk.y)
+	var slope: float = (_get_height(trunk.x + trunk.z * 0.4, trunk.y) - left) / (trunk.z * 0.8)
+	var top: float = -INF
+	for i: int in 17:
+		var along: float = trunk.z * (i / 16.0 - 0.5)
+		top = maxf(top, _get_height(trunk.x + along, trunk.y) - slope * along)
+	var wood: WoodLog = timber.add_log(Obstacle.Kind.WIDE_FIR, trunk.w / ForestGenerator.TRUNK_RADIUS_M, trunk.z,
+			false, Transform3D(Basis(Vector3.BACK, atan(slope) - PI * 0.5),
+			Vector3(trunk.x, top + trunk.w - TRUNK_SINK_M, trunk.y)))
+	wood.stuck = true
+	return wood
 
 
 func _close_border() -> void:

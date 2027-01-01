@@ -74,6 +74,41 @@ func test_jump_only_from_the_ground() -> void:
 	await _finish()
 
 
+## El material frena a quien lo lleva: desde 40 kg corre menos y desde 60 ya no corre.
+func test_weight_slows_the_player() -> void:
+	await _start()
+	await _tap("interact")
+	await _wait(20)
+	var player: PlayerController = _session.player
+	var walks: Array[float] = []
+	var runs: Array[float] = []
+	for mass: float in [0.0, 40.0, 50.0, 60.0, 120.0]:
+		if not _session.pack.is_empty():
+			_session.pack.remove(1, _session.pack.get_total_mass())
+		if mass > 0.0:
+			_session.pack.add(1, mass, 0.2)
+		await _wait(2)
+		check_near(player.load_kg, mass, 0.01, "nota el peso")
+		player.running = false
+		walks.append(player.get_speed())
+		player.running = true
+		runs.append(player.get_speed())
+	check(walks[0] == player.walk_speed and runs[0] == player.run_speed, "sin peso, como siempre")
+	for i: int in range(1, walks.size()):
+		check(walks[i] < walks[i - 1] and runs[i] < runs[i - 1], "más peso, más lento: %s y %s" % [walks, runs])
+	check(runs[1] > walks[1] * 1.5 and runs[2] > walks[2] * 1.2, "con 40 y 50 kg aún corre")
+	check(runs[3] == walks[3] and runs[4] == walks[4], "desde 60 kg no corre")
+	# Andando de verdad con la mochila llena.
+	Input.action_press("run")
+	Input.action_press("move_forward")
+	await _wait(40)
+	check(Vector2(player.velocity.x, player.velocity.z).length() < player.walk_speed * 0.6, "con 120 kg va a %.1f m/s" % player.velocity.length())
+	check(player.state == PlayerController.State.WALKING, "y anda aunque se pulse correr")
+	Input.action_release("run")
+	Input.action_release("move_forward")
+	await _finish()
+
+
 func test_dig_carry_fill_and_compact() -> void:
 	await _start()
 	var total: float = _session.terrain.materials.get_total_mass()
@@ -97,7 +132,7 @@ func test_dig_carry_fill_and_compact() -> void:
 	check(_session.player.state == PlayerController.State.WALKING, "estado: caminando")
 	Input.action_press("run")
 	await _wait(5)
-	check(_session.player.state == PlayerController.State.RUNNING, "estado: corriendo")
+	check(_session.player.state == PlayerController.State.WALKING, "con 60 kg no corre")
 	Input.action_release("run")
 	Input.action_release("move_left")
 	await _wait(30)
@@ -109,16 +144,16 @@ func test_dig_carry_fill_and_compact() -> void:
 	await _aim(-0.6)
 	var fill: Vector3 = _session.tools.target
 	before = _height(fill)
-	await _tap("tool_2")
-	await _use_tool(3)
+	for i: int in 3:
+		await _deposit_once()
 	check_near(_session.pack.get_total_mass(), 0.0, 1e-6, "mochila vacía")
 	var filled: float = _height(fill)
 	check(filled > before + 0.05, "montículo: %.3f m" % (filled - before))
-	_session.tools.start_use()
+	_session.tools.start_deposit()
 	check(not _session.tools.is_using(), "sin material no deposita")
 
 	# Compactar
-	await _tap("tool_3")
+	await _tap("tool_4")
 	var loose: float = _session.terrain.service.get_surface_sample(fill).loose_depth
 	await _use_tool(4)
 	check(_height(fill) < filled - 0.01, "compactado baja")
@@ -239,10 +274,10 @@ func test_rake_levels_a_mound() -> void:
 	var point: Vector3 = _session.tools.target
 	_session.pack.add(1, 60.0, 0.2)
 	var before: float = _height(point)
-	await _tap("tool_2")
-	await _use_tool(3)
+	for i: int in 3:
+		await _deposit_once()
 	var mound: float = _height(point)
-	await _tap("tool_4")
+	await _tap("tool_5")
 	await _use_tool(5)
 	check(_height(point) - before < (mound - before) * 0.6, "el montículo se reparte")
 	await _finish()
@@ -340,6 +375,7 @@ func _start() -> void:
 	_session = SCENE.instantiate()
 	tree.root.add_child(_session)
 	await _wait(60)
+	_session.tools.select(1)
 
 
 func _finish() -> void:

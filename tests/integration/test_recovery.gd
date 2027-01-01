@@ -2,8 +2,8 @@ extends TestCase
 ## Fase E: cabrestante y planchas de tracción.
 
 const SCENE: PackedScene = preload("res://scenes/spike/terrain_spike.tscn")
-const WINCH_SLOT: int = 7
-const PLANKS_SLOT: int = 8
+const WINCH_SLOT: int = 6
+const PLANKS_SLOT: int = 7
 
 var _session: SpikeSession
 

@@ -17,6 +17,8 @@ const BUMP_CELL_M: float = 4.0
 const BUMP_REACH: float = 2.5
 ## Una capa más fina que esto no se pone.
 const MIN_PATCH_M: float = 0.005
+## Metros en los que las irregularidades aparecen junto a un claro, el agua o el barro.
+const CALM_EDGE_M: float = 5.0
 
 @export_group("Camino")
 ## Puntos (X, Z) por los que pasa. Las curvas se redondean.
@@ -30,6 +32,9 @@ const MIN_PATCH_M: float = 0.005
 @export_range(0.0, 1.0, 0.01) var soft_compaction: float = 0.5
 @export_range(0.0, 1.0, 0.01) var soft_moisture: float = 0.26
 @export_range(0.0, 1.0, 0.01) var detour_compaction: float = 0.62
+
+## Irregularidades del suelo. Sin él, el camino es liso.
+@export var roughness: RoughnessMap
 
 @export_group("Valle")
 ## Zona llana, en metros del mundo. Fuera de ella suben las laderas que cierran la región.
@@ -58,6 +63,8 @@ var _path: PackedVector2Array
 ## Distancia recorrida al empezar cada segmento del camino.
 var _offsets: PackedFloat32Array
 var _heights: PackedFloat32Array
+## Por cada altura del perfil, la X del camino y el coseno de su rumbo.
+var _centers: PackedVector2Array
 ## Tramos de barro (posición en el camino, longitud, humedad y compactación) y de tierra blanda.
 var _puddles: Array[Vector4] = []
 var _soft: Array[Vector2] = []
@@ -145,7 +152,44 @@ func get_height(point: Vector2) -> float:
 		var distance: float = point.distance_to(Vector2(bump.x, bump.y)) / bump.z
 		if distance < BUMP_REACH:
 			height += bump.w * (exp(-distance * distance) - exp(-BUMP_REACH * BUMP_REACH))
-	return height + _get_wall_height(point) + _get_hill_height(point)
+	return height + _get_wall_height(point) + _get_hill_height(point) + _get_roughness(point)
+
+
+## Lo irregular que es un punto, de 0 a 1: el mapa de calor, sin los sitios que se dejan
+## tranquilos (los claros, el agua, el barro y el derrumbe, que ya son otra cosa).
+func get_heat(point: Vector2) -> float:
+	prepare()
+	if roughness == null:
+		return 0.0
+	var heat: float = roughness.get_heat(point)
+	if heat <= 0.0:
+		return 0.0
+	for clearing: Vector3 in clearings:
+		heat *= _get_calm(point, Vector2(clearing.x, clearing.y), clearing.z * 1.3)
+	for pool: Vector4 in pools:
+		heat *= _get_calm(point, Vector2(pool.x, pool.y), pool.z * 1.22 + (water.get_reach() if water != null else 0.0))
+	for spot: Vector4 in wet_spots:
+		heat *= _get_calm(point, Vector2(spot.x, spot.y), spot.z * 1.2)
+	for stretch: Vector2 in mud_stretches:
+		heat *= smoothstep(0.0, CALM_EDGE_M, absf(point.y - stretch.x) - stretch.y * 0.5 - 1.0)
+	if landslide_material != null:
+		heat *= _get_calm(point, landslide_center, maxf(landslide_radius.x, landslide_radius.y))
+	return heat
+
+
+static func _get_calm(point: Vector2, center: Vector2, radius: float) -> float:
+	return smoothstep(radius, radius + CALM_EDGE_M, point.distance_to(center))
+
+
+func _get_roughness(point: Vector2) -> float:
+	var heat: float = get_heat(point)
+	if heat <= 0.0:
+		return 0.0
+	if point.y > _path[0].y or point.y < _path[-1].y:
+		return roughness.get_offset(point, heat, INF, lane_width * 0.5)
+	var step: float = clampf((point.y - profile[0].x) / PROFILE_STEP_M, 0.0, _centers.size() - 1.001)
+	var center: Vector2 = _centers[int(step)].lerp(_centers[int(step) + 1], step - int(step))
+	return roughness.get_offset(point, heat, (point.x - center.x) * center.y, lane_width * 0.5)
 
 
 ## En los claros la hierba está pisada, para que se vean el tablón y la zona del vehículo.
@@ -220,6 +264,12 @@ func prepare() -> void:
 	for i: int in _path.size() - 1:
 		_offsets.append(_offsets[-1] + _path[i].distance_to(_path[i + 1]))
 	_heights = _build_profile()
+	for i: int in _heights.size():
+		var z: float = profile[0].x + i * PROFILE_STEP_M
+		_centers.append(Vector2(get_road_point(z).x,
+				absf(get_road_point(z - 1.0).direction_to(get_road_point(z + 1.0)).y)))
+	if roughness != null:
+		roughness.prepare()
 	for bump: Vector4 in bumps:
 		var reach: Vector2 = Vector2.ONE * bump.z * BUMP_REACH
 		var first := Vector2i(((Vector2(bump.x, bump.y) - reach) / BUMP_CELL_M).floor())

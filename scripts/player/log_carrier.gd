@@ -26,6 +26,9 @@ const WALK_FACTOR: float = 0.55
 const TURN_SPEED: float = 2.6
 const SWING_SPEED: float = 2.2
 
+## A qué distancia del personaje se asienta en un camino de troncos.
+const BED_AHEAD_M: float = 1.1
+
 @export var player: PlayerController
 @export var terrain: TerrainWorld
 
@@ -61,6 +64,8 @@ func grab() -> bool:
 	if not can_grab(found):
 		message_changed.emit("Pesa demasiado. Córtalo con la motosierra")
 		return false
+	if found.bedded:
+		LogRoad.lift(found, terrain)
 	held = found
 	held.held = true
 	held.gravity_scale = 0.0
@@ -80,7 +85,33 @@ func find_log() -> WoodLog:
 
 
 func can_grab(wood: WoodLog) -> bool:
-	return wood != null and not wood.stuck and wood.mass <= MAX_MASS_KG
+	return wood != null and (wood.bedded or not wood.stuck) and wood.mass <= MAX_MASS_KG
+
+
+## Dónde quedaría asentado el trozo que se lleva: un Transform3D, un texto con lo que lo impide,
+## o null si ahí no hace falta.
+func find_bed() -> Variant:
+	if not is_holding():
+		return null
+	var forward: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var ahead: Vector3 = player.global_position + forward * BED_AHEAD_M
+	var point := Vector2(ahead.x, ahead.z)
+	if not LogRoad.is_useful(point, terrain):
+		return null
+	return LogRoad.find_place(held, point, Vector2(forward.x, forward.z), terrain)
+
+
+## Lo asienta atravesado delante del personaje. Devuelve false si no puede.
+func lay_down() -> bool:
+	var place: Variant = find_bed()
+	if not place is Transform3D:
+		if place is String:
+			message_changed.emit(place)
+		return false
+	var wood: WoodLog = held
+	release()
+	LogRoad.lay(wood, place, terrain)
+	return true
 
 
 func release() -> void:

@@ -59,6 +59,7 @@ var rescue_cost: int = -1:
 ## Dónde se guardan las partidas con varios huecos, o null si solo hay uno.
 var saves: SaveGameService
 
+var _measuring: bool = false
 var _mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 
 @onready var _continue: Button = %Continue
@@ -82,6 +83,8 @@ func _ready() -> void:
 	(%Quit as Button).pressed.connect(_ask_quit)
 	(%ShowOptions as Button).pressed.connect(func() -> void: _show_page(_settings))
 	_settings.changed.connect(options_changed.emit)
+	_settings.can_measure = true
+	_settings.measure_requested.connect(measure)
 	for button: Node in %Options.get_children():
 		_follow_mouse(button as Button)
 	_add_controls(%DrivingControls, "Conducir", driving_controls)
@@ -91,7 +94,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if visible:
+	if visible or _measuring:
 		get_tree().paused = false
 
 
@@ -104,6 +107,21 @@ func open(can_load: bool) -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_continue.grab_focus()
+
+
+## Quita el menú de delante, mide con cada calidad y vuelve con el resultado. El juego sigue en pausa.
+func measure(seconds: float = PerformanceTest.MEASURE_SECONDS) -> void:
+	var test := PerformanceTest.new()
+	test.seconds = seconds
+	add_sibling(test)
+	_measuring = true
+	visible = false
+	var times: Dictionary[int, float] = await test.run(options_changed.emit)
+	test.queue_free()
+	_measuring = false
+	visible = true
+	_show_page(_settings)
+	_settings.show_result(times)
 
 
 func close() -> void:

@@ -6,31 +6,31 @@ extends RefCounted
 const BARK := Color(0.36, 0.26, 0.18)
 const LEAVES := Color(0.22, 0.31, 0.17)
 
-static var _mesh: ArrayMesh
+## El mismo verde sin azul que marca las hojas anchas en los modelos.
+const BROAD := Color(0.37, 0.55, 0.18)
+
+static var _meshes: Dictionary[bool, ArrayMesh] = {}
 
 
 ## Una rama de 1 m de largo; se estira al ponerla.
-static func build() -> ArrayMesh:
-	if _mesh != null:
-		return _mesh
+static func build(broad: bool = false) -> ArrayMesh:
+	if _meshes.has(broad):
+		return _meshes[broad]
+	var leaves: Color = BROAD if broad else LEAVES
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_cone(tool, Vector3.ZERO, Vector3(1.0, -0.06, 0.0), 0.035, BARK)
-	for i: int in 9:
-		var along: float = 0.25 + i * 0.085
+	_add_cone(tool, Vector3.ZERO, Vector3(1.0, -0.08, 0.0), 0.022, BARK)
+	# Ramillas a los dos lados, más cortas hacia la punta, como en una rama de abeto.
+	for i: int in 14:
+		var along: float = 0.3 + (i >> 1) * 0.1
 		var side: float = -1.0 if i % 2 == 0 else 1.0
-		var from := Vector3(along, -0.06 * along, 0.0)
-		_add_cone(tool, from, from + Vector3(0.16, -0.05 - 0.03 * (i % 3), side * (0.34 - along * 0.2)), 0.06, LEAVES.lightened(0.05 * (i % 3)))
-	_add_cone(tool, Vector3(0.9, -0.05, 0.0), Vector3(1.12, -0.12, 0.0), 0.06, LEAVES)
+		var reach: float = lerpf(0.24, 0.09, (along - 0.3) / 0.6)
+		var from := Vector3(along, -0.08 * along, 0.0)
+		_add_cone(tool, from, from + Vector3(reach * 0.75, -0.02 - 0.02 * (i % 3), side * reach), 0.03, leaves.darkened(0.05 * (i % 3)))
+	_add_cone(tool, Vector3(0.88, -0.07, 0.0), Vector3(1.06, -0.11, 0.0), 0.03, leaves)
 	tool.generate_normals()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 1.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tool.set_material(material)
-	_mesh = tool.commit()
-	return _mesh
+	_meshes[broad] = tool.commit()
+	return _meshes[broad]
 
 
 static func _add_cone(tool: SurfaceTool, from: Vector3, to: Vector3, radius: float, color: Color) -> void:
@@ -38,7 +38,7 @@ static func _add_cone(tool: SurfaceTool, from: Vector3, to: Vector3, radius: flo
 	var across: Vector3 = way.cross(Vector3.UP).normalized() * radius
 	var up: Vector3 = across.cross(way)
 	tool.set_smooth_group(-1)
-	tool.set_color(color)
+	tool.set_color(color.srgb_to_linear())
 	for i: int in 5:
 		var a: float = i * TAU / 5.0
 		var b: float = (i + 1) * TAU / 5.0

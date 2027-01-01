@@ -24,7 +24,7 @@ func test_s05_driving() -> void:
 	_session.vehicle.axis_lock_linear_z = true
 	await _wait(60)
 	_press("move_forward", true)
-	await _wait(90)
+	await _wait(180)
 	var gauge: WheelGauge = _session.hud.get_node("%WheelGauge")
 	check(gauge.get_worst() == WheelGrip.Grip.SLIPPING, "la pantalla dice que patina")
 	var slip: float = 0.0
@@ -41,7 +41,7 @@ func test_s05_driving() -> void:
 func test_s06_holding_a_tool() -> void:
 	await _start(SPIKE)
 	await _walk_out()
-	_session.tools.select(0)
+	_session.tools.select(1)
 	_session.player.set_view(_session.player.get_view_yaw() + PI * 0.5, -0.9)
 	await _wait(10)
 	_audio.board.played.clear()

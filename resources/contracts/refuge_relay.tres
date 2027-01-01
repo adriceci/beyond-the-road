@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "refuge_relay"
+giver = "refuge"
+title = "Relevo del mirador"
+description = "Los del mirador se quedan solos una semana. Bájales 450 kg de cajas sin que se te caigan por el camino."
+destination = "lookout"
+reward = 650
+level = 3
+reputation = 2
+required_kg = 450.0
+material_id = 100
+provided = true

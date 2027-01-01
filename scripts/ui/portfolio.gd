@@ -20,6 +20,14 @@ func _ready() -> void:
 	visible = false
 	(%Close as Button).pressed.connect(close)
 	(%Close as Button).mouse_entered.connect((%Close as Button).grab_focus)
+	var map := Button.new()
+	map.name = "Map"
+	map.text = "Mapa"
+	map.position = Vector2(214.0, 602.0)
+	map.size = Vector2(170.0, 58.0)
+	map.pressed.connect(open_map)
+	map.mouse_entered.connect(map.grab_focus)
+	%Close.get_parent().add_child(map)
 
 
 func _exit_tree() -> void:
@@ -45,7 +53,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
+	if visible and event.is_action_pressed("map"):
+		open_map()
+		get_viewport().set_input_as_handled()
+	elif visible and (event.is_action_pressed("pause_menu") or event.is_action_pressed("interact")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -63,6 +74,12 @@ func close() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## El mapa va doblado en el portafolios.
+func open_map() -> void:
+	close()
+	session.expedition_map.open()
+
+
 func open_sheet(contract: ContractDefinition) -> void:
 	opened = contract
 	_detail.visible = true
@@ -70,8 +87,8 @@ func open_sheet(contract: ContractDefinition) -> void:
 	_detail.torn = true
 	_detail.fill(contract, session)
 	var place: Place = session.get_near_board()
-	if place == null or not place.gives_contracts:
-		_detail.add_text("Para dejarlo, abre el portafolios junto al tablón de la cabaña.")
+	if place == null or not place.gives_contracts or contract.giver != place.place_id:
+		_detail.add_text("Para dejarlo, abre el portafolios junto al tablón %s." % session.find_place(contract.giver).get_name_with_of())
 	elif session.contracts.get_delivered(contract) > 0.0:
 		_detail.add_action("Dejarlo aquí y cobrar %d €" % session.contracts.get_payment(contract),
 				_act.bind(collect_requested))

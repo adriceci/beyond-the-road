@@ -4,7 +4,7 @@ extends RefCounted
 ## región se queda en ella; el dinero, el vehículo y lo que se lleva viajan (ver ADR-0012).
 
 ## Lo que se queda en la región.
-const WORLD_KEYS: Array[String] = ["world_id", "chunks", "forest", "planks", "roadside", "cars", "weather"]
+const WORLD_KEYS: Array[String] = ["world_id", "chunks", "forest", "planks", "roadside", "cars", "weather", "map", "supplies"]
 ## Lo que se queda, dentro de los encargos.
 const BOOK_KEYS: Array[String] = ["active", "done", "delivered"]
 
@@ -23,6 +23,10 @@ static func pack(state: Dictionary) -> Dictionary:
 static func unpack(packed: Dictionary) -> Dictionary:
 	var bytes: PackedByteArray = (packed["data"] as PackedByteArray).decompress(packed["size"], FileAccess.COMPRESSION_ZSTD)
 	var world: Variant = bytes_to_var(bytes) if bytes.size() == packed["size"] else null
+	if world is Dictionary and not world.has("map"):
+		# Guardada antes del mapa de papel.
+		world["map"] = {"all": true}
+		world["supplies"] = {}
 	return world if world is Dictionary and world.has_all(WORLD_KEYS) and world.get("book") is Dictionary else {}
 
 

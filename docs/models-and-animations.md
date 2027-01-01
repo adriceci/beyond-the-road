@@ -92,6 +92,8 @@ Los otros cuatro (de trabajo, camioneta, expedición y grúa) salen de estirar e
 |---|---|---|
 | `fir_slim` | 146 | Abeto fino |
 | `fir_wide` | 118 | Abeto ancho |
+| `leafy` | 233 | Árbol de hoja ancha |
+| `fir_slim_thin`, `fir_wide_thin`, `leafy_thin` | 169, 137, 239 | Los mismos con pocas ramas y hojas, para la montaña |
 | `grass_tuft` | 8 | Mata de hierba. Hay miles a la vista: con más triángulos se nota en el rendimiento |
 | `fir_dead` | 288 | Sin usar: propuesta para zonas quemadas o encharcadas |
 | `bush` | 136 | Sin usar: propuesta para los bordes del bosque |

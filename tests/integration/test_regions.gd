@@ -127,3 +127,47 @@ func _make_generator() -> RegionGenerator:
 	generator.patches = [snow, asphalt]
 	generator.outcrops = [Vector3(-6.0, 5.0, 2.0)]
 	return generator
+
+
+## Cada región tiene su aspecto: en la montaña hay menos árboles y con menos hojas.
+func test_forests_fit_their_region() -> void:
+	var share: Dictionary[String, float] = {}
+	var count: Dictionary[String, int] = {}
+	for id: String in ["valley", "forest", "highlands", "pass"]:
+		var scene: Node = (load("res://scenes/region/%s.tscn" % id) as PackedScene).instantiate()
+		var world: TerrainWorld = scene.get_node("Terrain")
+		var kinds: Dictionary[int, int] = {}
+		for obstacle: Obstacle in world.forest_generator.generate(world.generator, Rect2(-40.0, -200.0, 80.0, 200.0)).obstacles:
+			kinds[obstacle.kind] = kinds.get(obstacle.kind, 0) + 1
+		var bare: int = kinds.get(Obstacle.Kind.SLIM_THIN, 0) + kinds.get(Obstacle.Kind.WIDE_THIN, 0) + kinds.get(Obstacle.Kind.LEAFY_THIN, 0)
+		var full: int = kinds.get(Obstacle.Kind.SLIM_FIR, 0) + kinds.get(Obstacle.Kind.WIDE_FIR, 0) + kinds.get(Obstacle.Kind.LEAFY, 0)
+		check(kinds.size() >= 6, "%s: hay de todo: %s" % [id, kinds])
+		share[id] = float(bare) / (bare + full)
+		count[id] = bare + full
+		scene.free()
+	check(share["highlands"] > 0.5 and share["valley"] < 0.35 and share["forest"] < share["valley"], "ralos: %s" % share)
+	check(count["highlands"] < count["valley"] and count["pass"] < count["forest"], "árboles: %s" % count)
+
+
+## El suelo irregular sale siempre igual, deja en paz claros, barro y agua, y no hace escalones.
+func test_heat_map_roughens_the_road() -> void:
+	for id: String in ["valley", "forest", "highlands", "lost", "pass"]:
+		var scene: Node = (load("res://scenes/region/%s.tscn" % id) as PackedScene).instantiate()
+		var generator: RegionGenerator = (scene.get_node("Terrain") as TerrainWorld).generator
+		generator.prepare()
+		var hot: int = 0
+		var deepest: float = 0.0
+		var step: float = 0.0
+		for i: int in 800:
+			var at: Vector2 = generator.get_road_point(-i * 0.25) + Vector2(0.7, 0.0)
+			hot += 1 if generator.get_heat(at) > 0.3 else 0
+			deepest = minf(deepest, generator._get_roughness(at))
+			step = maxf(step, absf(generator._get_roughness(at) - generator._get_roughness(at + Vector2(0.0, 0.25))))
+		check(hot > 120 and hot < 640, "%s: irregular el %d %% del camino" % [id, hot / 8])
+		check(deepest < -0.08 and deepest > -0.4, "%s: lo más hondo, %.2f m" % [id, deepest])
+		check(step < 0.2, "%s: sin escalones: %.2f m" % [id, step])
+		for clearing: Vector3 in generator.clearings:
+			check(generator._get_roughness(Vector2(clearing.x, clearing.y)) == 0.0, "%s: los claros, llanos" % id)
+		for pool: Vector4 in generator.pools:
+			check(generator._get_roughness(Vector2(pool.x + pool.z, pool.y)) == 0.0, "%s: las orillas, lisas" % id)
+		scene.free()

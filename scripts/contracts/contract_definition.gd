@@ -5,6 +5,8 @@ extends Resource
 @export var contract_id: String = ""
 @export var title: String = ""
 @export_multiline var description: String = ""
+## place_id del sitio cuyo tablón lo ofrece.
+@export var giver: String = "cabin"
 ## place_id del sitio donde se termina.
 @export var destination: String = ""
 ## Lo que se cobra al cumplirlo entero.
@@ -39,6 +41,16 @@ extends Resource
 ## Basta con un paso provisional: también valen las planchas y los troncos.
 @export var temporary: bool = false
 
+@export_group("Obstáculos y vallas")
+## Z en la que empieza y en la que acaba el tramo que hay que dejar sin troncos.
+@export var clear_stretch: Vector2 = Vector2.ZERO
+## Árboles que caen al aceptarlo: X, Z, largo y radio.
+@export var fallen_trunks: Array[Vector4] = []
+## Z en la que empieza y en la que acaba la valla que hay que reponer, y tramos que se
+## encuentran rotos como poco.
+@export var fence_stretch: Vector2 = Vector2.ZERO
+@export_range(1, 20) var fences_to_mend: int = 4
+
 @export_group("Rescate")
 ## Coche atascado: X, Z y hacia dónde mira, en grados. Con cero no hay ninguno.
 @export var stranded_at: Vector3 = Vector3.ZERO
@@ -48,6 +60,14 @@ extends Resource
 
 func is_road_work() -> bool:
 	return road_stretch != Vector2.ZERO
+
+
+func is_clearing() -> bool:
+	return clear_stretch != Vector2.ZERO
+
+
+func is_fencing() -> bool:
+	return fence_stretch != Vector2.ZERO
 
 
 func is_rescue() -> bool:

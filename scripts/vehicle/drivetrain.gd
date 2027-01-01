@@ -29,6 +29,14 @@ const LUGGING: float = 0.5
 const LOCK_MAX_SHARE: float = 0.6
 const LOCK_STEERING: float = 0.75
 
+## Lo que se deja girar de más a una rueda en 4x4, en m/s. La fuerza que sobra no se usa, como
+## cuando quien conduce dosifica el pie. Es menos de lo que la pantalla llama patinar.
+const SPARE_SPIN: float = 1.0
+## Si se insiste sin avanzar más que esto, en m/s, durante estos segundos, las ruedas giran
+## libres: se ve, se oye y se escarba.
+const STUCK_SPEED: float = 0.5
+const STUCK_SECONDS: float = 1.5
+
 ## Litros por segundo al ralentí y a fondo.
 const IDLE_LITRES: float = 0.0015
 const FULL_LITRES: float = 0.045
@@ -58,6 +66,7 @@ var thirst: float = 1.0
 ## De -10 a 35 °C, más o menos.
 var air_temperature: float = 15.0
 
+var _stuck_seconds: float = 0.0
 var _warned_reserve: bool = false
 var _warned_heat: bool = false
 
@@ -118,6 +127,16 @@ func get_shares(wheels: Array[VehicleWheel]) -> PackedFloat32Array:
 	for i: int in shares.size():
 		shares[i] = minf(shares[i] / total, LOCK_MAX_SHARE)
 	return shares
+
+
+## Lo que puede girar de más una rueda, en m/s. Con solo las de atrás no hay quien la sujete.
+func get_spare_spin() -> float:
+	return INF if drive == Drive.REAR or _stuck_seconds >= STUCK_SECONDS else SPARE_SPIN
+
+
+## Cuenta el tiempo que lleva pisando sin avanzar.
+func feel_progress(effort: float, speed: float, delta: float) -> void:
+	_stuck_seconds = _stuck_seconds + delta if effort > 0.5 and absf(speed) < STUCK_SPEED else 0.0
 
 
 ## effort va de 0 a 1 y es lo que se pisa; speed es la del vehículo, en m/s.

@@ -12,6 +12,7 @@ Para deformar el suelo hacen falta la carga y el deslizamiento de cada rueda, y 
 
 - **Suspensión:** muelle y amortiguador. Su fuerza es la carga sobre el suelo y se aplica según la normal del contacto, por lo que las paredes de un surco empujan la rueda hacia dentro.
 - **Neumático:** la fuerza necesaria para no deslizar, limitada por la adherencia. Si el motor la supera, la rueda patina.
+- **Dosificar:** en 4x4 y en reductora el motor solo da a cada rueda lo que agarra y 1 m/s de giro de más (`Drivetrain.SPARE_SPIN`). Si se insiste 1,5 s sin avanzar, las ruedas patinan libres. En tracción trasera patinan siempre que sobra fuerza.
 - **Suelo:** la humedad reduce la adherencia, y un suelo que no aguanta la presión del neumático aumenta la resistencia a rodar.
 
 ## Limitaciones

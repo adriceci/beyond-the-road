@@ -14,7 +14,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 - [Fase G del MVP: vallas, señales y arreglo del camino](docs/mvp-phase-g-closing.md)
 - [Informe de cierre del MVP](docs/mvp-report.md)
 - [Decisiones pendientes de aprobar](docs/decisiones-pendientes.md)
-- [Lo que falta del GDD](docs/gdd-pendientes.md) y [propuestas para continuar](docs/propuestas.md)
+- [Lo que falta del GDD](docs/gdd-pendientes.md) y [propuestas, ya desarrolladas](docs/propuestas.md)
 - [Dirección visual](docs/art-direction.md)
 - [HUD y menú de pausa](docs/hud.md)
 - [Audio](docs/audio.md) y [créditos de los sonidos](docs/audio-credits.md)
@@ -33,7 +33,7 @@ Juego de exploración todoterreno con terreno deformable y persistente. El **Tec
 | MVP, fase F | Averías del vehículo y reparaciones | Terminada. Falta tu evaluación manual |
 | MVP, fase G, sonido | Motor, suelo, herramientas, bosque, avisos y volúmenes | Terminada. Falta que la escuches |
 | MVP, fase G, cierre | Vallas y señales que se rompen y encargo de arreglar el camino | Terminada. Falta tu evaluación manual |
-| Después del MVP | Regiones, clima, cinco vehículos y sus mejoras, reputación, mapa y opciones | Desarrollado en `nightwork`. Falta tu evaluación manual |
+| Después del MVP | Regiones, clima, cinco vehículos y sus mejoras, reputación, mapa, opciones, camino de troncos y furgoneta de suministros | Desarrollado en `nightwork`. Falta tu evaluación manual |
 
 Al empezar se elige una partida o se crea una nueva. Con la reputación se abren otras cuatro regiones: se viaja desde el mapa (M), con el vehículo aparcado en la zona de un sitio.
 
@@ -41,7 +41,7 @@ El juego arranca en el valle: 80 × 320 m, con un camino de unos 310 m, dos tram
 
 Los encargos se aceptan a pie, en el tablón de la cabaña: cada hoja clavada es uno, y se pueden llevar varios a la vez. Con Tab se ven los aceptados y su progreso. Para terminarlos, sube al refugio, deja el vehículo en la zona pintada y mira su tablón. El de arreglar el barro se mide en el propio suelo: tiene que aguantar un vehículo. Los suministros se cargan solos al aceptar, con el vehículo en la zona de la cabaña. La grava hay que conseguirla; si llevas menos de la pedida, puedes cobrar la parte o volver a por más.
 
-Con lo que se gana se compran herramientas en el banco de trabajo que hay junto a la cabaña. En el valle se empieza con la pala, la motosierra y las manos; en la zona de pruebas están todas desde el principio.
+Con lo que se gana se compran herramientas en el banco de trabajo que hay junto a la cabaña. En el valle se empieza con las manos (tecla 1), la pala (2) y la motosierra (3); en la zona de pruebas están todas desde el principio.
 
 La zona de pruebas anterior se conserva, con su propia partida guardada. Para abrirla en Godot, haz doble clic en `scenes/spike/terrain_spike.tscn` y pulsa **F6**. Muestra un bosque de 48 × 48 m con un camino, dos tramos de barro, un derrumbe de grava y un vehículo de prueba del que se puede bajar.
 
@@ -49,7 +49,7 @@ Para reparar un tramo: carga grava en el derrumbe, vuélcala o deposítala sobre
 
 Al final del camino hay un tronco cruzado que el vehículo no puede pasar. Hay que cortarlo con la motosierra y apartar los trozos, a mano o empujándolos. También se puede abrir un atajo talando árboles.
 
-El camino está sembrado de piedras pequeñas que sacuden y frenan el vehículo. Las piedras y los troncos tumbados se hunden al pasarles por encima, más cuanto más cargado vaya.
+El camino tiene tramos llanos y tramos castigados, con ondulaciones, roderas y baches, y piedras pequeñas que sacuden y frenan el vehículo. Las piedras y los troncos tumbados se hunden al pasarles por encima, más cuanto más cargado vaya.
 
 No se puede trabajar el suelo a menos de 0,6 m de un árbol, un tocón o una roca, ni debajo de un tronco: el círculo se pone rojo.
 
@@ -62,7 +62,7 @@ Al conducir:
 | W, S | Acelerar, frenar y marcha atrás |
 | A, D | Girar |
 | Ratón | Girar la cámara (vuelve sola detrás al avanzar) |
-| Esc | Menú de pausa: guardar, cargar, controles y salir |
+| Esc | Menú de pausa: guardar, cargar, controles, opciones y salir |
 | Espacio | Freno |
 | E | Bajar (con el vehículo parado) |
 | R | Pedir un rescate: el vehículo vuelve a la cabaña por 80 € |
@@ -79,7 +79,7 @@ A pie:
 | Control | Acción |
 |---|---|
 | W, A, S, D y ratón | Moverse y mirar |
-| Mayús | Correr |
+| Mayús | Correr. El peso de la mochila frena: desde 40 kg se corre menos y desde 60 kg ya no se puede |
 | Espacio | Saltar |
 | Tab | Ver los contratos aceptados, también al volante |
 | 1 a 9 | Herramienta de ese hueco. En el taller se elige cuál va en cada uno |
@@ -88,6 +88,8 @@ A pie:
 | Manos | Coge una piedra pequeña y la deja donde está el círculo |
 | Cabrestante | Engancha el cable del vehículo al árbol, la roca o el tronco señalado |
 | Planchas | Pone una plancha en el suelo o recoge la señalada |
+| Varilla | Se clava en el suelo y dice si aguanta el vehículo cargado, solo vacío o nada |
+| E, arrastrando un tronco | Repone la valla o la señal rota de al lado. Sobre el barro, asienta el trozo atravesado para hacer un camino de troncos |
 | Rueda del ratón | Herramienta siguiente (arriba) o anterior (abajo) |
 | X | Arrastrar un trozo de tronco, soltarlo. Tumbado también se empuja andando contra él: va hacia donde andas y gira si le das por un extremo |
 | I | Inspeccionar el suelo |

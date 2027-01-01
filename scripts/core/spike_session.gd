@@ -9,6 +9,9 @@ enum Mode { DRIVING, WALKING, OBSERVING }
 signal background_save_finished(result: SaveResult)
 ## El vehículo o el mundo entero se han recolocado de golpe.
 signal world_restored
+
+## Altura del sol, de -1 a 1, por debajo de la que se encienden las luces.
+const LIGHTS_SUN: float = 0.08
 ## Ha pasado material entre el vehículo y la mochila o la pala.
 signal cargo_moved
 signal cargo_dumped(material_id: int)
@@ -96,6 +99,9 @@ var _next_save: String = ""
 var _load_thread: Thread
 var _opening: bool = false
 ## Medidas de los tramos que hay que arreglar, por encargo.
+## La furgoneta que recorre los caminos arreglados.
+var supplies := SupplyRuns.new()
+
 var _road_checks: Dictionary[String, RoadCheck] = {}
 
 @onready var terrain: TerrainWorld = $Terrain
@@ -147,6 +153,8 @@ func _ready() -> void:
 	_update_shovel()
 	tools.message_changed.connect(hud.show_message)
 	tools.winch = winch
+	terrain.probes.get_loads = get_ground_loads
+	world_restored.connect(terrain.probes.clear)
 	tools.is_near_vehicle = is_near_vehicle
 	repairs = Repairs.new(vehicle.condition, vehicle.drivetrain)
 	vehicle.drivetrain.warned.connect(hud.show_message)
@@ -181,9 +189,12 @@ func _ready() -> void:
 	contracts.contracts = contract_list
 	contracts.changed.connect(_autosave_soon)
 	contracts.changed.connect(_update_cars)
+	contracts.changed.connect(_update_places)
+	world_restored.connect(_update_places)
 	_autosave_wait = AUTOSAVE_SECONDS
 	for place: Place in places:
 		place.settle(terrain.generator)
+	_update_places()
 	board.accept_requested.connect(accept_contract)
 	portfolio.abandon_requested.connect(abandon_contract)
 	portfolio.collect_requested.connect(collect_payment)
@@ -193,7 +204,30 @@ func _ready() -> void:
 	respawn_vehicle()
 	set_mode(Mode.DRIVING)
 	terrain.zones.followed = [vehicle, player]
+	supplies.setup(self)
+	add_child(supplies)
 	terrain.zones.update(true)
+
+
+func _enter_tree() -> void:
+	# Al cerrar la ventana se guarda antes de salir (ver leave).
+	get_tree().auto_accept_quit = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		leave()
+		get_tree().quit()
+
+
+## Se cierra el juego sin pasar por el menú: lo hecho va al guardado automático, y espera a
+## que esté escrito.
+func leave() -> void:
+	if not autosave_enabled or _opening:
+		return
+	autosave()
+	while is_saving():
+		_finish_save()
 
 
 func _process(delta: float) -> void:
@@ -206,6 +240,7 @@ func _process(delta: float) -> void:
 
 ## No se deja una partida a medio escribir ni un hilo que use nodos ya liberados.
 func _exit_tree() -> void:
+	get_tree().auto_accept_quit = true
 	if is_saving():
 		_save_thread.wait_to_finish()
 		_save_thread = null
@@ -228,6 +263,8 @@ func _update_weather(delta: float) -> void:
 	terrain.drainage.rain = falling
 	vehicle.drivetrain.air_temperature = weather.temperature
 	dirt.rain = falling
+	if Engine.get_physics_frames() % 60 == 0:
+		_update_places()
 
 
 func _physics_process(delta: float) -> void:
@@ -245,6 +282,9 @@ func _physics_process(delta: float) -> void:
 					"move_left", "move_right", "move_forward", "move_back") if not is_busy() else Vector2.ZERO
 			vehicle.brake = 0.0 if vehicle.towed else 1.0
 			player.running = Input.is_action_pressed("run")
+			player.load_kg = pack.get_total_mass() + shovel.get_total_mass()
+			if Input.is_action_just_pressed("run") and player.load_kg >= PlayerController.NO_RUN_KG:
+				hud.show_message("Con %.0f kg encima no puedes correr" % player.load_kg)
 			_update_repair(delta)
 			_update_tool_button()
 			if player.global_position.y < FALL_LIMIT_M:
@@ -314,6 +354,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				board.open(place, self)
 			elif get_near_bench() != null:
 				garage.open(self)
+			elif get_mendable() != null:
+				mend_fence()
+			elif carrier.find_bed() != null:
+				lay_log()
 			else:
 				enter_vehicle()
 	elif mode == Mode.DRIVING and event.is_action_pressed("use_tool"):
@@ -625,6 +669,36 @@ func get_near_bench() -> Place:
 	return null
 
 
+## La valla o la señal rota que se puede reponer con el tronco que se lleva, o null.
+func get_mendable() -> Breakable:
+	if mode != Mode.WALKING or not carrier.is_holding() or carrier.held.mass < SiteWork.FENCE_KG:
+		return null
+	return SiteWork.find_broken(_flatten(player.global_position), SiteWork.FENCE_REACH_M, terrain)
+
+
+func mend_fence() -> bool:
+	var piece: Breakable = get_mendable()
+	if piece == null:
+		return false
+	if _flatten(vehicle.global_position).distance_to(piece.place) < get_vehicle_half_size().y + 1.0:
+		hud.show_message("Aparta antes el vehículo")
+		return false
+	var wood: WoodLog = carrier.held
+	carrier.release()
+	var count: int = SiteWork.mend_with(wood, _flatten(player.global_position), terrain)
+	player.animator.gesture(&"cargo_load", Vector3(piece.place.x, player.global_position.y, piece.place.y))
+	hud.show_message("Repuesta" if count == 1 else "Has repuesto %d tramos" % count)
+	return true
+
+
+## Asienta el tronco que se lleva en un camino de troncos.
+func lay_log() -> bool:
+	if not carrier.lay_down():
+		return false
+	player.animator.gesture(&"cargo_dump", player.global_position + player.global_basis.z * -1.0)
+	return true
+
+
 func can_repair() -> bool:
 	return mode == Mode.WALKING and is_near_vehicle() and can_exit_vehicle() and not tools.is_using() \
 			and not carrier.is_holding() and not tools.hands.is_holding()
@@ -699,7 +773,7 @@ func get_destination() -> Place:
 	var best: Place = null
 	for place: Place in places:
 		var wanted: bool = not get_active_for(place).is_empty() if not contracts.active.is_empty() \
-				else place.gives_contracts and contracts.has_new()
+				else place.gives_contracts and contracts.has_new(place.place_id)
 		if wanted and (best == null or _get_zone_distance(place) < _get_zone_distance(best)):
 			best = place
 	return best
@@ -724,11 +798,12 @@ func _get_zone_distance(place: Place) -> float:
 
 func accept_contract(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	if place == null or not place.gives_contracts or not get_accept_problem(contract).is_empty() \
+	if place == null or not place.gives_contracts or contract.giver != place.place_id or not get_accept_problem(contract).is_empty() \
 			or not contracts.accept(contract):
 		return false
 	if contract.provided:
 		cargo.add(contract.material_id, contract.required_kg, 0.0)
+	SiteWork.begin(contract, terrain)
 	hud.show_message("Contrato aceptado: %s" % contract.title)
 	return true
 
@@ -748,7 +823,7 @@ func get_accept_problem(contract: ContractDefinition) -> String:
 ## Lo que se recibió al aceptar se devuelve.
 func abandon_contract(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
-	if place == null or not place.gives_contracts or not contracts.abandon(contract):
+	if place == null or not place.gives_contracts or contract.giver != place.place_id or not contracts.abandon(contract):
 		return false
 	if contract.provided:
 		cargo.remove(contract.material_id, minf(contract.required_kg, cargo.get_mass(contract.material_id)))
@@ -761,7 +836,7 @@ func abandon_contract(contract: ContractDefinition) -> bool:
 func can_deliver(contract: ContractDefinition) -> bool:
 	var place: Place = get_near_board()
 	return place != null and contracts.active.has(contract) and place.place_id == contract.destination \
-			and is_road_ready(contract) and is_car_out(contract) \
+			and SiteWork.is_ready(contract, self) \
 			and place.is_in_zone(vehicle.global_position)
 
 
@@ -793,25 +868,60 @@ func _update_cars() -> void:
 			terrain.add_car(contract.contract_id, contract.stranded_at, contract.pull_out_m)
 
 
+## Los sitios mejoran con la reputación, y de noche encienden las luces.
+func _update_places() -> void:
+	var level: int = contracts.get_level()
+	for place: Place in places:
+		place.grow(level, contract_list.any(func(contract: ContractDefinition) -> bool: return contract.giver == place.place_id),
+				terrain.service, _is_free_for_bench)
+	_update_place_lights()
+
+
+func _update_place_lights() -> void:
+	for place: Place in places:
+		place.set_lights(place.lights_level >= 0 and contracts.get_level() >= place.lights_level
+				and weather.get_sun_height() < LIGHTS_SUN)
+
+
+func _is_free_for_bench(at: Vector2) -> bool:
+	return minf(_flatten(vehicle.global_position).distance_to(at), _flatten(player.global_position).distance_to(at)) > 3.5
+
+
+## Lo que cambia en los sitios de la región al llegar a un nivel de reputación.
+func _describe_growth(level: int) -> String:
+	for place: Place in places:
+		if place.lights_level == level:
+			return ". %s ya enciende las luces de noche" % place.display_name.capitalize()
+		if place.bench_level == level:
+			return ". Hay taller nuevo en %s" % place.display_name
+		if place.offers_level == level and place.gives_contracts:
+			return ". %s tiene ahora sus propios encargos" % place.display_name.capitalize()
+	return ""
+
+
 ## Cierto también si no hay ningún coche que sacar.
 func is_car_out(contract: ContractDefinition) -> bool:
 	return not contract.is_rescue() or (terrain.cars.has(contract.contract_id)
 			and terrain.cars[contract.contract_id].is_out())
 
 
-## Encargo en curso con un tramo por arreglar o un coche por sacar, o null.
+## Encargo en curso con algo por arreglar en el camino, o null.
 func get_road_work() -> ContractDefinition:
 	for contract: ContractDefinition in contracts.active:
-		if not is_road_ready(contract) or not is_car_out(contract):
+		if not SiteWork.is_ready(contract, self):
 			return contract
 	return null
 
 
-## Dónde está ese trabajo: el coche o el centro del tramo, a la altura del suelo.
+## Dónde está ese trabajo: el coche, lo que estorba o el centro del tramo, a la altura del suelo.
 func get_road_place(contract: ContractDefinition) -> Vector3:
 	if terrain.cars.has(contract.contract_id):
 		return terrain.cars[contract.contract_id].global_position
-	var center: Vector2 = get_road_check(contract).center
+	var body: Node3D = player if is_on_foot() else vehicle
+	var center: Vector2 = get_road_check(contract).center if contract.is_road_work() \
+			else SiteWork.get_spot(contract, terrain, _flatten(body.global_position))
+	if not center.is_finite():
+		return find_place(contract.destination).zone.global_position
 	return Vector3(center.x, terrain.service.get_surface_sample(Vector3(center.x, 0.0, center.y)).height, center.y)
 
 
@@ -895,8 +1005,10 @@ func collect_payment(contract: ContractDefinition) -> bool:
 		vehicle.setup.owned[contract.reward_upgrade] = true
 		text += ". Además, %s: móntalo en el taller" % (VehicleSetup.CATALOG[contract.reward_upgrade]["name"] as String).to_lower()
 	if contracts.get_level() > before:
-		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower()
+		text += ". Tu fama crece: %s" % ContractBook.LEVEL_NAMES[contracts.get_level()].to_lower() + _describe_growth(contracts.get_level())
 	hud.show_message(text)
+	if first:
+		supplies.order(contract)
 	return true
 
 
@@ -1338,6 +1450,15 @@ func _is_in_building(point: Vector3, margin: float) -> bool:
 		if place.is_in_building(point, margin):
 			return true
 	return false
+
+
+## Lo que aprieta el vehículo contra el suelo sin carga y con toda la que puede llevar, en kPa,
+## y cuánta es, en kg.
+func get_ground_loads() -> Vector3:
+	var bare: float = vehicle.mass - cargo.get_total_mass()
+	var to_kpa: float = TestVehicleController.GRAVITY / vehicle.wheels.size() \
+			/ (vehicle.tire_width * vehicle.contact_length) / 1000.0
+	return Vector3(bare * to_kpa, (bare + cargo.capacity_kg) * to_kpa, cargo.capacity_kg)
 
 
 func get_vehicle_half_size() -> Vector2:

@@ -31,6 +31,8 @@ var heights: Array[PackedFloat32Array] = []
 ## Cambia cada vez que se mide.
 var version: int = 0
 
+## Troncos asentados que caen en el tramo. Son un arreglo de verdad.
+var _bedded: Array[WoodLog] = []
 var _share: float = 0.0
 var _measured: int = -1
 var _measured_tick: int = -WAIT_TICKS
@@ -61,6 +63,7 @@ func get_share() -> float:
 		version += 1
 		passable.clear()
 		heights.clear()
+		_bedded = LogRoad.get_near(center, rows.size() * STEP_M + 5.0, _terrain)
 		for row: PackedVector2Array in rows:
 			_measure(row)
 		_share = float(passable.count(true)) / rows.size()
@@ -72,13 +75,20 @@ func _measure(row: PackedVector2Array) -> void:
 	var levels := PackedFloat32Array()
 	for point: Vector2 in row:
 		var surface: SurfaceSample = _terrain.service.get_dry_sample(Vector3(point.x, 0.0, point.y))
-		firm.append(is_firm(surface) or (temporary and _is_covered(point)))
+		firm.append(is_firm(surface) or _is_on_bed(point) or (temporary and _is_covered(point)))
 		levels.append(surface.height + surface.water_depth if surface != null else 0.0)
 	heights.append(levels)
 	var passes: bool = false
 	for i: int in firm.size() - TRACK_POINTS:
 		passes = passes or (firm[i] and firm[i + TRACK_POINTS])
 	passable.append(passes)
+
+
+func _is_on_bed(point: Vector2) -> bool:
+	for wood: WoodLog in _bedded:
+		if wood.get_flat_distance(point) < 0.15:
+			return true
+	return false
 
 
 func _is_covered(point: Vector2) -> bool:

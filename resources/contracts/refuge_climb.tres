@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "refuge_climb"
+giver = "refuge"
+title = "La subida, despejada"
+description = "Han caído tres árboles de los gordos entre la curva y el refugio. Con uno que quede no suben los suministros."
+destination = "refuge"
+reward = 780
+level = 3
+reputation = 2
+clear_stretch = Vector2(-205, -262)
+fallen_trunks = Array[Vector4]([Vector4(-7.2, -214, 7, 0.3), Vector4(-4.6, -238, 6.5, 0.26), Vector4(2.6, -256, 7, 0.32)])

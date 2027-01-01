@@ -1,6 +1,25 @@
 # Propuestas para continuar
 
-31-12-2026. Ideas para mejorar y ampliar el juego, a partir de lo que ya existe y de [lo que falta del GDD](gdd-pendientes.md). **Nada de esto está aprobado ni empezado.**
+31-12-2026. Ideas para mejorar y ampliar el juego, a partir de lo que ya existía y de [lo que faltaba del GDD](gdd-pendientes.md). **Están todas desarrolladas en `nightwork`,** también las que se dejaban para más tarde. Falta que las juegues.
+
+## Resultado
+
+| # | Cómo ha quedado |
+|---|---|
+| 1 | Cuatro encargos nuevos en el valle: el barro largo, los árboles caídos, las vallas rotas y la leña para el refugio. El del derrumbe ya existía |
+| 2 | La varilla (60 € en el taller) deja una bandera verde, amarilla o roja: aguanta cargado, solo vacío o nada |
+| 3 | Guardado automático al entregar, al comprar, cada cierto tiempo, al salir y también al cerrar la ventana. Tres partidas |
+| 4 | El mapa empieza en blanco, con el camino a trazos, y se dibuja por donde se pasa. Desde el mirador se ve más lejos. Hay cuatro clases de marcas. Se abre desde el portafolios o con M |
+| 5 | Los consejos del primer encargo salen en su momento: andar, conducir, el tronco, el barro, la llegada y qué comprar |
+| 6, 8, 10 a 15, 18, 20 a 23 | Hechas con los [puntos pendientes del GDD](gdd-pendientes.md) |
+| 7 | El tablón dice el tiempo que hace y los dos cambios siguientes, con su hora. Siempre se cumple |
+| 9 | Arrastrando un trozo de tronco sobre el barro, E lo asienta atravesado y pegado al anterior. Vale para todos los encargos de camino y se puede volver a sacar |
+| 16 | Al cobrar un arreglo sale una furgoneta a probarlo. Si pasa, 120 € más; si se atasca, hay que repasarlo y darle un tirón. Después pasa una cada mañana ([ADR-0014](decisions/ADR-0014-supply-van.md)) |
+| 17 | El refugio enciende luces (De confianza), abre taller (Experto) y ofrece tres encargos propios, más difíciles (Imprescindible). Los encargos propios solo están en el valle |
+| 19 | En Opciones se eligen la hierba y las sombras, y **Medir y recomendar** prueba las tres calidades en ese equipo. Sigue sin probarse en un PC modesto |
+| Más tarde | Combustible, gato, nieve, arena, más vehículos y abolladuras: hechos con los pendientes del GDD |
+
+Lo que sigue es el texto original de las propuestas.
 
 ## Punto de partida
 

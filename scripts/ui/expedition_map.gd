@@ -1,7 +1,7 @@
 class_name ExpeditionMap
 extends CanvasLayer
-## Mapa de expedición: la región entera, el tiempo que hace y los encargos en curso. Se puede
-## acercar, mover y poner una marca que después sale en la brújula.
+## Mapa de expedición: lo explorado de la región, el tiempo que hace y los encargos en curso. Se
+## puede acercar, mover y poner marcas. La de «Ir aquí» sale después en la brújula.
 
 const THEME: Theme = preload("res://resources/ui/hud_theme.tres")
 const ZOOM_STEP: float = 1.2
@@ -15,10 +15,14 @@ const PAD_SPEED: float = 500.0
 
 var view: MapView
 var side: VBoxContainer
+## Lo que se apunta al hacer clic.
+var pen := RegionMap.Mark.GOAL
 
 var _pressed_at := Vector2.INF
 var _dragged: bool = false
 var _title: Label
+var _pens := HBoxContainer.new()
+var _close_button := Button.new()
 
 
 func _ready() -> void:
@@ -35,8 +39,15 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 28)
 	screen.add_child(row)
 	var frame := PanelContainer.new()
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(frame)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sheet := VBoxContainer.new()
+	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet.add_theme_constant_override("separation", 10)
+	row.add_child(sheet)
+	sheet.add_child(frame)
+	_pens.name = "Pens"
+	_pens.add_theme_constant_override("separation", 10)
+	sheet.add_child(_pens)
 	view = MapView.new()
 	view.map = map
 	# La región es larga de norte a sur: tumbada se aprovecha la pantalla. El norte, a la izquierda.
@@ -45,9 +56,21 @@ func _ready() -> void:
 	view.gui_input.connect(_on_view_input)
 	frame.add_child(view)
 	side = VBoxContainer.new()
-	side.custom_minimum_size.x = 360.0
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 10)
-	row.add_child(side)
+	# Con muchos encargos y regiones no cabe todo: el botón de cerrar se queda siempre a la vista.
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 370.0
+	row.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	column.add_child(scroll)
+	scroll.add_child(side)
+	_close_button.text = "Cerrar"
+	_close_button.pressed.connect(close)
+	column.add_child(_close_button)
 	_title = HudStyle.make_label("", &"Title")
 	_title.add_theme_font_size_override("font_size", 34)
 
@@ -98,8 +121,12 @@ func refresh() -> void:
 			child.queue_free()
 	_title.text = session.region_name
 	side.add_child(_title)
-	side.add_child(HudStyle.make_label("Día %d · %s · %s · %.0f °C" % [session.weather.day, session.weather.get_clock(),
-			Weather.NAMES[session.weather.sky], session.weather.temperature]))
+	_add_text("Día %d" % session.weather.day)
+	for slot: Vector3 in session.weather.get_slots():
+		var weather := WeatherRow.new()
+		weather.show_slot(slot)
+		side.add_child(weather)
+	_add_text("Has recorrido el %d %% de la región" % floori(map.get_seen_share() * 100.0), 0.7)
 	side.add_child(HSeparator.new())
 	side.add_child(HudStyle.make_label("En curso", &"Heading"))
 	if session.contracts.active.is_empty():
@@ -109,13 +136,27 @@ func refresh() -> void:
 		_add_text("%s · %s" % [contract.title, place.get_short_name() if place != null else ""])
 	if RegionCatalog.has(session.terrain.world_id):
 		_add_regions()
-	side.add_child(HSeparator.new())
-	_add_text("Clic para poner o quitar la marca. Rueda para acercar y arrastrar para mover.", 0.7)
-	var close_button := Button.new()
-	close_button.text = "Cerrar"
-	close_button.pressed.connect(close)
-	side.add_child(close_button)
-	close_button.grab_focus.call_deferred()
+	_fill_pens()
+	_close_button.grab_focus.call_deferred()
+
+
+## Debajo del mapa: qué se apunta al hacer clic.
+func _fill_pens() -> void:
+	HudStyle.clear(_pens)
+	var group := ButtonGroup.new()
+	for kind: int in RegionMap.MARK_NAMES:
+		var button := Button.new()
+		button.text = RegionMap.MARK_NAMES[kind]
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = kind == pen
+		button.add_theme_font_size_override("font_size", 19)
+		button.add_theme_color_override("font_color", RegionMap.MARK_COLORS[kind].lightened(0.25))
+		button.pressed.connect(func() -> void: pen = kind as RegionMap.Mark)
+		_pens.add_child(button)
+	var hint: Label = HudStyle.make_label("Clic para poner o quitar una marca. Rueda para acercar, arrastrar para mover.", &"Small")
+	hint.modulate.a = 0.7
+	_pens.add_child(hint)
 
 
 ## Las demás regiones y lo que falta para ir a cada una.
@@ -149,13 +190,15 @@ func _add_text(text: String, alpha: float = 1.0) -> void:
 	side.add_child(label)
 
 
-## Pone la marca ahí, o la quita si ya estaba cerca.
+## Apunta ahí lo elegido, o quita la marca que ya estaba cerca.
 func toggle_marker(at: Vector2) -> void:
 	var point: Vector2 = view.to_world(at)
 	if map.marker.is_finite() and view.to_screen(map.marker).distance_to(at) < 16.0:
 		map.marker = Vector2.INF
-	elif map.area.has_point(point):
-		map.marker = point
+	elif map.find_mark(point, 16.0 / view.zoom) >= 0:
+		map.marks.remove_at(map.find_mark(point, 16.0 / view.zoom))
+	else:
+		map.add_mark(point, pen)
 
 
 func _on_view_input(event: InputEvent) -> void:

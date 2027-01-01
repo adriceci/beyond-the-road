@@ -4,7 +4,7 @@ extends TestCase
 const SCENE: PackedScene = preload("res://scenes/spike/terrain_spike.tscn")
 ## Los contratos solo están en el valle.
 const VALLEY: PackedScene = preload("res://scenes/region/valley.tscn")
-const TOOLS: Array[StringName] = [&"shovel", &"shovel", &"tamper", &"rake", &"chainsaw", &"pickaxe", &""]
+const TOOLS: Array[StringName] = [&"", &"shovel", &"chainsaw", &"tamper", &"rake", &"pickaxe"]
 
 var _session: SpikeSession
 
@@ -214,6 +214,7 @@ func _start(scene: PackedScene = SCENE) -> void:
 	_session = scene.instantiate()
 	tree.root.add_child(_session)
 	await _wait(60)
+	_session.tools.select(1)
 
 
 func _finish() -> void:

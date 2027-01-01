@@ -14,6 +14,8 @@ const MAX_STEP_M: float = 0.08
 const BASE_SHARE: float = 0.7
 ## Un tronco largo cede donde se pisa: solo cuenta este largo.
 const MAX_LOG_BASE_M: float = 1.2
+## Peso que le toca a un tronco asentado en una hilera.
+const BED_SHARE: float = 0.5
 ## A qué distancia del borde se mide el suelo de alrededor.
 const AROUND_M: float = 0.45
 
@@ -48,6 +50,9 @@ func press(body: Node3D, point: Vector3, load_n: float, travel: float) -> float:
 		return 0.0
 	var along: float = clampf((point - center).dot(axis), -wood.length * 0.5, wood.length * 0.5)
 	var bottom: float = (center + axis * along).y - wood.radius
+	if wood.bedded:
+		# Asentado, apoya en todo su largo y los de los lados se llevan parte del peso.
+		load_n *= BED_SHARE * minf(wood.length, MAX_LOG_BASE_M) / wood.length
 	return _sink(wood, Vector2(center.x, center.z), Vector2(axis.x, axis.z).normalized(),
 			Vector2(wood.radius, wood.length * 0.5), bottom, wood.radius * 2.0,
 			load_n / (minf(wood.length, MAX_LOG_BASE_M) * wood.radius * 2.0 * BASE_SHARE), travel,

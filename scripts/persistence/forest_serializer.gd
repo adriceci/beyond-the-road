@@ -29,7 +29,7 @@ static func capture(terrain: TerrainWorld) -> Dictionary:
 			logs.append({"kind": int(wood.kind), "tree_scale": wood.tree_scale, "length": wood.length,
 				"branches": wood.has_branches, "base_height": wood.base_height, "transform": wood.transform,
 				"linear_velocity": wood.linear_velocity, "angular_velocity": wood.angular_velocity,
-				"resting": wood.sleeping or wood.stuck, "stuck": wood.stuck,
+				"resting": wood.sleeping or wood.stuck, "stuck": wood.stuck, "bedded": wood.bedded,
 				"cuts": wood.cuts.duplicate()})
 	var stones: Array[Dictionary] = []
 	if terrain.stones != null:
@@ -87,6 +87,8 @@ static func restore(terrain: TerrainWorld, state: Dictionary) -> void:
 		wood.linear_velocity = entry["linear_velocity"]
 		wood.angular_velocity = entry["angular_velocity"]
 		wood.stuck = entry["stuck"]
+		if entry.get("bedded", false):
+			wood.bedded = true
 		wood.cuts = entry["cuts"].duplicate()
 		if entry["resting"] and not wood.stuck:
 			wood.rest_here()
@@ -130,11 +132,11 @@ static func _is_valid_log(entry: Variant) -> bool:
 			and entry.get("length") is float and entry.get("branches") is bool
 			and entry.get("transform") is Transform3D and entry.get("linear_velocity") is Vector3
 			and entry.get("angular_velocity") is Vector3 and entry.get("resting") is bool
-			and entry.get("stuck") is bool and entry.get("base_height") is float
+			and entry.get("stuck") is bool and entry.get("bedded", false) is bool and entry.get("base_height") is float
 			and _are_valid_cuts(entry.get("cuts"))):
 		return false
 	var place: Transform3D = entry["transform"]
-	return [Obstacle.Kind.SLIM_FIR, Obstacle.Kind.WIDE_FIR].has(entry["kind"]) \
+	return ForestMeshes.TREES.has(entry["kind"]) \
 			and entry["tree_scale"] > 0.1 and entry["tree_scale"] < 10.0 \
 			and entry["base_height"] >= 0.0 and entry["base_height"] < 50.0 \
 			and entry["length"] > 0.05 and entry["length"] < 50.0 and place.is_finite() \

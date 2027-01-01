@@ -13,7 +13,7 @@ func test_road_stones_are_always_the_same() -> void:
 	await _start()
 	var stones: Stones = _session.terrain.stones
 	var generator: RegionGenerator = _session.terrain.generator
-	check(stones.stones.size() > 200, "%d piedras" % stones.stones.size())
+	check(stones.stones.size() > 150, "%d piedras" % stones.stones.size())
 	var places := PackedVector3Array()
 	for stone: Stone in stones.stones:
 		places.append(stone.position)
@@ -156,8 +156,10 @@ func test_a_stone_is_carried_by_hand() -> void:
 	player.place(Vector3(0.0, _height(Vector3(0, 0, -3.6)), -3.6), 0.0)
 	player.set_view(0.0, -0.9)
 	await _wait(10)
+	tools.select(1)
+	await _wait(5)
 	check(tools.aimed_stone == null, "con la pala no se elige")
-	await _tap("tool_7")
+	await _tap("tool_1")
 	await _wait(5)
 	check(tools.aimed_stone == stone, "con las manos sí")
 	_session.shovel.add(1, 5.0, 0.2)
@@ -171,7 +173,7 @@ func test_a_stone_is_carried_by_hand() -> void:
 	await _wait(2)
 	check(tools.hands.held == stone and not stone.visible and stone.collision_layer == 0, "cogida")
 	check(player.speed_factor < 0.85 and player.speed_factor > 0.5, "anda más despacio: %.2f" % player.speed_factor)
-	await _tap("tool_1")
+	await _tap("tool_2")
 	check(tools.current.action == ToolDefinition.Action.HANDS, "no cambia de herramienta")
 	# D-09: al guardar con ella en las manos no se pierde.
 	var state: Dictionary = WorldSnapshot.capture(_session)

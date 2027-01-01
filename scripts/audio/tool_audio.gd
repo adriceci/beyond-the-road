@@ -99,6 +99,8 @@ func _on_use_advanced(result: MutationResult) -> void:
 			board.play(&"tool_stone", BUS, -13.0, _tools.target)
 		ToolDefinition.Action.PLANKS:
 			board.play(&"tool_plank", BUS, -9.0, _tools.target)
+		ToolDefinition.Action.PROBE:
+			board.play(&"tool_stone", BUS, -17.0, _tools.target)
 
 
 func _on_cargo_dumped(material_id: int) -> void:

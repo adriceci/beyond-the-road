@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContractDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_definition.gd" id="1_contract"]
+
+[resource]
+script = ExtResource("1_contract")
+contract_id = "fences"
+title = "La valla de abajo"
+description = "Se ha caído un trozo de valla junto a la cuesta. Corta madera, arrástrala hasta allí y repónla. Avisa en el mirador."
+destination = "lookout"
+reward = 260
+level = 1
+reputation = 2
+fence_stretch = Vector2(-59, -83)
+fences_to_mend = 5

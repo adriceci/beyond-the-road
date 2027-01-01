@@ -31,6 +31,9 @@ const STUMP_PUSH: float = 0.8
 ## Raíz que sale con un tocón.
 const ROOT_M: float = 0.25
 
+## Hueco bajo un tronco asentado con el que deja de estarlo.
+const LOOSE_M: float = 0.08
+
 var logs: Array[WoodLog] = []
 
 var _terrain: TerrainService
@@ -251,7 +254,13 @@ func wake(area: Rect2) -> void:
 		var ends: PackedVector3Array = wood.get_ends()
 		var box := Rect2(Vector2(ends[0].x, ends[0].z), Vector2.ZERO).expand(
 				Vector2(ends[1].x, ends[1].z)).grow(wood.radius)
-		if wood.sleeping and box.intersects(area):
+		if wood.bedded and box.intersects(area):
+			# Si se cava debajo, se queda sin apoyo y se suelta.
+			var surface: SurfaceSample = _terrain.get_surface_sample(wood.global_position)
+			if surface != null and surface.height < wood.global_position.y - wood.radius - LOOSE_M:
+				wood.bedded = false
+				wood.wake()
+		elif wood.sleeping and box.intersects(area):
 			wood.wake()
 
 

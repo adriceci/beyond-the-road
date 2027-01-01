@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_tool")
 tool_id = "shovel_fill"
-display_name = "Pala: depositar"
+display_name = "Depositar"
 icon = ExtResource("2_icon")
 action = 1
 price = 0

@@ -58,6 +58,8 @@ const LOOSEN_RADIUS_M: float = 0.45
 ## Segundos que se tarda en sacar un tocón con la pala, y cada cuánto se nota.
 const STUMP_DIG_SECONDS: float = 4.0
 const STUMP_DIG_STEP: float = 0.05
+## Depositar no es una herramienta que se tenga: es lo que hace siempre el botón derecho.
+const DEPOSIT: ToolDefinition = preload("res://resources/tools/shovel_fill.tres")
 const VALID_COLOR: Color = Color(0.4, 1.0, 0.5)
 const BLOCKED_COLOR: Color = Color(1.0, 0.35, 0.3)
 
@@ -90,7 +92,7 @@ var aimed_log: WoodLog
 ## Piedra pequeña elegida con el pico o con las manos.
 var aimed_stone: Stone
 var aimed_plank: Plank
-var aimed_car: StrandedCar
+var aimed_car: RigidBody3D
 ## Punto donde se cortaría, en el eje del tronco, o donde se golpearía la roca.
 var aimed_point: Vector3
 var aimed_normal: Vector3
@@ -236,7 +238,7 @@ func start_deposit(new_click: bool = true) -> void:
 		_may_deny = true
 		_done = false
 	if not _done:
-		_start(current if hands.is_holding() else find_tool(ToolDefinition.Action.DEPOSIT))
+		_start(current if hands.is_holding() else DEPOSIT)
 
 
 ## Coge la piedra señalada o deja la que se lleva. Es inmediato, una vez por clic.
@@ -273,6 +275,13 @@ func _use_planks() -> void:
 		_finish_instant("")
 
 
+func _use_probe() -> void:
+	var found: String = terrain.probes.probe(_flatten(target)) if has_target else ""
+	_finish_instant("Aquí no se puede clavar" if found.is_empty() else "")
+	if not found.is_empty():
+		_set_message(found)
+
+
 func _finish_instant(problem: String) -> void:
 	_done = true
 	if problem.is_empty() and current.action == ToolDefinition.Action.WINCH:
@@ -294,6 +303,8 @@ func _start(tool: ToolDefinition) -> void:
 					_finish_instant(winch.get_attach_problem(aimed_obstacle, _get_aimed_body(), aimed_point))
 				ToolDefinition.Action.PLANKS:
 					_use_planks()
+				ToolDefinition.Action.PROBE:
+					_use_probe()
 		return
 	var loosens: bool = is_loosening(tool)
 	var on_object: bool = (tool.needs_object() and not loosens) or _digs_stump(tool)
@@ -659,12 +670,15 @@ func _get_aimed_body() -> RigidBody3D:
 
 ## Un coche atascado se engancha por el parachoques más cercano.
 func _aim_at_car(from: Vector3, forward: Vector3) -> bool:
-	for car: StrandedCar in terrain.cars.values():
+	var cars: Array = terrain.cars.values()
+	if terrain.van != null:
+		cars.append(terrain.van)
+	for car: RigidBody3D in cars:
 		var middle: Vector3 = car.to_global(Vector3.UP * 0.8)
 		var near: Vector3 = from + forward * maxf((middle - from).dot(forward), 0.0)
 		if near.distance_to(middle) < CAR_AIM_M and _is_near(_flatten(car.global_position), CAR_AIM_M):
 			aimed_car = car
-			aimed_point = car.get_hook(player.global_position)
+			aimed_point = car.call(&"get_hook", player.global_position)
 			aimed_normal = (from - aimed_point).normalized()
 			return true
 	return false

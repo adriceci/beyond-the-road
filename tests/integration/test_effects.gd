@@ -92,6 +92,7 @@ func _start(scene: PackedScene) -> void:
 	_session = scene.instantiate()
 	tree.root.add_child(_session)
 	await _wait(60)
+	_session.tools.select(1)
 	_effects = _session.get_node("Effects")
 
 

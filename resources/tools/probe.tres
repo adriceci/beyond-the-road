@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ToolDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/tool_definition.gd" id="1_tool"]
+[ext_resource type="Texture2D" path="res://resources/ui/icons/probe.svg" id="2_icon"]
+
+[resource]
+script = ExtResource("1_tool")
+tool_id = "probe"
+display_name = "Varilla de sondeo"
+icon = ExtResource("2_icon")
+action = 9
+price = 60
+description = "Se clava en el suelo y dice cuánta carga aguanta antes de meter el vehículo. Queda puesta con una cinta: roja si se hunde, amarilla si solo pasa con poca carga y verde si es firme."
+weight_kg = 1.0
+volume_l = 2.0
+radius = 0.2
