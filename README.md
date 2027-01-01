@@ -79,7 +79,7 @@ A pie:
 | Control | Acción |
 |---|---|
 | W, A, S, D y ratón | Moverse y mirar |
-| Mayús | Correr |
+| Mayús | Correr. El peso de la mochila frena: desde 40 kg se corre menos y desde 60 kg ya no se puede |
 | Espacio | Saltar |
 | Tab | Ver los contratos aceptados, también al volante |
 | 1 a 9 | Herramienta de ese hueco. En el taller se elige cuál va en cada uno |

@@ -282,6 +282,9 @@ func _physics_process(delta: float) -> void:
 					"move_left", "move_right", "move_forward", "move_back") if not is_busy() else Vector2.ZERO
 			vehicle.brake = 0.0 if vehicle.towed else 1.0
 			player.running = Input.is_action_pressed("run")
+			player.load_kg = pack.get_total_mass() + shovel.get_total_mass()
+			if Input.is_action_just_pressed("run") and player.load_kg >= PlayerController.NO_RUN_KG:
+				hud.show_message("Con %.0f kg encima no puedes correr" % player.load_kg)
 			_update_repair(delta)
 			_update_tool_button()
 			if player.global_position.y < FALL_LIMIT_M:
