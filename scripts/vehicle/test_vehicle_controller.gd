@@ -326,6 +326,7 @@ func _physics_process(delta: float) -> void:
 		brake_command = maxf(brake_command, Drivetrain.ENGINE_BRAKE / brake_torque)
 	var steer_angle: float = -steering * deg_to_rad(max_steering_degrees) * drivetrain.get_steering_factor() \
 			/ (1.0 + absf(speed) * 0.08)
+	drivetrain.feel_progress(0.0 if opposes else absf(throttle), speed, delta)
 	var shares: PackedFloat32Array = drivetrain.get_shares(wheels)
 	for i: int in wheels.size():
 		wheels[i].rotation.y = steer_angle if wheels[i].steers else 0.0
@@ -502,6 +503,15 @@ func _solve_longitudinal(wheel: VehicleWheel, ground_speed: float, gravity_force
 			* clampf(1.0 - absf(wheel.spin_speed) * wheel_radius
 			/ (max_speed * condition.get_speed_factor() * drivetrain.get_speed_factor()), 0.0, 1.0)
 
+	# La fuerza que no agarra solo haría patinar la rueda: se queda en la que la deja girar un
+	# poco más deprisa que el suelo.
+	var spare: float = drivetrain.get_spare_spin()
+	if is_finite(spare) and not is_zero_approx(drive_torque):
+		var way: float = signf(drive_torque)
+		var room: float = (ground_speed * way + spare) / wheel_radius - wheel.spin_speed * way
+		drive_torque = way * clampf(grip * wheel_radius + brake_limit + room * wheel_inertia / delta,
+				0.0, absf(drive_torque))
+
 	# Rueda bloqueada: basta con que el freno aguante el par necesario.
 	var hold: float = clampf(-ground_speed * TIRE_GAIN / delta * contact_mass - gravity_force, -grip, grip)
 	var needed: float = wheel.spin_speed * wheel_inertia / delta + drive_torque - hold * wheel_radius
@@ -534,7 +544,9 @@ func get_contact_pressure_kpa(wheel: VehicleWheel) -> float:
 
 func _spin_freely(wheel: VehicleWheel, drive_force: float, brake_command: float,
 		delta: float) -> void:
-	var limit: float = max_speed * drivetrain.get_speed_factor() / wheel_radius
+	# En el aire tampoco se acelera sola: al caer patinaría.
+	var limit: float = minf(max_speed * drivetrain.get_speed_factor(),
+			absf(get_forward_speed()) + drivetrain.get_spare_spin()) / wheel_radius
 	wheel.spin_speed = clampf(
 			wheel.spin_speed + drive_force * wheel_radius * delta / wheel_inertia, -limit, limit)
 	wheel.spin_speed = move_toward(wheel.spin_speed, 0.0,

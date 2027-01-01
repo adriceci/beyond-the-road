@@ -41,6 +41,39 @@ func test_low_range_is_slow_and_two_wheels_push() -> void:
 	await _finish()
 
 
+## A fondo en 4x4 y en reductora la rueda no gira de más. Si no avanza, al rato patina y se nota.
+func test_wheels_only_spin_when_stuck() -> void:
+	await _start()
+	for drive: Drivetrain.Drive in [Drivetrain.Drive.ALL, Drivetrain.Drive.LOW]:
+		_vehicle.reset_to(Vector3(0.0, _vehicle.global_position.y - 0.5, 12.0), 0.0)
+		_vehicle.drivetrain.drive = drive
+		_vehicle.throttle = 0.0
+		await TerrainFixture.wait_ticks(tree, 60)
+		_vehicle.throttle = 1.0
+		var spin: float = await _get_worst_spin(150)
+		check(spin < WheelGrip.SLIP_SPEED, "%s a fondo no patina: %.2f m/s" % [Drivetrain.NAMES[drive], spin])
+		check(_vehicle.get_forward_speed() > 4.0, "y arranca con fuerza: %.1f m/s" % _vehicle.get_forward_speed())
+	_vehicle.throttle = 0.0
+	_vehicle.reset_to(Vector3(0.0, _vehicle.global_position.y - 0.5, 12.0), 0.0)
+	_vehicle.axis_lock_linear_x = true
+	_vehicle.axis_lock_linear_z = true
+	await TerrainFixture.wait_ticks(tree, 60)
+	_vehicle.throttle = 1.0
+	var stuck: float = await _get_worst_spin(150)
+	check(stuck > WheelGrip.SLIP_SPEED, "atascado acaba patinando: %.2f m/s" % stuck)
+	await _finish()
+
+
+func _get_worst_spin(ticks: int) -> float:
+	var worst: float = 0.0
+	for i: int in ticks:
+		await TerrainFixture.wait_ticks(tree, 1)
+		for wheel: VehicleWheel in _vehicle.wheels:
+			if wheel.grounded:
+				worst = maxf(worst, absf(wheel.slip.y))
+	return worst
+
+
 ## Con dos ruedas en el aire o sin agarre, el bloqueo manda la fuerza a las otras.
 func test_diff_lock_uses_the_wheels_that_grip() -> void:
 	var motor := Drivetrain.new()

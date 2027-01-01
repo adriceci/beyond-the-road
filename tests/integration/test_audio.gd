@@ -24,7 +24,7 @@ func test_s05_driving() -> void:
 	_session.vehicle.axis_lock_linear_z = true
 	await _wait(60)
 	_press("move_forward", true)
-	await _wait(90)
+	await _wait(180)
 	var gauge: WheelGauge = _session.hud.get_node("%WheelGauge")
 	check(gauge.get_worst() == WheelGrip.Grip.SLIPPING, "la pantalla dice que patina")
 	var slip: float = 0.0
